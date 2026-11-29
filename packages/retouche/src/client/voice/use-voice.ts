@@ -49,6 +49,7 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
 const ROUTE_PROBLEMS: Partial<Record<DevRouteState["kind"], VoiceProblem>> = {
   missing: "route-missing",
   outdated: "route-outdated",
+  unpaired: "route-unpaired",
 };
 
 function blockerOf(

@@ -29,7 +29,7 @@ function VoiceProbe({ first }: { first: DevRouteState }) {
     isOffered: true,
     isShown: true,
     refreshRoute: async () => {
-      setRoute(await probeDevRoute());
+      setRoute(await probeDevRoute(true));
     },
     route,
   });

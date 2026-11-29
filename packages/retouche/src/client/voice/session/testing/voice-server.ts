@@ -7,6 +7,7 @@ import {
   type ListedTranscriber,
   ROUTE_BASE,
   STATUS_MARKER,
+  STATUS_VOICE_PARAM,
   TRANSCRIBER_PROVIDER_NAMES,
   type VoiceAgent,
   type VoiceSession,
@@ -279,23 +280,26 @@ function historyRoute(server: ServerState, call: RouteCall): Response {
   return Response.json({ sessions });
 }
 
+function statusRoute(server: ServerState, call: RouteCall): Response {
+  const withVoice = call.search.has(STATUS_VOICE_PARAM);
+  return Response.json({
+    agents: withVoice
+      ? [{ ...agentOf("claude"), kind: "command", state: "ready" }]
+      : [],
+    editor: "vscode",
+    follow: withVoice ? { command: "node retouche", project: "app" } : null,
+    marker: STATUS_MARKER,
+    transcribers: withVoice ? server.transcribers : [],
+  });
+}
+
 type RouteHandler = (
   server: ServerState,
   call: RouteCall
 ) => Response | Promise<Response>;
 
 const ROUTES = new Map<string, RouteHandler>([
-  [
-    ENDPOINTS.status,
-    (server) =>
-      Response.json({
-        agents: [{ ...agentOf("claude"), kind: "command", state: "ready" }],
-        editor: "vscode",
-        follow: { command: "node retouche", project: "app" },
-        marker: STATUS_MARKER,
-        transcribers: server.transcribers,
-      }),
-  ],
+  [ENDPOINTS.status, statusRoute],
   [ENDPOINTS.voiceAnalysis, analysisRoute],
   [ENDPOINTS.voiceFigure, figureRoute],
   [ENDPOINTS.voiceFollow, (server) => Response.json(server.follow)],

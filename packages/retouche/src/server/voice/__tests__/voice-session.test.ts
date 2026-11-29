@@ -20,6 +20,7 @@ import {
   routeRequest,
   sandboxEnv,
   sessionFrom,
+  VOICE_STATUS,
   writeFakeAgent,
 } from "./voice-fixture";
 
@@ -218,7 +219,7 @@ async function agentsListed(
       ...extraEnv,
     }
   );
-  const response = await withAgents(routeRequest("/status"));
+  const response = await withAgents(routeRequest(VOICE_STATUS));
   return statusSchema.parse(await response.json()).agents;
 }
 

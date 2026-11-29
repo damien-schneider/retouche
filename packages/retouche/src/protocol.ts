@@ -30,6 +30,8 @@ export type EditorId = (typeof EDITORS)[number];
 
 export const STATUS_MARKER = "retouche";
 
+export const STATUS_VOICE_PARAM = "voice";
+
 export const BUILT_IN_AGENTS = [
   { id: "claude", name: "Claude Code" },
   { id: "codex", name: "Codex" },

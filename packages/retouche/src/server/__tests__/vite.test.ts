@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { REQUEST_HEADER, ROUTE_BASE, statusSchema } from "../../protocol";
 import { retouche } from "../vite";
-import { writeFakeAgent } from "../voice/__tests__/voice-fixture";
+import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-vite-"));
@@ -161,7 +161,7 @@ describe("keys kept in the project's env files", () => {
       root: project,
       server: { middlewareMode: true },
     });
-    const { body } = await answerFrom({ target });
+    const { body } = await answerFrom({ path: VOICE_STATUS, target });
     await target.close();
     vi.unstubAllEnvs();
     rmSync(project, { force: true, recursive: true });
@@ -192,7 +192,7 @@ describe("the app's own secrets under Vite", () => {
       root: project,
       server: { middlewareMode: true },
     });
-    await answerFrom({ target });
+    await answerFrom({ path: VOICE_STATUS, target });
     await target.close();
     vi.unstubAllEnvs();
     const [call] = fake.calls();

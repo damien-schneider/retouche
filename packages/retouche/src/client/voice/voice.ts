@@ -25,6 +25,7 @@ export type VoiceProblem =
   | "mic-missing"
   | "route-missing"
   | "route-outdated"
+  | "route-unpaired"
   | "save-failed"
   | "speech-failed"
   | "speech-download"

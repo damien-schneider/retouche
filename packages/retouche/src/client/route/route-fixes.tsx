@@ -13,4 +13,11 @@ export const ROUTE_FIXES: Record<
     </>
   ),
   outdated: "Restart the dev server: it runs another version of Retouche.",
+  unpaired: (
+    <>
+      This page couldn’t pair with the dev server: open it on the machine
+      running the server, and let a Content-Security-Policy connect to{" "}
+      <code>http://127.0.0.1:*</code>.
+    </>
+  ),
 };

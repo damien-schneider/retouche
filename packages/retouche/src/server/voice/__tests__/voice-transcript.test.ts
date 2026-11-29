@@ -18,7 +18,12 @@ import {
   formOf,
   startEndpoint,
 } from "./endpoint-fixture";
-import { errorFrom, routeRequest, sandboxEnv } from "./voice-fixture";
+import {
+  errorFrom,
+  routeRequest,
+  sandboxEnv,
+  VOICE_STATUS,
+} from "./voice-fixture";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-voice-transcript-"));
 const endpoints: FakeEndpoint[] = [];
@@ -76,7 +81,7 @@ function handlerWith(
 async function transcribersOf(
   handler: RouteHandler
 ): Promise<ListedTranscriber[]> {
-  const response = await handler(routeRequest("/status"));
+  const response = await handler(routeRequest(VOICE_STATUS));
   return statusSchema.parse(await response.json()).transcribers;
 }
 

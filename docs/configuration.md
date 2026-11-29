@@ -43,5 +43,5 @@ The overlay calls the route at `/api/retouche` from the app's root:
 
 - A Next.js `proxy.ts` or `middleware.ts` must let that path through.
 - A Next.js `basePath` is not supported.
-- A `Content-Security-Policy` sent in development must allow inline `<style>` elements (no nonce or hash in `style-src`), `blob:` and `data:` images, and, to listen through a speech-to-text key, a `blob:` audio worklet in `script-src`.
+- A `Content-Security-Policy` sent in development must allow inline `<style>` elements (no nonce or hash in `style-src`), `blob:` and `data:` images, a connection to `http://127.0.0.1:*` (`connect-src`), where the page pairs with the dev server, and, to listen through a speech-to-text key, a `blob:` audio worklet in `script-src`.
 - A `Permissions-Policy` must allow the microphone for voice sessions.

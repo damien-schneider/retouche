@@ -22,6 +22,7 @@ import {
   routeRequest,
   sessionFrom,
   sandboxEnv,
+  VOICE_STATUS,
   writeFakeAgent,
 } from "./voice-fixture";
 
@@ -99,7 +100,7 @@ async function agentsListed(
     { root: sandbox, voice },
     { ...sandboxEnv(sandbox), ...env }
   );
-  const response = await handler(routeRequest("/status"));
+  const response = await handler(routeRequest(VOICE_STATUS));
   const status = statusSchema.parse(await response.json());
   return status.agents.map(({ kind, name }) => ({ kind, name }));
 }
@@ -243,5 +244,24 @@ describe("agents listed in the status", () => {
     await expect(
       agentsListed(voice, { OPENROUTER_KEY: "sk-or" })
     ).resolves.toStrictEqual([{ kind: "endpoint", name: "OpenRouter" }]);
+  });
+});
+
+describe("the status while the page has voice off", () => {
+  it("checks no agent while the page has voice off", async () => {
+    const acp = writeFakeAgent(sandbox, "quiet-agent", { stdout: [] });
+    const handler = createRouteHandler(
+      {
+        root: sandbox,
+        voice: { agents: [{ command: acp.path, kind: "acp", name: "Gemini" }] },
+      },
+      sandboxEnv(sandbox)
+    );
+    const response = await handler(routeRequest("/status"));
+    expect(statusSchema.parse(await response.json())).toMatchObject({
+      agents: [],
+      follow: null,
+      transcribers: [],
+    });
   });
 });

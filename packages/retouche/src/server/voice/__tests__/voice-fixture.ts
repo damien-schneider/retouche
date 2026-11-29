@@ -5,9 +5,11 @@ import { expect } from "vitest";
 import { z } from "zod";
 
 import {
+  ENDPOINTS,
   errorBodySchema,
   REQUEST_HEADER,
   ROUTE_BASE,
+  STATUS_VOICE_PARAM,
   voiceSessionSchema,
 } from "../../../protocol";
 import type {
@@ -27,6 +29,8 @@ import type { RouteHandler } from "../../handler";
 import type { AgentFeedback } from "../analysis/analysis-output";
 
 const ORIGIN = "http://localhost:3000";
+
+export const VOICE_STATUS = `${ENDPOINTS.status}?${STATUS_VOICE_PARAM}=1`;
 
 export const JPEG_BYTES = Buffer.from([
   0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9,

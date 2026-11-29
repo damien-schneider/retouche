@@ -318,7 +318,7 @@ export interface LayerProps {
 export default function Layer(props: LayerProps) {
   const layerConfig = useLayerConfig(props);
   const state = useLayerState(layerConfig, props.rememberDotVisibility);
-  const [route, refreshRoute] = useDevRoute();
+  const [route, refreshRoute] = useDevRoute(props.voice === true);
   const voice = useVoice({
     components: state.picker.components,
     isOffered: props.voice === true,

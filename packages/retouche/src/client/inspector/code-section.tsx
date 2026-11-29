@@ -42,7 +42,7 @@ type RouteFix = keyof typeof ROUTE_FIXES;
 function isWithoutRoute(
   route: DevRouteState
 ): route is Extract<DevRouteState, { kind: RouteFix }> {
-  return route.kind === "missing" || route.kind === "outdated";
+  return route.kind !== "ready" && route.kind !== "checking";
 }
 
 function isMapped(site: SiteState): boolean {
