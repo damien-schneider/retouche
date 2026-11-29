@@ -55,7 +55,7 @@ An `allow` entry is `{ component?: "Text", classes?: ["text-muted-*"], propertie
 
 **Vite**
 
-- `vite.config.ts`: add `retouche()` from `retouche-dev/vite` to `plugins`.
+- `vite.config.ts`: `import { retouche } from "retouche-dev/vite";` (a named export) and add `retouche()` to `plugins`.
 - The client entry (`src/main.tsx`): make `import "retouche-dev/instrument";` the very first import, before React. A framework that generates its client entry takes a custom one written as its docs show: TanStack Start's `src/client.tsx`, React Router's `app/entry.client.tsx` (`npx react-router reveal entry.client`).
 - Render `<Retouche config={config} />` from `retouche-dev` next to the app root, with `config` imported from `retouche.config.ts`. A framework that renders the whole document takes it inside the root route's `<body>`: TanStack Start's `__root.tsx`, the `Layout` in React Router's `app/root.tsx`.
 - An app with several entries, one per HTML page or window, needs both in every entry whose screens should be checked.
