@@ -2,6 +2,7 @@ import { WATCHED_GROUPS, type WatchedGroup } from "./class-groups";
 import { parseClassToken } from "./class-token";
 import {
   type Override,
+  type OverrideTarget,
   type SheetGroups,
   watchedGroupsOf,
 } from "./find-overrides";
@@ -45,6 +46,17 @@ function replacedTokens(
     .map(({ token }) => token);
 }
 
+function variantsOf(
+  target: OverrideTarget,
+  sheetGroups: SheetGroups
+): string | null {
+  if (target.kind === "class") {
+    return classify(target.token, sheetGroups).variants;
+  }
+  const scope = target.kind === "style" ? target.scope : "";
+  return scope === "" ? null : scope;
+}
+
 export function propertyChanges(options: {
   componentClasses: string[];
   overrides: Override[];
@@ -55,10 +67,7 @@ export function propertyChanges(options: {
   );
   const changes = new Map<string, PropertyChange>();
   for (const override of options.overrides) {
-    const variants =
-      override.target.kind === "class"
-        ? classify(override.target.token, options.sheetGroups).variants
-        : null;
+    const variants = variantsOf(override.target, options.sheetGroups);
     for (const group of override.groups) {
       const key = `${group} ${variants ?? "style"}`;
       const change = changes.get(key) ?? {

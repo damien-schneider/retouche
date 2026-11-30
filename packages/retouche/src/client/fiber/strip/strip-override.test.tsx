@@ -101,6 +101,89 @@ describe("measuring what a call-site override replaces", () => {
   });
 });
 
+const LABEL_SIZES = { lg: "20px", sm: "12px" } as const;
+
+function Label({
+  children,
+  fz,
+  sx,
+}: {
+  children: ReactNode;
+  fz?: keyof typeof LABEL_SIZES;
+  sx?: CSSProperties;
+}) {
+  return (
+    <span
+      style={{
+        fontSize: fz ? LABEL_SIZES[fz] : "14px",
+        fontWeight: 400,
+        ...sx,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+const labelOptions = {
+  components: ["Label"],
+  config: compileConfig({
+    components: ["Label"],
+    props: { fz: "font-size", sx: "style" },
+  }),
+};
+
+function overriddenLabel(): OverrideInstance {
+  const [instance] = scanOverrides(labelOptions);
+  if (!instance) {
+    throw new Error("Expected one overridden Label");
+  }
+  return instance;
+}
+
+describe("measuring an override set through a library's props", () => {
+  it("reads the element with and without the props", () => {
+    render(
+      <Label fz="lg" sx={{ fontWeight: 700, marginTop: 4 }}>
+        Pricing
+      </Label>
+    );
+
+    expect(measureOverride(overriddenLabel()).readings).toStrictEqual([
+      {
+        after: "20px",
+        before: "14px",
+        group: "font-size",
+        property: "font-size",
+      },
+      {
+        after: "700",
+        before: "400",
+        group: "font-weight",
+        property: "font-weight",
+      },
+    ]);
+  });
+
+  it("previews the element without them, keeping what is not type, until released", () => {
+    render(
+      <Label fz="lg" sx={{ fontWeight: 700, marginTop: 4 }}>
+        Pricing
+      </Label>
+    );
+    const rendered = screen.getByText("Pricing").style.cssText;
+
+    const release = stripOverride(overriddenLabel());
+    const duringPreview = screen.getByText("Pricing").style.cssText;
+    release();
+
+    expect(duringPreview).toBe(
+      "font-size: 14px; font-weight: 400; margin-top: 4px;"
+    );
+    expect(screen.getByText("Pricing").style.cssText).toBe(rendered);
+  });
+});
+
 function classesBeforeEachChange(element: Element): string[] {
   const classes: string[] = [];
   const observer = new MutationObserver((records) => {

@@ -51,7 +51,7 @@ bun run --silent prompt | pbcopy
 
 ## What it does
 
-- **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, CSS-in-JS or inline `style`. `mt-4` and `w-full` stay silent.
+- **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, CSS-in-JS, inline `style`, or props such as `sx` and `fz` that the config names. `mt-4` and `w-full` stay silent.
 - **Nested corners.** A button in a card's corner whose radius isn't the card's radius minus the gap between them gets flagged, with the radius that would fit.
 - **Measured diffs.** `text-5xl 48px → text-6xl 60px`, read from the browser. Hold to compare previews the page without the override.
 - **Code trace.** From the call site to the component's source, with a prompt for your agent at each step: use an existing variant, add one, or allow the override.

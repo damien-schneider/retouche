@@ -59,6 +59,17 @@ describe("source code in the inspector", () => {
     expect(mark.parentElement?.textContent).toBe(MARKED_LINE);
   });
 
+  it("marks a prop an override is set through by its name", () => {
+    const marks: CodeMarks = { ...MARKS, tokens: ["fz"] };
+    const file = {
+      ...FILE,
+      code: CODE.replace(MARKED_LINE, '    <Txt fz="sm" title="Size">'),
+    };
+    render(<SourceView marks={marks} reading={readSource(file, marks)} />);
+
+    expect(screen.getByText("fz").tagName).toBe("MARK");
+  });
+
   it("reads a JavaScript file without TypeScript's keywords", () => {
     showSource({
       ...FILE,

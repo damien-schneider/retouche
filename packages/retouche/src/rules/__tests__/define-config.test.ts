@@ -57,3 +57,46 @@ describe("checking a config written by hand or by an agent", () => {
     ).toStrictEqual([]);
   });
 });
+
+describe("props a library sets type through", () => {
+  it("accepts a prop read as one property, several, a style object or a conditional one", () => {
+    expect(
+      issuesOf(
+        retoucheConfigSchema.safeParse({
+          components: ["Text"],
+          props: {
+            "_*": "condition",
+            fz: "font-size",
+            sx: "style",
+            textStyle: ["font-size", "line-height"],
+          },
+        })
+      )
+    ).toStrictEqual([]);
+  });
+
+  it("points at a prop mapped to a misspelled property", () => {
+    expect(
+      issuesOf(
+        retoucheConfigSchema.safeParse({
+          components: ["Text"],
+          props: { fz: "font-sizes" },
+        })
+      )
+    ).toMatchObject([["props.fz", expect.any(String)]]);
+  });
+
+  it("refuses className and style, which are always read", () => {
+    expect(
+      issuesOf(
+        retoucheConfigSchema.safeParse({
+          components: ["Text"],
+          props: { className: "font-size", style: "style" },
+        })
+      )
+    ).toMatchObject([
+      ["props.className", expect.any(String)],
+      ["props.style", expect.any(String)],
+    ]);
+  });
+});

@@ -51,7 +51,7 @@ function tokenPattern(tokens: string[]): RegExp | null {
     .toSorted((a, b) => b.length - a.length)
     .map((token) => token.replaceAll(REGEX_SPECIALS, "\\$&"));
   return new RegExp(
-    String.raw`(?<=^|[\s"'\x60{(])(${alternatives.join("|")})(?=$|[\s"'\x60}):])`,
+    String.raw`(?<=^|[\s"'\x60{(])(${alternatives.join("|")})(?=$|[\s"'\x60}):=])`,
     "g"
   );
 }

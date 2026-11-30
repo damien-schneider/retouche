@@ -2,7 +2,7 @@
 
 ## Detecting overrides
 
-The client walks React's fiber tree from the DOM, finds elements rendered by a watched component, and sorts the `className` and `style` props passed at the call site by the typography property they set. Elements a watched component renders itself are the design system's own composition and are not reported, including the ones a library such as Base UI clones from an element the component handed it with the same classes and style.
+The client walks React's fiber tree from the DOM, finds elements rendered by a watched component, and sorts the `className` and `style` props passed at the call site, and any prop the config's `props` names, by the typography property they set. Elements a watched component renders itself are the design system's own composition and are not reported, including the ones a library such as Base UI clones from an element the component handed it with the same classes and style.
 
 Tailwind classes are grouped by name, variants included, so `md:text-xl` is a font-size override that does not apply at rest.
 

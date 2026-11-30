@@ -11,17 +11,42 @@ export default defineConfig({
     { component: "Text", classes: ["text-muted-foreground"] },
     { component: "Button", properties: ["font-weight"] },
   ],
+  props: { fz: "font-size", sx: "style" },
 });
 ```
 
 | Field | Purpose |
 | --- | --- |
 | `components` | Display names of the design-system components to watch: the ones that style their own text, and the ones that render those with classes of their own, so what they render is trusted as composition |
-| `allow` | Overrides that are wanted. Each entry takes `classes` (globs on the class name, variants ignored), `properties`, `corners`, or a mix, and an optional `component`; without one it applies to every watched component. An override is let through when it matches either list, so `properties` covers classes and inline styles alike |
+| `allow` | Overrides that are wanted. Each entry takes `classes` (globs on the class name, variants ignored), `properties`, `corners`, or a mix, and an optional `component`; without one it applies to every watched component. An override is let through when it matches either list, so `properties` covers classes, inline styles and props alike |
 | `allow.*.corners` | `true` keeps the nested corners of the entry's `component` as they are |
 | `allow.*.properties` | `font-size`, `font-weight`, `font-family`, `line-height`, `letter-spacing`, `font-style`, `text-transform`, `text-decoration`, `font-variant-numeric`, `font-smoothing`, `text-color` |
+| `props` | Props besides `className` and `style` that call sites set type through, for libraries such as MUI, Chakra or Mantine. Each maps to the property it sets (`fz: "font-size"`), to several (`textStyle: ["font-size", "line-height"]`), to `"style"` for a style object read like inline `style`, along with its selectors, media queries and arrays (`sx: "style"`), or to `"condition"` for a style object that applies under the condition the prop is named after (`_hover: "condition"`). A `*` in a name matches any run of characters (`"_*": "condition"`); a prop named exactly wins over a pattern, and a longer pattern over a shorter one. Inside a style object, a key that is no CSS property is read like the prop of that name (`sx={{ textStyle: "sm" }}` with `textStyle` mapped). A prop counts as set unless it is `undefined`, `null`, `false` or empty. An `sx` written as a function of the theme cannot be read |
 
 An invalid config pauses scanning and lists every issue in the panel.
+
+### Presets for component libraries
+
+`retouche-dev/config` exports the props three libraries set type through:
+
+| Preset | Reads |
+| --- | --- |
+| `mantineProps` | Mantine's style props that set type: `c`, `ff`, `fs`, `fw`, `fz`, `lh`, `lts`, `td`, `tt` |
+| `chakraProps` | Chakra UI's style props that set type, such as `fontSize`, `fontWeight`, `color` and `textStyle`, every condition prop (`_hover`, `_dark`, the theme's own), and `css` (or v2's `sx`) as a style object |
+| `muiProps` | Material UI's `sx`, its `typography` variants included, and the system props Box and Typography take through v7, such as `fontWeight` |
+
+Props that pick a variant, such as `size`, `variant`, Chakra's `colorPalette` or Mantine's and Material UI's `color`, are left out, and so is Material UI's `fontSize`, an icon's size. Spread a preset to add the app's own props:
+
+```ts
+import { defineConfig, mantineProps } from "retouche-dev/config";
+
+export default defineConfig({
+  components: ["Title", "Text"],
+  props: { ...mantineProps, textStyle: ["font-size", "line-height"] },
+});
+```
+
+A preset applies to every watched component. When one of the app's own components takes one of its props as its API, such as a `color` variant, leave that prop out: `const { color, ...props } = chakraProps`.
 
 ## Dev server
 
