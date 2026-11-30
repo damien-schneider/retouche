@@ -7,6 +7,7 @@ import {
   useStoredPreference,
 } from "../shell/stored-preference";
 import { WIDGET_MARKER } from "../shell/widget-events";
+import { REDUCED_MOTION } from "../styles/tokens";
 import {
   clampPanelWidth,
   EDGES,
@@ -29,7 +30,6 @@ const PINNED_ATTRIBUTE = "data-retouche-pinned";
 const SHEET_ATTRIBUTE = "data-retouche-sheet";
 const SHEET_ROOM = `calc(var(${SHEET_HEIGHT_VAR}) + ${SURFACE_GAP}px)`;
 const WIDE_SCREEN = `(min-width: ${PIN_MIN_VIEWPORT}px)`;
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const PAGE_SLIDE = "retouche-page-slide";
 const SLIDING = `html:active-view-transition-type(${PAGE_SLIDE})`;
 const SLIDE = `${SNAP_MS}ms ${EASE_MORPH} both`;

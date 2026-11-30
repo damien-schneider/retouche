@@ -4,6 +4,7 @@ import { FeedbackList } from "./feedback/feedback-list";
 import { useReviewCopy } from "./feedback/use-review-copy";
 import { FollowRow } from "./follow/follow-row";
 import { useFollow } from "./follow/use-follow";
+import { warmCapture } from "./record/screens/snapdom-capture";
 import { AnalysisLine } from "./view/analysis-line";
 import { SessionHistoryPlace } from "./view/history/session-history";
 import { LiveOptions } from "./view/live/live-options";
@@ -50,7 +51,7 @@ export function VoiceView({
   const isChoiceAsked =
     problem !== null && PROBLEM_CHOICES[problem] !== undefined;
   return (
-    <div className="dt-voice">
+    <div className="dt-voice" ref={warmCapture}>
       <p aria-live="polite" className="dt-sr-only">
         {news(voice)}
       </p>

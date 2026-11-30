@@ -137,6 +137,7 @@ export function fakeVoice(
         transcriber: null,
       },
       problem: null,
+      recordStarts: 0,
       run: run.feed satisfies RunFeed,
       session: null,
       shotUrls: new Map(),

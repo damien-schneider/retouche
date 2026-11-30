@@ -283,9 +283,11 @@ export class VoiceController {
 
   #openFrom(fallback: RecorderPhase, draft: SessionDraft | null): void {
     this.#fallback = fallback;
+    const { recordStarts } = this.read();
     this.#store.set({
       phase: "starting",
       problem: this.#isUnsaved ? "save-failed" : null,
+      recordStarts: this.#isAutoResume ? recordStarts : recordStarts + 1,
     });
     void this.#open(draft);
   }

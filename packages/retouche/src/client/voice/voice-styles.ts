@@ -3,7 +3,7 @@ import { FIGURE_STYLES } from "./feedback/figure/figure-styles";
 import { FOLLOW_STYLES } from "./follow/follow-styles";
 import { PAGE_STYLES } from "./page/page-styles";
 import { HISTORY_STYLES } from "./view/history/history-styles";
-import { LIVE_STYLES } from "./view/live/live-styles";
+import { LIVE_STYLES, RECORDING_MARK } from "./view/live/live-styles";
 import { RUN_STYLES } from "./view/run/run-styles";
 import { SENT_STYLES } from "./view/sent/sent-styles";
 import { VIEW_STYLES } from "./view/view-styles";
@@ -21,7 +21,7 @@ ${SENT_STYLES}
 @media (prefers-reduced-motion: reduce) {
   .dt-voice-meter i { scale: none; opacity: calc(.3 + var(--level, 0) * var(--reach, 1) * .7); }
   .dt-voice-shimmer { background: none; color: inherit; }
-  [data-phase="recording"] :is(.dt-voice-rec, .dt-voice-live-stop) { animation: none; }
+  ${RECORDING_MARK} { animation: none; }
   .dt-voice-fold, .dt-voice-fold-toggle svg { transition: none; }
 }
 `;

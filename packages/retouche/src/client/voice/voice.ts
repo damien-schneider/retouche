@@ -111,6 +111,7 @@ export interface Voice extends VoiceListeningOffer {
   phase: RecorderPhase;
   preferences: VoicePreferences;
   problem: VoiceProblem | null;
+  recordStarts: number;
   run: RunFeed;
   session: VoiceSession | null;
   shotUrls: ReadonlyMap<string, string>;

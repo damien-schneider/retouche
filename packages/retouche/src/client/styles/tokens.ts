@@ -11,6 +11,8 @@ export const Z_INDEX = {
 
 export const HOVER_CAPABLE = "@media (hover: hover) and (pointer: fine)";
 
+export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
 export const TOKEN_STYLES = `
 ${themeTokens(".dt")}
 :host {
@@ -81,7 +83,7 @@ ${HOVER_CAPABLE} {
 `;
 
 export const REDUCED_MOTION_STYLES = `
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION} {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   button, .dt-row, .dt-lens { transition: background-color 120ms linear, color 120ms linear !important; }
   .dt-flash { --pulse: 0 !important; opacity: 1 !important; }

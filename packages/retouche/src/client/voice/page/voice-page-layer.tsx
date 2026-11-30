@@ -6,6 +6,7 @@ import { AimLabel } from "../../picker/pick-layer";
 import { useLive } from "../view/live/live-values";
 import type { Voice } from "../voice";
 import { useHeldSpace } from "./use-held-space";
+import { RecordWave } from "./wave/record-wave";
 
 export function VoicePageLayer({ voice }: { voice: Voice }) {
   const layerRef = useRef<HTMLDivElement>(null);
@@ -23,6 +24,10 @@ export function VoicePageLayer({ voice }: { voice: Voice }) {
         node={shown}
         tone="override"
       />
+      {(isRecording || voice.phase === "starting") &&
+        voice.recordStarts > 0 && (
+          <RecordWave isLaunched={isRecording} key={voice.recordStarts} />
+        )}
     </div>
   );
 }

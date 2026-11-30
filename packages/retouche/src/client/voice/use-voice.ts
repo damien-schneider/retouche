@@ -233,6 +233,7 @@ export function useVoice(options: {
     phase: state.phase,
     preferences,
     problem: blocker ?? state.problem,
+    recordStarts: state.recordStarts,
     run: controller.run,
     session: state.session,
     shotUrls: state.shotUrls,

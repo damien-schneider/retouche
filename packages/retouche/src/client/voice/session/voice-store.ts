@@ -5,6 +5,7 @@ export interface VoiceState {
   analysis: VoiceAnalysis;
   phase: RecorderPhase;
   problem: VoiceProblem | null;
+  recordStarts: number;
   session: VoiceSession | null;
   shotUrls: ReadonlyMap<string, string>;
 }
@@ -24,6 +25,7 @@ export class VoiceStore {
       analysis: { kind: "idle" },
       phase: "idle",
       problem: null,
+      recordStarts: 0,
       session: null,
       shotUrls,
     };

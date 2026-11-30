@@ -1,5 +1,8 @@
 import { HOVER_CAPABLE } from "../../../styles/tokens";
 
+export const RECORDING_MARK =
+  '[data-phase="recording"] .dt-voice-rec, [data-phase="recording"] .dt-voice-live-stop';
+
 export const LIVE_STYLES = `
 .dt-voice-toggle { display: inline-flex; align-items: center; gap: 2px; }
 .dt-voice-main { position: relative; }
