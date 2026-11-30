@@ -1,4 +1,4 @@
-import { PHRASE_MAX_LENGTH } from "../../../../protocol";
+import { PHRASE_MAX_LENGTH } from "../../../../voice/transcription-wire";
 import type { PhraseBook } from "./speech-source";
 
 const LABELLED = [

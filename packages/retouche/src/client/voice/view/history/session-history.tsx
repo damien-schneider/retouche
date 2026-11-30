@@ -1,11 +1,17 @@
-import { type MouseEvent, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 
 import { clock, recordedMs } from "../../../../clock";
 import type { VoiceSession } from "../../../../protocol";
-import { AlertIcon, ChevronDownIcon } from "../../../shell/icons";
+import {
+  AlertIcon,
+  ChevronDownIcon,
+  HistoryIcon,
+  PlusIcon,
+} from "../../../shell/icons";
 import type { SessionLoad } from "../../session/sync/session-sync";
 import type { Voice } from "../../voice";
-import { HistoryRow, SESSION_DATE } from "./history-row";
+import { NEW_SESSION_NAME } from "../session-actions";
+import { HistoryRow } from "./history-row";
 import { type SessionHistory, useSessionHistory } from "./use-session-history";
 
 export const HISTORY_NAME = "History";
@@ -17,12 +23,19 @@ const OPEN_NOTICES: Record<Exclude<SessionLoad, "found">, string> = {
   missing: "That session’s files are gone, so it was taken off the list.",
 };
 
+const SESSION_DAY = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  month: "short",
+});
+
 function SessionWhen({ session }: { session: VoiceSession }) {
   const { startedAt } = session;
   return (
     <span className="dt-voice-when">
       <time dateTime={new Date(startedAt).toISOString()}>
-        {SESSION_DATE.format(startedAt)}
+        {SESSION_DAY.format(startedAt)}
       </time>
       <span>· {clock(recordedMs(session))}</span>
     </span>
@@ -85,29 +98,43 @@ function HistoryList({
   );
 }
 
+interface HistoryPlace {
+  bodyId: string;
+  close: () => void;
+  history: SessionHistory;
+  isOpen: boolean;
+  notice: string | null;
+  open: (id: string) => Promise<void>;
+  remove: (id: string) => Promise<boolean>;
+  toggle: () => void;
+}
+
 function useHistoryPlace(options: {
   current: VoiceSession | null;
-  summary: RefObject<HTMLElement | null>;
+  toggle: RefObject<HTMLElement | null>;
   voice: Voice;
-}) {
-  const { current, summary, voice } = options;
+}): HistoryPlace {
+  const { current, toggle: toggleRef, voice } = options;
   const history = useSessionHistory();
+  const bodyId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const toggle = (event: MouseEvent) => {
-    event.preventDefault();
+  const toggle = () => {
     setNotice(null);
     setIsOpen(!isOpen);
     if (!isOpen) {
       void history.reload();
     }
   };
+  const close = () => {
+    setIsOpen(false);
+  };
   const open = async (id: string) => {
     setNotice(null);
     const outcome = await voice.actions.openSession(id);
     if (outcome === "found") {
       setIsOpen(false);
-      summary.current?.focus();
+      toggleRef.current?.focus();
       return;
     }
     setNotice(OPEN_NOTICES[outcome]);
@@ -119,22 +146,107 @@ function useHistoryPlace(options: {
       voice.actions.newSession();
     }
     if (isDeleted) {
-      summary.current?.focus();
+      toggleRef.current?.focus();
     }
     return isDeleted;
   };
-  return { history, isOpen, notice, open, remove, toggle };
+  return { bodyId, close, history, isOpen, notice, open, remove, toggle };
 }
 
-export function SessionHistoryPlace({
+function HistoryToggle({
+  buttonRef,
+  count,
+  place,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  count: number | null;
+  place: HistoryPlace;
+}) {
+  const shared = {
+    "aria-controls": place.bodyId,
+    "aria-expanded": place.isOpen,
+    onClick: place.toggle,
+    ref: buttonRef,
+  } as const;
+  if (count === null) {
+    return (
+      <button
+        {...shared}
+        aria-label={HISTORY_NAME}
+        className="icon-btn dt-voice-history-toggle"
+        title={HISTORY_NAME}
+        type="button"
+      >
+        <HistoryIcon />
+      </button>
+    );
+  }
+  return (
+    <button
+      {...shared}
+      className="dt-voice-link dt-voice-history-toggle"
+      data-alone="true"
+      type="button"
+    >
+      <span>{HISTORY_NAME}</span>
+      <span className="dt-chip">{count}</span>
+      <ChevronDownIcon />
+    </button>
+  );
+}
+
+function HistoryBody({
   current,
+  place,
   voice,
 }: {
   current: VoiceSession | null;
+  place: HistoryPlace;
   voice: Voice;
 }) {
-  const summary = useRef<HTMLElement>(null);
-  const place = useHistoryPlace({ current, summary, voice });
+  return (
+    <div className="dt-voice-history-body" id={place.bodyId}>
+      {current !== null && (
+        <button
+          className="dt-voice-new"
+          onClick={() => {
+            place.close();
+            voice.actions.newSession();
+          }}
+          type="button"
+        >
+          <PlusIcon />
+          <span>{NEW_SESSION_NAME}</span>
+        </button>
+      )}
+      <HistoryList
+        current={current}
+        history={place.history}
+        onDelete={place.remove}
+        onOpen={(id) => {
+          void place.open(id);
+        }}
+      />
+      {place.notice !== null && (
+        <p className="dt-voice-note" role="status">
+          {place.notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SessionHistoryPlace({
+  actions,
+  current,
+  voice,
+}: {
+  actions: ReactNode;
+  current: VoiceSession | null;
+  voice: Voice;
+}) {
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const place = useHistoryPlace({ current, toggle: toggleRef, voice });
   const { state } = place.history;
   const count = state.kind === "ready" ? state.sessions.length : 0;
   const isWorthShowing = current !== null || place.isOpen || count > 0;
@@ -142,35 +254,19 @@ export function SessionHistoryPlace({
     return null;
   }
   return (
-    <details className="dt-voice-history" open={place.isOpen}>
-      <summary onClick={place.toggle} ref={summary}>
-        {current ? (
-          <SessionWhen session={current} />
-        ) : (
-          <span className="dt-voice-when">{HISTORY_NAME}</span>
-        )}
-        <span className="dt-voice-history-toggle">
-          {current ? HISTORY_NAME : <span className="dt-chip">{count}</span>}
-          <ChevronDownIcon />
-        </span>
-      </summary>
+    <div className="dt-voice-history" data-open={place.isOpen}>
+      <div className="dt-voice-history-head">
+        {current !== null && <SessionWhen session={current} />}
+        {current !== null && actions}
+        <HistoryToggle
+          buttonRef={toggleRef}
+          count={current === null ? count : null}
+          place={place}
+        />
+      </div>
       {place.isOpen && (
-        <div className="dt-voice-history-body">
-          <HistoryList
-            current={current}
-            history={place.history}
-            onDelete={place.remove}
-            onOpen={(id) => {
-              void place.open(id);
-            }}
-          />
-          {place.notice !== null && (
-            <p className="dt-voice-note" role="status">
-              {place.notice}
-            </p>
-          )}
-        </div>
+        <HistoryBody current={current} place={place} voice={voice} />
       )}
-    </details>
+    </div>
   );
 }

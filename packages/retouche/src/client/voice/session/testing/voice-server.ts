@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   BUILT_IN_AGENTS,
+  type CatalogAgent,
   ENDPOINTS,
   type ListedTranscriber,
   ROUTE_BASE,
@@ -11,19 +12,28 @@ import {
   TRANSCRIBER_PROVIDER_NAMES,
   type VoiceAgent,
   type VoiceSession,
-  type VoiceSessionRequest,
+  voiceAnalysisQuerySchema,
   voiceAnalysisRequestSchema,
   voiceFigureUploadSchema,
   voiceHistoryRequestSchema,
-  voiceKeyRequestSchema,
   voiceSessionRequestSchema,
   voiceShotUploadSchema,
-  voiceStreamRequestSchema,
-  voiceTranscriptRequestSchema,
 } from "../../../../protocol";
 import { sessionSummary } from "../../../../server/voice/history/session-summary";
+import {
+  type AgentSettings,
+  agentSettingsQuerySchema,
+  type VoiceRunStep,
+} from "../../../../voice/analysis-wire";
 import type { VoiceFollow } from "../../../../voice/follow-cards";
+import {
+  voiceKeyRequestSchema,
+  voiceStreamRequestSchema,
+  voiceTranscriptRequestSchema,
+} from "../../../../voice/transcription-wire";
+import { analyzed, previewOf, streamedAnalysis } from "./fake-analysis";
 import { wordOffsetsOf } from "./fake-media-recorder";
+import { changed, created, upsert } from "./fake-sessions";
 import { forgetWordsSaid, wordsSaid } from "./voice-browser";
 
 export interface RouteCall {
@@ -34,7 +44,10 @@ export interface RouteCall {
 }
 
 export interface VoiceServer {
+  agentSettings: Map<string, AgentSettings>;
+  analysisSteps: VoiceRunStep[];
   calls: RouteCall[];
+  catalog: CatalogAgent[];
   comeBack: () => void;
   dropAnalysis: () => void;
   failAnalysisWith: (error: string) => void;
@@ -67,89 +80,6 @@ const requestBodySchema = z.string().nullish();
 
 const MISSING = () => Response.json({ error: "Not found." }, { status: 404 });
 
-function upsert<Item extends { id: string }>(
-  items: readonly Item[],
-  incoming: readonly Item[]
-): Item[] {
-  const byId = new Map(items.map((item) => [item.id, item]));
-  for (const item of incoming) {
-    byId.set(item.id, item);
-  }
-  return [...byId.values()];
-}
-
-function created(
-  request: Extract<VoiceSessionRequest, { kind: "create" }>,
-  id: string
-): VoiceSession {
-  return {
-    analysis: { agent: null, at: null, error: null, passageCount: 0 },
-    dismissed: [],
-    endedAt: null,
-    feedback: [],
-    folder: `/tmp/retouche/${id}`,
-    id,
-    language: request.language,
-    moments: [],
-    origin: request.origin,
-    passages: [],
-    shots: [],
-    startedAt: request.startedAt,
-    undoAsked: [],
-  };
-}
-
-function changed(
-  session: VoiceSession,
-  request: Exclude<VoiceSessionRequest, { kind: "create" }>
-): VoiceSession {
-  if (request.kind === "record") {
-    return {
-      ...session,
-      moments: upsert(session.moments, request.moments),
-      passages: upsert(session.passages, request.passages),
-    };
-  }
-  if (request.kind === "undo") {
-    return {
-      ...session,
-      undoAsked: [...session.undoAsked, request.feedbackId],
-    };
-  }
-  if (request.kind === "end") {
-    return { ...session, endedAt: request.endedAt };
-  }
-  const isDismissed = ({ id }: { id: string }) => id === request.feedbackId;
-  return {
-    ...session,
-    dismissed: [...session.dismissed, ...session.feedback.filter(isDismissed)],
-    feedback: session.feedback.filter((item) => !isDismissed(item)),
-  };
-}
-
-function analyzed(
-  session: VoiceSession,
-  agent: VoiceSession["analysis"]["agent"],
-  error: string | null
-): VoiceSession {
-  const at = Date.now();
-  if (error !== null) {
-    return { ...session, analysis: { ...session.analysis, agent, at, error } };
-  }
-  const feedback = session.passages.map((passage) => ({
-    detail: `Looked at: ${passage.text}`,
-    figure: null,
-    id: `feedback-${passage.id}`,
-    momentId: passage.momentIds[0] ?? null,
-    passageIds: [passage.id],
-    quote: passage.text,
-    title: passage.text,
-  }));
-  const passageCount = session.passages.length;
-  const analysis = { agent, at, error, passageCount };
-  return { ...session, analysis, feedback };
-}
-
 function answer(server: ServerState, id: string, session: VoiceSession) {
   server.sessions.set(id, session);
   return Response.json(session);
@@ -171,23 +101,35 @@ function sessionRoute(server: ServerState, call: RouteCall): Response {
     : MISSING();
 }
 
-async function analysisRoute(
-  server: ServerState,
-  call: RouteCall
-): Promise<Response> {
+function analysisRoute(server: ServerState, call: RouteCall): Response {
+  if (call.method === "GET") {
+    const query = voiceAnalysisQuerySchema.parse(
+      Object.fromEntries(call.search)
+    );
+    const found = server.sessions.get(query.session);
+    return found ? Response.json(previewOf(found, query.images)) : MISSING();
+  }
   const request = voiceAnalysisRequestSchema.parse(call.body);
   const started = server.sessions.get(request.session);
-  await server.analysisGate;
-  const session = server.sessions.get(request.session);
-  if (!(started && session)) {
+  if (!started) {
     return MISSING();
   }
-  const { analysis, feedback } = analyzed(
-    started,
-    agentOf(request.agent),
-    server.analysisError
-  );
-  return answer(server, request.session, { ...session, analysis, feedback });
+  const gate = server.analysisGate;
+  return streamedAnalysis(server.analysisSteps, async () => {
+    await gate;
+    const session = server.sessions.get(request.session);
+    if (!session) {
+      return null;
+    }
+    const { analysis, feedback } = analyzed(
+      started,
+      { agent: agentOf(request.agent), images: request.images },
+      server.analysisError
+    );
+    const next = { ...session, analysis, feedback };
+    server.sessions.set(request.session, next);
+    return next;
+  });
 }
 
 function shotRoute(server: ServerState, call: RouteCall): Response {
@@ -286,11 +228,21 @@ function statusRoute(server: ServerState, call: RouteCall): Response {
     agents: withVoice
       ? [{ ...agentOf("claude"), kind: "command", state: "ready" }]
       : [],
+    catalog: withVoice ? server.catalog : [],
     editor: "vscode",
     follow: withVoice ? { command: "node retouche", project: "app" } : null,
     marker: STATUS_MARKER,
     transcribers: withVoice ? server.transcribers : [],
   });
+}
+
+function agentRoute(server: ServerState, call: RouteCall): Response {
+  const { agent } = agentSettingsQuerySchema.parse(
+    Object.fromEntries(call.search)
+  );
+  return Response.json(
+    server.agentSettings.get(agent) ?? { kind: "ready", settings: [] }
+  );
 }
 
 type RouteHandler = (
@@ -300,6 +252,7 @@ type RouteHandler = (
 
 const ROUTES = new Map<string, RouteHandler>([
   [ENDPOINTS.status, statusRoute],
+  [ENDPOINTS.voiceAgent, agentRoute],
   [ENDPOINTS.voiceAnalysis, analysisRoute],
   [ENDPOINTS.voiceFigure, figureRoute],
   [ENDPOINTS.voiceFollow, (server) => Response.json(server.follow)],
@@ -334,11 +287,53 @@ function callOf(input: string, init: RequestInit | undefined): RouteCall {
   };
 }
 
+interface HeldGate {
+  promise: Promise<null>;
+  release: () => void;
+}
+
+function heldUntil(onRelease: () => void): HeldGate {
+  const gate = Promise.withResolvers<null>();
+  return {
+    promise: gate.promise,
+    release: () => {
+      onRelease();
+      gate.resolve(null);
+    },
+  };
+}
+
+function gateHolders(
+  serverOf: () => ServerState
+): Pick<VoiceServer, "holdAnalysis" | "holdTranscriptOf"> {
+  return {
+    holdAnalysis: () => {
+      const server = serverOf();
+      const held = heldUntil(() => {
+        server.analysisGate = null;
+      });
+      server.analysisGate = held.promise;
+      return held.release;
+    },
+    holdTranscriptOf: (spoken) => {
+      const server = serverOf();
+      const held = heldUntil(() => {
+        server.transcriptGates.delete(spoken);
+      });
+      server.transcriptGates.set(spoken, held.promise);
+      return held.release;
+    },
+  };
+}
+
 function serverState(): ServerState {
   const server: ServerState = {
+    agentSettings: new Map(),
     analysisError: null,
     analysisGate: null,
+    analysisSteps: [],
     calls: [],
+    catalog: [],
     comeBack: () => {
       server.isDown = false;
     },
@@ -355,22 +350,7 @@ function serverState(): ServerState {
     goDown: () => {
       server.isDown = true;
     },
-    holdAnalysis: () => {
-      const gate = Promise.withResolvers<null>();
-      server.analysisGate = gate.promise;
-      return () => {
-        server.analysisGate = null;
-        gate.resolve(null);
-      };
-    },
-    holdTranscriptOf: (spoken) => {
-      const gate = Promise.withResolvers<null>();
-      server.transcriptGates.set(spoken, gate.promise);
-      return () => {
-        server.transcriptGates.delete(spoken);
-        gate.resolve(null);
-      };
-    },
+    ...gateHolders(() => server),
     isAnalysisDropped: false,
     isDown: false,
     keyError: null,

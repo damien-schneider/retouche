@@ -12,12 +12,13 @@ import {
   BUILT_IN_AGENTS,
   type ListedAgent,
   type ListedTranscriber,
+  VOICE_MAX_IMAGES,
 } from "../../../../protocol";
 import type { VoicePreferences } from "../../voice";
 import { VoiceView } from "../../voice-view";
 import { COPY_ALL_NAME } from "../session-actions";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
-import { AGENT_NAME } from "./agent-choice";
+import { AGENT_NAME } from "./agent/agent-choice";
 import {
   BROWSER_NAME,
   DEVICE_NAME,
@@ -30,33 +31,50 @@ import {
   PROVIDER_NAME,
   SAVE_KEY_NAME,
 } from "./transcriber-key";
+import { SCREENSHOTS_NAME } from "./voice-options";
 import { START_NAME } from "./voice-settings";
 
 afterEach(cleanup);
 
 const MANY_AGENTS: ListedAgent[] = [
-  { id: "claude", kind: "command", name: "Claude Code", state: "ready" },
-  { id: "codex", kind: "command", name: "Codex", state: "ready" },
+  {
+    id: "claude",
+    hasSettings: false,
+    kind: "command",
+    name: "Claude Code",
+    state: "ready",
+  },
+  {
+    id: "codex",
+    hasSettings: false,
+    kind: "command",
+    name: "Codex",
+    state: "ready",
+  },
   {
     id: "mastracode",
+    hasSettings: false,
     kind: "command",
     name: "Mastra Code",
     state: "unchecked",
   },
   {
     id: "gemini",
+    hasSettings: false,
     kind: "command",
     name: "Gemini CLI through the Agent Client Protocol",
     state: "unchecked",
   },
   {
     id: "openrouter",
+    hasSettings: false,
     kind: "endpoint",
     name: "OpenRouter · anthropic/claude-sonnet-4.5",
     state: "unchecked",
   },
   {
     id: "ollama",
+    hasSettings: false,
     kind: "endpoint",
     name: "Ollama on this machine · qwen3-coder:30b",
     state: "unchecked",
@@ -64,10 +82,23 @@ const MANY_AGENTS: ListedAgent[] = [
 ];
 
 const EVERY_STATE: ListedAgent[] = [
-  { id: "claude", kind: "command", name: "Claude Code", state: "ready" },
-  { id: "codex", kind: "command", name: "Codex", state: "signed-out" },
+  {
+    id: "claude",
+    hasSettings: false,
+    kind: "command",
+    name: "Claude Code",
+    state: "ready",
+  },
+  {
+    id: "codex",
+    hasSettings: false,
+    kind: "command",
+    name: "Codex",
+    state: "signed-out",
+  },
   {
     id: "mastracode",
+    hasSettings: false,
     kind: "command",
     name: "Mastra Code",
     state: "unchecked",
@@ -90,7 +121,9 @@ const FROM_ENV: ListedTranscriber = {
 function chosen(next: Partial<VoicePreferences>): VoicePreferences {
   return {
     agent: "claude",
+    agentSettings: {},
     hearing: "browser",
+    images: VOICE_MAX_IMAGES,
     isLive: false,
     language: "en-US",
     transcriber: null,
@@ -181,6 +214,44 @@ describe("the agent that writes feedback", () => {
     expect(onThisComputer).not.toBe("");
     expect(agentDescription()).not.toBe("");
     expect(agentDescription()).not.toBe(onThisComputer);
+  });
+});
+
+function screenshotsPicker(): HTMLElement {
+  return screen.getByRole("combobox", { name: SCREENSHOTS_NAME });
+}
+
+describe("the screenshots each analysis run attaches", () => {
+  it("offers none up to the most a run can attach, starting from the saved count", () => {
+    const { voice } = fakeVoice({ preferences: chosen({ images: 3 }) });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    expect(within(screenshotsPicker()).getAllByRole("option")).toHaveLength(
+      VOICE_MAX_IMAGES + 1
+    );
+    expect(screenshotsPicker()).toHaveProperty("value", "3");
+  });
+
+  it("saves the count picked, none included", () => {
+    const { actions, voice } = fakeVoice();
+    render(<VoiceView editor={null} voice={voice} />);
+
+    fireEvent.change(screenshotsPicker(), { target: { value: "0" } });
+    fireEvent.change(screenshotsPicker(), { target: { value: "5" } });
+
+    expect(actions.setPreferences.mock.calls).toStrictEqual([
+      [{ images: 0 }],
+      [{ images: 5 }],
+    ]);
+  });
+
+  it("is not offered without an agent to send screenshots to", () => {
+    const { voice } = fakeVoice({ agents: [] });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    expect(
+      screen.queryByRole("combobox", { name: SCREENSHOTS_NAME })
+    ).toBeNull();
   });
 });
 

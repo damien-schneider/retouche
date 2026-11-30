@@ -17,7 +17,7 @@ import {
   type VoiceStream,
   type VoiceStreamRequest,
   voiceStreamSchema,
-} from "../../../../../protocol";
+} from "../../../../../voice/transcription-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
 import {
   errorFrom,

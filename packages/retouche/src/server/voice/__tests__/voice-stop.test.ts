@@ -15,9 +15,9 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createRouteHandler } from "../../handler";
 import { KILL_GRACE_MS } from "../agents/agent-process";
 import {
+  analyzedSession,
   recordedSession,
   routeRequest,
-  sessionFrom,
   sandboxEnv,
 } from "./voice-fixture";
 
@@ -68,6 +68,7 @@ describe("stopping a coding agent that ignores the request to stop", () => {
       new Request(
         routeRequest("/voice/analysis", {
           agent: "claude",
+          images: 8,
           session: recorded.id,
         }),
         { signal: controller.signal }
@@ -77,7 +78,7 @@ describe("stopping a coding agent that ignores the request to stop", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     controller.abort();
     vi.advanceTimersByTime(KILL_GRACE_MS);
-    const session = await sessionFrom(await pending);
+    const session = await analyzedSession(await pending);
     expect(session.analysis).toStrictEqual(recorded.analysis);
   });
 });

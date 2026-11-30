@@ -1,17 +1,24 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { type ListedTranscriber, statusSchema } from "../../../protocol";
 import {
-  type ListedTranscriber,
-  statusSchema,
   type VoiceKeyRequest,
   voiceTranscriptSchema,
-} from "../../../protocol";
+} from "../../../voice/transcription-wire";
 import { createRouteHandler, type RouteHandler } from "../../handler";
 import {
   type EndpointAnswer,
@@ -140,6 +147,37 @@ describe("a key saved from the overlay", () => {
     await expect(errorFrom(response)).resolves.toContain("Groq");
     await expect(transcribersOf(handler)).resolves.toStrictEqual([]);
     expect(existsSync(join(env.XDG_CONFIG_HOME, "retouche"))).toBeFalsy();
+  });
+});
+
+describe("keys saved side by side", () => {
+  it("keeps both keys when two are saved at the same moment", async () => {
+    await providersAnswering(HEARD);
+    const env = { XDG_CONFIG_HOME: folder("config") };
+    const handler = handlerFor(env);
+    await Promise.all([
+      handler(keyRequest({ key: "gsk-saved", provider: "groq" })),
+      handler(keyRequest({ key: "sk-saved", provider: "openai" })),
+    ]);
+
+    const listed = await transcribersOf(handlerFor(env));
+    expect(listed.map(({ id, source }) => ({ id, source }))).toStrictEqual([
+      { id: "groq", source: "saved" },
+      { id: "openai", source: "saved" },
+    ]);
+  });
+
+  it("closes a keys file that others could read before keeping a key in it", async () => {
+    await providersAnswering(HEARD);
+    const env = { XDG_CONFIG_HOME: folder("config") };
+    const own = join(env.XDG_CONFIG_HOME, "retouche");
+    mkdirSync(own);
+    writeFileSync(join(own, "keys.json"), "{}\n", { mode: 0o644 });
+    chmodSync(join(own, "keys.json"), 0o644);
+    await handlerFor(env)(keyRequest({ key: "gsk-saved", provider: "groq" }));
+
+    const saved = statSync(join(own, "keys.json"));
+    expect(saved.mode.toString(8)).toMatch(/600$/);
   });
 });
 

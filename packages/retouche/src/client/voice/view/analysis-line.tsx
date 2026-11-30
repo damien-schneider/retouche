@@ -1,14 +1,18 @@
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import type { VoiceAgent } from "../../../protocol";
 import { pendingPassages } from "../../../voice/session-items";
+import { glideIn } from "../../motion/height-glide";
 import { AlertIcon, ChevronDownIcon, RetryIcon } from "../../shell/icons";
+import type { ReviewCopy } from "../feedback/use-review-copy";
 import type { Voice } from "../voice";
-import { AgentChoice } from "./settings/agent-choice";
+import { RunActivityView } from "./run/run-activity";
+import { NextRun } from "./sent/next-run";
+import { RunUsage } from "./sent/run-usage";
+import { AgentChoice } from "./settings/agent/agent-choice";
 import { RETRY_NAME } from "./voice-problem";
 
-export const RERUN_NAME = "Re-run";
-export const RERUN_WITH_NAME = "Re-run with another agent";
+export const RERUN_WITH_NAME = "Re-run with";
 export const WRITE_NAME = "Write feedback";
 
 const NOW_EVERY_MS = 30_000;
@@ -73,6 +77,7 @@ function FailedLine({
   failure: { agent: VoiceAgent; error: string };
   voice: Voice;
 }) {
+  const recorded = voice.session?.analysis;
   return (
     <div className="dt-voice-analysis" data-state="failed">
       <p className="dt-error">
@@ -84,55 +89,39 @@ function FailedLine({
         <span>{RETRY_NAME}</span>
       </button>
       <OtherAgents agent={failure.agent} voice={voice} />
+      {recorded !== undefined && recorded.error !== null && (
+        <p className="dt-voice-usage">
+          <RunUsage runs={recorded.runs} />
+        </p>
+      )}
     </div>
   );
 }
 
-function RerunControl({ agent, voice }: { agent: VoiceAgent; voice: Voice }) {
-  const pickId = useId();
-  const [isPicking, setIsPicking] = useState(false);
-  const canPick = voice.phase === "idle" && othersThan(agent, voice).length > 0;
+function RerunGroup({ agent, voice }: { agent: VoiceAgent; voice: Voice }) {
+  const labelId = useId();
   return (
-    <>
-      <span className="dt-voice-rerun">
+    <div aria-labelledby={labelId} className="dt-voice-rerun" role="group">
+      <span id={labelId}>{RERUN_WITH_NAME}</span>
+      {[agent, ...othersThan(agent, voice)].map((each) => (
         <button
-          className="dt-voice-link"
-          onClick={voice.actions.analyze}
+          className="dt-btn"
+          key={each.id}
+          onClick={() => {
+            voice.actions.setPreferences({ agent: each.id });
+            voice.actions.analyze();
+          }}
           type="button"
         >
-          <span>{RERUN_NAME}</span>
+          <RetryIcon />
+          <span>{each.name}</span>
         </button>
-        {canPick && (
-          <button
-            aria-controls={pickId}
-            aria-expanded={isPicking}
-            aria-label={RERUN_WITH_NAME}
-            className="dt-voice-link dt-voice-rerun-pick"
-            onClick={() => {
-              setIsPicking(!isPicking);
-            }}
-            title={RERUN_WITH_NAME}
-            type="button"
-          >
-            <ChevronDownIcon />
-          </button>
-        )}
-      </span>
-      {canPick && isPicking && (
-        <span
-          aria-label={RERUN_WITH_NAME}
-          className="dt-voice-rerun-with"
-          id={pickId}
-          role="group"
-        >
-          <OtherAgents agent={agent} voice={voice} />
-        </span>
-      )}
-    </>
+      ))}
+    </div>
   );
 }
 
-function DoneLine({
+function RunFacts({
   agent,
   at,
   voice,
@@ -142,13 +131,88 @@ function DoneLine({
   voice: Voice;
 }) {
   const now = useNow();
+  const model = voice.session?.analysis.runs.at(-1)?.model ?? null;
   return (
-    <div className="dt-voice-analysis" data-state="done">
-      <p>
-        {agent.name} ·{" "}
-        <time dateTime={new Date(at).toISOString()}>{timeAgo(at, now)}</time>
-      </p>
-      <RerunControl agent={agent} voice={voice} />
+    <span className="dt-voice-run-facts">
+      <span>{agent.name}</span>
+      {model !== null && <span>{model}</span>}
+      <time dateTime={new Date(at).toISOString()}>{timeAgo(at, now)}</time>
+    </span>
+  );
+}
+
+function RunDetails({
+  agent,
+  children,
+  id,
+  voice,
+}: {
+  agent: VoiceAgent;
+  children: ReactNode;
+  id: string;
+  voice: Voice;
+}) {
+  const runs = voice.session?.analysis.runs ?? [];
+  return (
+    <div className="dt-voice-fold-body dt-voice-run-details" id={id}>
+      <RerunGroup agent={agent} voice={voice} />
+      {runs.length > 0 && (
+        <p className="dt-voice-usage">
+          <RunUsage runs={runs} />
+        </p>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function DoneLine({
+  agent,
+  at,
+  children,
+  voice,
+}: {
+  agent: VoiceAgent;
+  at: number;
+  children: ReactNode;
+  voice: Voice;
+}) {
+  const bodyId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const facts = <RunFacts agent={agent} at={at} voice={voice} />;
+  if (voice.phase !== "idle") {
+    return (
+      <div className="dt-voice-analysis" data-state="done">
+        {facts}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="dt-voice-fold dt-voice-run-done"
+      data-open={isOpen}
+      ref={ref}
+    >
+      <button
+        aria-controls={bodyId}
+        aria-expanded={isOpen}
+        className="dt-voice-link dt-voice-fold-toggle dt-voice-run-toggle"
+        onClick={() => {
+          glideIn(ref, () => {
+            setIsOpen(!isOpen);
+          });
+        }}
+        type="button"
+      >
+        {facts}
+        <ChevronDownIcon />
+      </button>
+      {isOpen && (
+        <RunDetails agent={agent} id={bodyId} voice={voice}>
+          {children}
+        </RunDetails>
+      )}
     </div>
   );
 }
@@ -165,21 +229,26 @@ function failureOf(voice: Voice): { agent: VoiceAgent; error: string } | null {
   return { agent: run.agent, error: run.error };
 }
 
-function WritingLine({ agent }: { agent: VoiceAgent }) {
+function WriteButton({ voice }: { voice: Voice }) {
   return (
-    <p className="dt-voice-analysis" data-state="running">
-      <span className="dt-voice-shimmer">
-        {agent.name} is writing feedback…
-      </span>
-    </p>
+    <button
+      className="dt-btn"
+      data-variant="primary"
+      onClick={voice.actions.analyze}
+      type="button"
+    >
+      <span>{WRITE_NAME}</span>
+    </button>
   );
 }
 
-export function AnalysisLine({
+function StateLine({
   isAgentChoiceShown,
+  preview,
   voice,
 }: {
   isAgentChoiceShown: boolean;
+  preview: ReactNode;
   voice: Voice;
 }) {
   const { agents, analysis, phase, preferences, session } = voice;
@@ -195,7 +264,7 @@ export function AnalysisLine({
     return null;
   }
   if (analysis.kind === "running") {
-    return <WritingLine agent={analysis.agent} />;
+    return <RunActivityView agent={analysis.agent} feed={voice.run} />;
   }
   const failure = failureOf(voice);
   if (failure) {
@@ -207,19 +276,55 @@ export function AnalysisLine({
   }
   const { agent, at } = session.analysis;
   if (at !== null && agent !== null) {
-    return <DoneLine agent={agent} at={at} voice={voice} />;
-  }
-  if (hasPending && phase === "idle") {
     return (
-      <button
-        className="dt-btn"
-        data-variant="primary"
-        onClick={voice.actions.analyze}
-        type="button"
-      >
-        <span>{WRITE_NAME}</span>
-      </button>
+      <DoneLine agent={agent} at={at} voice={voice}>
+        {preview}
+      </DoneLine>
     );
   }
-  return null;
+  return hasPending && phase === "idle" ? <WriteButton voice={voice} /> : null;
+}
+
+function isRunTucked(voice: Voice): boolean {
+  const run = voice.session?.analysis;
+  return (
+    voice.phase === "idle" &&
+    voice.analysis.kind !== "running" &&
+    failureOf(voice) === null &&
+    run !== undefined &&
+    run.at !== null &&
+    run.agent !== null
+  );
+}
+
+export function AnalysisLine({
+  copier,
+  isAgentChoiceShown,
+  voice,
+}: {
+  copier: ReviewCopy;
+  isAgentChoiceShown: boolean;
+  voice: Voice;
+}) {
+  const { agents, analysis, session } = voice;
+  const isPreviewed =
+    agents !== null &&
+    agents.length > 0 &&
+    analysis.kind !== "running" &&
+    session !== null &&
+    session.passages.length > 0;
+  const preview = isPreviewed ? (
+    <NextRun copier={copier} voice={voice} />
+  ) : null;
+  const isTucked = isRunTucked(voice);
+  return (
+    <>
+      <StateLine
+        isAgentChoiceShown={isAgentChoiceShown}
+        preview={isTucked ? preview : null}
+        voice={voice}
+      />
+      {!isTucked && preview}
+    </>
+  );
 }

@@ -1,49 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { focusOn, planFigure } from "./figure-geometry";
+import { planFigure } from "./figure-geometry";
 
 const SHOT = { height: 800, width: 1280 };
 
-function inside(
-  inner: { height: number; width: number; x: number; y: number },
-  outer: { height: number; width: number; x: number; y: number }
-): boolean {
-  return (
-    inner.x >= outer.x - 1e-6 &&
-    inner.y >= outer.y - 1e-6 &&
-    inner.x + inner.width <= outer.x + outer.width + 1e-6 &&
-    inner.y + inner.height <= outer.y + outer.height + 1e-6
-  );
-}
-
-describe("focusing a screenshot on an element", () => {
-  it("zooms in on a small element and keeps it in view", () => {
-    const rect = { height: 40, width: 120, x: 460, y: 290 };
-    const plan = planFigure({ rect, seed: "f1", shot: SHOT });
-
-    expect(plan.focus.scale).toBeGreaterThan(1);
-    expect(inside(plan.outline, plan.view)).toBeTruthy();
-  });
-
-  it("never pans past the edges of the screenshot", () => {
-    const corner = focusOn({ height: 20, width: 20, x: 0, y: 0 }, SHOT);
-    const far = focusOn({ height: 20, width: 20, x: 1260, y: 780 }, SHOT);
-
-    expect(corner.x).toBe(0);
-    expect(corner.y).toBe(0);
-    expect(far.x).toBeCloseTo(1 - far.scale);
-    expect(far.y).toBeCloseTo(1 - far.scale);
-  });
-
-  it("shows the whole screen when the element fills it", () => {
+describe("marking an element on its screenshot", () => {
+  it("draws no arrow when the element fills the screen", () => {
     const plan = planFigure({
       rect: { height: 800, width: 1280, x: 0, y: 0 },
       seed: "f1",
       shot: SHOT,
     });
 
-    expect(plan.focus).toStrictEqual({ scale: 1, x: 0, y: 0 });
     expect(plan.arrow).toBeNull();
+  });
+
+  it("keeps the arrow on the screenshot", () => {
+    const rect = { height: 20, width: 20, x: 10, y: 10 };
+    const { arrow } = planFigure({ rect, seed: "f1", shot: SHOT });
+
+    expect(arrow).not.toBeNull();
+    expect(arrow?.x).toBeGreaterThanOrEqual(0);
+    expect((arrow?.y ?? 0) + (arrow?.size ?? 0)).toBeLessThanOrEqual(
+      SHOT.height
+    );
   });
 
   it("draws the arrow from the roomiest side, outside the element", () => {

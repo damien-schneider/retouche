@@ -94,3 +94,24 @@ describe("holding Space while recording", () => {
     expect(fireEvent.keyDown(window, { key: " " })).toBeTruthy();
   });
 });
+
+describe("holding Space over the page's controls while recording", () => {
+  it.each(["checkbox", "radio", "submit", "range"])(
+    "never presses a focused %s",
+    (type) => {
+      const container = outlineFor("recording");
+      const control = document.createElement("input");
+      control.type = type;
+      document.body.append(control);
+
+      const isPressed = fireEvent.keyDown(control, { key: " " });
+      const hidden = container.textContent;
+      const isReleased = fireEvent.keyUp(control, { key: " " });
+
+      expect(isPressed || isReleased).toBeFalsy();
+      expect(control.checked).toBeFalsy();
+      expect(hidden).not.toContain("<button>");
+      control.remove();
+    }
+  );
+});

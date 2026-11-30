@@ -1,12 +1,15 @@
 import type {
+  CatalogAgent,
   FollowSetup,
   ListedAgent,
   ListedTranscriber,
   TranscriberProvider,
   VoiceAgent,
+  VoiceAnalysisPreview,
   VoiceFigureUpload,
   VoiceSession,
 } from "../../protocol";
+import type { RunFeed } from "./session/sync/analysis-run";
 import type { SessionLoad } from "./session/sync/session-sync";
 
 export type RecorderPhase = "idle" | "starting" | "recording" | "paused";
@@ -55,9 +58,13 @@ export type VoiceAnalysis =
   | { agent: VoiceAgent; kind: "running" }
   | { agent: VoiceAgent; error: string; kind: "failed" };
 
+export type AgentChoices = Record<string, Record<string, string>>;
+
 export interface VoicePreferences {
   agent: string | null;
+  agentSettings: AgentChoices;
   hearing: Hearing;
+  images: number;
   isLive: boolean;
   language: string;
   transcriber: string | null;
@@ -71,6 +78,7 @@ export interface VoiceActions {
   newSession: () => void;
   openSession: (id: string) => Promise<SessionLoad>;
   pause: () => void;
+  preview: (images: number) => Promise<VoiceAnalysisPreview>;
   resume: () => void;
   retrySave: () => void;
   saveKey: (
@@ -96,12 +104,14 @@ export interface Voice extends VoiceListeningOffer {
   actions: VoiceActions;
   agents: ListedAgent[] | null;
   analysis: VoiceAnalysis;
+  catalog: CatalogAgent[];
   feed: VoiceFeed;
   isOffered: boolean;
   follow: FollowSetup | null;
   phase: RecorderPhase;
   preferences: VoicePreferences;
   problem: VoiceProblem | null;
+  run: RunFeed;
   session: VoiceSession | null;
   shotUrls: ReadonlyMap<string, string>;
 }

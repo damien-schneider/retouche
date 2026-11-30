@@ -85,7 +85,12 @@ function LayerTools({ place, state, voice }: LayerToolsProps) {
           <PickToggle isPicking={picker.isPicking} onToggle={picker.toggle} />
         </>
       )}
-      <VoiceToggle onOpen={navigation.openVoice} place={place} voice={voice} />
+      <VoiceToggle
+        isPlaceShown={navigation.isVoice}
+        onOpen={navigation.openVoice}
+        place={place}
+        voice={voice}
+      />
     </>
   );
 }

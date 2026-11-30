@@ -34,8 +34,15 @@ const FOLLOWABLE: DevRouteState = {
   kind: "ready",
   status: {
     agents: [
-      { id: "claude", kind: "command", name: "Claude Code", state: "ready" },
+      {
+        id: "claude",
+        hasSettings: false,
+        kind: "command",
+        name: "Claude Code",
+        state: "ready",
+      },
     ],
+    catalog: [],
     editor: "vscode",
     follow: { command: "node retouche", project: "app" },
     marker: STATUS_MARKER,

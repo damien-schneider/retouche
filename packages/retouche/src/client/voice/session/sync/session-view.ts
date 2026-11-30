@@ -19,7 +19,13 @@ export interface SessionDraft {
 export function draftSession(draft: SessionDraft): VoiceSession {
   return {
     ...draft,
-    analysis: { agent: null, at: null, error: null, passageCount: 0 },
+    analysis: {
+      agent: null,
+      at: null,
+      error: null,
+      passageCount: 0,
+      runs: [],
+    },
     dismissed: [],
     endedAt: null,
     feedback: [],
@@ -78,4 +84,10 @@ export function newerAnalysis(
         feedback: current.feedback,
       }
     : incoming;
+}
+
+export function hasNews(session: VoiceSession | null): boolean {
+  return (
+    session !== null && session.passages.length > session.analysis.passageCount
+  );
 }

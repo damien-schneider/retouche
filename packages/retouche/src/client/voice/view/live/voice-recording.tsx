@@ -25,13 +25,14 @@ function PauseButton({ voice }: { voice: Voice }) {
   }
   return (
     <button
-      className="dt-btn"
+      aria-label={PAUSE_NAME}
+      className="icon-btn"
       disabled={phase !== "recording"}
       onClick={actions.pause}
+      title={PAUSE_NAME}
       type="button"
     >
       <PauseIcon />
-      <span>{PAUSE_NAME}</span>
     </button>
   );
 }
@@ -40,26 +41,18 @@ function RecordingHead({ voice }: { voice: Voice }) {
   const { actions, feed, phase } = voice;
   return (
     <div className="dt-voice-live-head">
-      <span aria-hidden="true" className="dt-voice-rec" />
-      {phase === "recording" && (
-        <span className="dt-voice-state">Recording</span>
-      )}
-      {phase === "paused" && <span className="dt-voice-paused">Paused</span>}
-      <Timer feed={feed} />
-      {phase !== "paused" && <LevelMeter feed={feed} />}
-      <div className="dt-voice-live-actions">
-        <PauseButton voice={voice} />
-        <button
-          aria-label={STOP_NAME}
-          className="dt-btn"
-          disabled={phase === "starting"}
-          onClick={actions.stop}
-          type="button"
-        >
-          <StopIcon />
-          <span>Stop</span>
-        </button>
-      </div>
+      <button
+        aria-label={STOP_NAME}
+        className="dt-voice-record dt-voice-live-stop"
+        onClick={actions.stop}
+        title={STOP_NAME}
+        type="button"
+      >
+        <StopIcon />
+        <Timer feed={feed} />
+        {phase === "recording" && <LevelMeter feed={feed} />}
+      </button>
+      <PauseButton voice={voice} />
     </div>
   );
 }

@@ -7,8 +7,8 @@ import {
   type ListedAgent,
   type ListedTranscriber,
   voiceAnalysisRequestSchema,
-  voiceKeyRequestSchema,
 } from "../../../protocol";
+import { voiceKeyRequestSchema } from "../../../voice/transcription-wire";
 import {
   finishInstalling,
   isAnyoneListening,
@@ -282,9 +282,16 @@ describe("words from the page", () => {
 describe("the agent that writes feedback", () => {
   it("lists the configured agents and asks the chosen one", async () => {
     const agents: ListedAgent[] = [
-      { id: "claude", kind: "command", name: "Claude Code", state: "ready" },
+      {
+        id: "claude",
+        hasSettings: false,
+        kind: "command",
+        name: "Claude Code",
+        state: "ready",
+      },
       {
         id: "openrouter",
+        hasSettings: false,
         kind: "endpoint",
         name: "OpenRouter · claude-sonnet-4.5",
         state: "unchecked",

@@ -6,8 +6,13 @@ import {
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
 
-import type { AgentPrompt } from "../agent-backend";
+import type { VoiceUsage } from "../../../../protocol";
+import type { VoiceRunStep } from "../../../../voice/analysis-wire";
+import type { AgentPrompt, ChosenSettings } from "../agent-backend";
+import { lenient, tokenCount, usdAmount } from "../usage";
 import { promptBlocks } from "./acp-prompt";
+import { prepareSession } from "./acp-session-config";
+import { acpStepReader } from "./acp-steps";
 
 export const STOP_REASONS = [
   "cancelled",
@@ -20,15 +25,27 @@ export const STOP_REASONS = [
 export type StopReason = (typeof STOP_REASONS)[number];
 
 export type TurnOutcome =
-  | { kind: "answered"; stopReason: StopReason; text: string }
+  | {
+      kind: "answered";
+      stopReason: StopReason;
+      text: string;
+      usage: VoiceUsage | null;
+    }
   | { available: string[]; kind: "unknown-mode" };
 
 export interface TurnRequest {
   agent: ClientContext;
   mode: string | undefined;
   onSession: (sessionId: string) => void;
+  onStep: (step: VoiceRunStep) => void;
   prompt: AgentPrompt;
+  settings: ChosenSettings;
   workdir: string;
+}
+
+export interface OpenedSession {
+  imagesInline: boolean;
+  session: ActiveSession;
 }
 
 const imagePromptsSchema = z.object({
@@ -37,58 +54,117 @@ const imagePromptsSchema = z.object({
   }),
 });
 
-const sessionModesSchema = z.object({
-  modes: z.object({ availableModes: z.array(z.object({ id: z.string() })) }),
+const promptUsageSchema = z.object({
+  cachedReadTokens: tokenCount,
+  inputTokens: tokenCount,
+  outputTokens: tokenCount,
 });
 
-const promptResponseSchema = z.object({ stopReason: z.enum(STOP_REASONS) });
+type PromptUsage = z.infer<typeof promptUsageSchema>;
 
-async function enterMode(
-  request: TurnRequest,
-  session: ActiveSession
-): Promise<string[] | null> {
-  if (request.mode === undefined) {
-    return null;
-  }
-  const modes = sessionModesSchema.safeParse(session.newSessionResponse);
-  const available = modes.success
-    ? modes.data.modes.availableModes.map(({ id }) => id)
-    : [];
-  if (!available.includes(request.mode)) {
-    return available;
-  }
-  await request.agent.request(methods.agent.session.setMode, {
-    modeId: request.mode,
-    sessionId: session.sessionId,
-  });
-  return null;
+const promptResponseSchema = z.object({
+  stopReason: z.enum(STOP_REASONS),
+  usage: lenient(promptUsageSchema),
+});
+
+const usdCostSchema = z.object({
+  cost: z.object({ amount: usdAmount, currency: z.literal("USD") }),
+  sessionUpdate: z.literal("usage_update"),
+});
+
+interface Streamed {
+  costUsd: number | null;
+  text: string;
 }
 
-export async function takeTurn(request: TurnRequest): Promise<TurnOutcome> {
-  const initialized = await request.agent.request(methods.agent.initialize, {
+async function readTurn(
+  session: ActiveSession,
+  onStep: (step: VoiceRunStep) => void
+): Promise<Streamed> {
+  const streamed: Streamed = { costUsd: null, text: "" };
+  const read = acpStepReader();
+  for (;;) {
+    const message = await session.nextUpdate();
+    if (message.kind === "stop") {
+      return streamed;
+    }
+    const { update } = message;
+    for (const step of read(update)) {
+      onStep(step);
+      streamed.text += step.kind === "answer" ? step.text : "";
+    }
+    const cost = usdCostSchema.safeParse(update);
+    streamed.costUsd = cost.success ? cost.data.cost.amount : streamed.costUsd;
+  }
+}
+
+function turnUsage(
+  usage: PromptUsage | null,
+  costUsd: number | null
+): VoiceUsage | null {
+  if (usage === null && costUsd === null) {
+    return null;
+  }
+  return {
+    cachedTokens: usage?.cachedReadTokens ?? null,
+    costUsd,
+    inputTokens: usage?.inputTokens ?? null,
+    outputTokens: usage?.outputTokens ?? null,
+  };
+}
+
+export async function openSession(
+  agent: ClientContext,
+  workdir: string
+): Promise<OpenedSession> {
+  const initialized = await agent.request(methods.agent.initialize, {
     clientCapabilities: {
       fs: { readTextFile: false, writeTextFile: false },
       terminal: false,
     },
     protocolVersion: PROTOCOL_VERSION,
   });
-  const session = await request.agent
-    .buildSession({ cwd: request.workdir, mcpServers: [] })
+  const session = await agent
+    .buildSession({ cwd: workdir, mcpServers: [] })
     .start();
+  return {
+    imagesInline: imagePromptsSchema.safeParse(initialized).success,
+    session,
+  };
+}
+
+export async function takeTurn(request: TurnRequest): Promise<TurnOutcome> {
+  const { imagesInline, session } = await openSession(
+    request.agent,
+    request.workdir
+  );
   request.onSession(session.sessionId);
-  const available = await enterMode(request, session);
-  if (available !== null) {
-    return { available, kind: "unknown-mode" };
+  const prepared = await prepareSession({
+    agent: request.agent,
+    mode: request.mode,
+    session,
+    settings: request.settings,
+  });
+  if (prepared.kind === "unknown-mode") {
+    return prepared;
+  }
+  if (prepared.model !== null) {
+    request.onStep({ kind: "model", model: prepared.model });
   }
   const blocks = await promptBlocks({
-    imagesInline: imagePromptsSchema.safeParse(initialized).success,
+    imagesInline,
     prompt: request.prompt,
     workdir: request.workdir,
   });
-  const [response, text] = await Promise.all([
+  const [response, streamed] = await Promise.all([
     session.prompt(blocks),
-    session.readText(),
+    readTurn(session, request.onStep),
   ]);
-  const { stopReason } = promptResponseSchema.parse(response);
-  return { kind: "answered", stopReason, text };
+  const { stopReason, usage } = promptResponseSchema.parse(response);
+  return {
+    kind: "answered",
+    stopReason,
+    text: streamed.text,
+    usage: turnUsage(usage, streamed.costUsd),
+  };
 }

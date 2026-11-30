@@ -1,8 +1,8 @@
+import type { TranscriberProvider } from "../../../protocol";
 import {
-  type TranscriberProvider,
   type VoiceKeyAnswer,
   voiceKeyRequestSchema,
-} from "../../../protocol";
+} from "../../../voice/transcription-wire";
 import { failure, type RouteOutcome } from "../../json-response";
 import { readJson } from "../../request-body";
 import { writeSavedKey } from "./saved-keys";

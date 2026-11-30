@@ -1,13 +1,19 @@
 // @vitest-environment node
 
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
+import {
+  createServer as createHttpServer,
+  IncomingMessage,
+  ServerResponse,
+} from "node:http";
+import { connect, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { REQUEST_HEADER, ROUTE_BASE, statusSchema } from "../../protocol";
 import { retouche } from "../vite";
@@ -18,6 +24,7 @@ const sandbox = mkdtempSync(join(tmpdir(), "retouche-vite-"));
 let server: ViteDevServer;
 
 beforeAll(async () => {
+  vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
   vi.stubEnv("XDG_DATA_HOME", join(sandbox, "data"));
   server = await createServer({
     appType: "custom",
@@ -64,14 +71,20 @@ async function answerFrom(call: PluginCall): Promise<PluginAnswer> {
     "sec-fetch-site": "same-origin",
   };
   const response = new ServerResponse(request);
+  const chunks: Buffer[] = [];
+  vi.spyOn(response, "write").mockImplementation((chunk: Uint8Array) => {
+    chunks.push(Buffer.from(chunk));
+    return true;
+  });
   const end = vi.spyOn(response, "end");
   (call.target ?? server).middlewares(request, response);
   await vi.waitFor(() => {
-    expect(end).toHaveBeenCalledWith(expect.any(Buffer));
+    expect(end).toHaveBeenCalledWith();
   });
-  const sent: unknown = end.mock.calls[0]?.[0];
-  const body = Buffer.isBuffer(sent) ? sent.toString("utf-8") : "";
-  return { body, status: response.statusCode };
+  return {
+    body: Buffer.concat(chunks).toString("utf-8"),
+    status: response.statusCode,
+  };
 }
 
 async function statusFrom(
@@ -110,12 +123,42 @@ describe("retouche vite plugin", () => {
       statusFrom("127.0.0.1", { body, path: "/voice/session" })
     ).resolves.toBe(200);
   });
+});
 
+describe("a body over the size limit", () => {
   it("refuses bodies over the size limit", async () => {
     const body = Buffer.alloc(26 * 1024 * 1024, 32);
     await expect(
       statusFrom("127.0.0.1", { body, path: "/voice/session" })
     ).resolves.toBe(413);
+  });
+
+  it("stops listening to a client still sending a body it refused", async () => {
+    const listener = createHttpServer(server.middlewares);
+    listener.listen(0, "127.0.0.1");
+    await once(listener, "listening");
+    const { port } = z.object({ port: z.number() }).parse(listener.address());
+    const client = connect(port, "127.0.0.1");
+    client.on("error", () => {});
+    client.write(
+      [
+        `POST ${ROUTE_BASE}/voice/session HTTP/1.1`,
+        "Host: localhost:5173",
+        `${REQUEST_HEADER}: ${PAIR_TOKEN}`,
+        "Sec-Fetch-Site: same-origin",
+        `Content-Length: ${100 * 1024 * 1024}`,
+        "",
+        "",
+      ].join("\r\n")
+    );
+    client.write(Buffer.alloc(26 * 1024 * 1024, 32));
+    await vi.waitFor(
+      () => {
+        expect(client.destroyed).toBeTruthy();
+      },
+      { timeout: 5000 }
+    );
+    listener.close();
   });
 });
 
@@ -146,6 +189,7 @@ describe("keys kept in the project's env files", () => {
   it("reads a key from .env.local that the voice options name", async () => {
     const project = mkdtempSync(join(tmpdir(), "retouche-vite-env-"));
     writeFileSync(join(project, ".env.local"), "SPEECH_TEST_KEY=from-file\n");
+    vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
     vi.stubEnv("XDG_CONFIG_HOME", project);
     const transcriber = {
       apiKeyEnv: "SPEECH_TEST_KEY",
@@ -180,6 +224,7 @@ describe("the app's own secrets under Vite", () => {
       "DATABASE_URL=postgres://secret\nOPENAI_API_KEY=sk-app\n"
     );
     const fake = writeFakeAgent(project, "claude", { stdout: [] });
+    vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
     vi.stubEnv("XDG_CONFIG_HOME", project);
     vi.stubEnv("RETOUCHE_CLAUDE_PATH", fake.path);
     vi.stubEnv("DATABASE_URL", "postgres://secret");

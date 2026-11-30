@@ -19,7 +19,7 @@ async function readBody(
       return;
     }
     request.off("data", onData);
-    request.resume();
+    request.pause();
     resolve(null);
   };
   request.on("data", onData);
@@ -73,6 +73,9 @@ export async function toWebRequest(
   }
   const body = await readBody(request);
   if (body === null) {
+    response.once("finish", () => {
+      request.destroy();
+    });
     return errorResponse(BODY_LIMIT_ERROR, 413);
   }
   return new Request(url, { ...init, body });
@@ -86,5 +89,12 @@ export async function sendWebResponse(
   for (const [name, value] of response.headers) {
     serverResponse.setHeader(name, value);
   }
-  serverResponse.end(Buffer.from(await response.arrayBuffer()));
+  if (response.body === null) {
+    serverResponse.end();
+    return;
+  }
+  for await (const chunk of response.body) {
+    serverResponse.write(chunk);
+  }
+  serverResponse.end();
 }

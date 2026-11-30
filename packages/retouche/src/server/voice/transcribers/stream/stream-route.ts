@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
+import { STREAMED_TRANSCRIBERS } from "../../../../protocol";
 import {
-  STREAMED_TRANSCRIBERS,
   type VoiceStream,
   type VoiceStreamRequest,
   voiceStreamRequestSchema,
-} from "../../../../protocol";
+} from "../../../../voice/transcription-wire";
 import { failure, type RouteOutcome } from "../../../json-response";
 import { readJson } from "../../../request-body";
 import {

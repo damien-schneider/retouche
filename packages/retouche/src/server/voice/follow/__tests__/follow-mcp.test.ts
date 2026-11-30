@@ -200,7 +200,13 @@ describe("an agent following a session", () => {
 
   it("gets a card the developer has moved on from, with its title", async () => {
     writeSession(env.XDG_DATA_HOME, "settled", {
-      analysis: { agent: null, at: Date.now(), error: null, passageCount: 2 },
+      analysis: {
+        agent: null,
+        at: Date.now(),
+        error: null,
+        passageCount: 2,
+        runs: [],
+      },
       feedback: [card("f-1", "Make the price bigger", "p-1")],
       passages: [passage("p-1", 0), passage("p-2", 1500)],
     });

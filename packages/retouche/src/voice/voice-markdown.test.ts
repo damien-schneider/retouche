@@ -26,7 +26,7 @@ const CLAUDE = { id: "claude", name: "Claude Code" };
 
 describe("the review in markdown", () => {
   const session = voiceSession({
-    analysis: { agent: CLAUDE, at: 1, error: null, passageCount: 2 },
+    analysis: { agent: CLAUDE, at: 1, error: null, passageCount: 2, runs: [] },
     feedback: [
       voiceFeedback("f1", {
         momentId: "m1",

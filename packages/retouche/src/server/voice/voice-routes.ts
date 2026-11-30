@@ -1,18 +1,27 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import {
+  type CatalogAgent,
   ENDPOINTS,
   type FollowSetup,
   type ListedAgent,
   type ListedTranscriber,
   VOICE_ID,
+  type VoiceAnalysisPreview,
   type VoiceSession,
+  voiceAnalysisQuerySchema,
   voiceAnalysisRequestSchema,
   voiceFigureUploadSchema,
   voiceSessionRequestSchema,
   voiceShotUploadSchema,
 } from "../../protocol";
+import {
+  type AgentSettings,
+  agentSettingsQuerySchema,
+} from "../../voice/analysis-wire";
 import {
   errorResponse,
   failure,
@@ -23,8 +32,17 @@ import {
 } from "../json-response";
 import type { RouteEnv } from "../options";
 import { readJson } from "../request-body";
-import { createAgentRegistry } from "./agents/agent-registry";
-import { type Analyzer, createAnalyzer } from "./analysis/voice-analysis";
+import {
+  type AgentRegistry,
+  createAgentRegistry,
+} from "./agents/agent-registry";
+import { createRegistrySource } from "./agents/registry/registry-source";
+import { analysisResponse } from "./analysis/analysis-stream";
+import {
+  type Analyzer,
+  createAnalyzer,
+  previewAnalysis,
+} from "./analysis/voice-analysis";
 import { followSetup, getFollow } from "./follow/follow-route";
 import { getHistory, postHistory } from "./history/history-route";
 import {
@@ -52,6 +70,7 @@ import { projectFolder, projectId, writePrivateFile } from "./user-folders";
 import type { ResolvedVoiceOptions } from "./voice-options";
 
 export type VoiceEndpoint = (typeof ENDPOINTS)[
+  | "voiceAgent"
   | "voiceAnalysis"
   | "voiceFigure"
   | "voiceFollow"
@@ -68,6 +87,7 @@ export type EndpointRoutes = Partial<
 
 export interface VoiceRoutes {
   agents: () => Promise<ListedAgent[]>;
+  catalog: () => Promise<CatalogAgent[]>;
   follow: () => FollowSetup | null;
   routes: Record<VoiceEndpoint, EndpointRoutes>;
   transcribers: () => Promise<ListedTranscriber[]>;
@@ -176,9 +196,31 @@ async function postFigure(
 async function postAnalysis(
   analyze: Analyzer,
   request: Request
-): Promise<RouteOutcome<VoiceSession>> {
+): Promise<Response> {
   const body = await readJson(request, voiceAnalysisRequestSchema);
-  return body.ok ? await analyze(body.value, request.signal) : body;
+  if (!body.ok) {
+    return errorResponse(body.error, body.status);
+  }
+  return analysisResponse(
+    async (onStep) => await analyze(body.value, request.signal, onStep)
+  );
+}
+
+async function getAnalysisPreview(
+  store: SessionStore,
+  request: Request
+): Promise<RouteOutcome<VoiceAnalysisPreview>> {
+  const { searchParams } = new URL(request.url);
+  const query = voiceAnalysisQuerySchema.safeParse(
+    Object.fromEntries(searchParams)
+  );
+  if (!query.success) {
+    return failure(`Invalid request: ${z.prettifyError(query.error)}`, 400);
+  }
+  const session = await store.read(query.data.session);
+  return session
+    ? { ok: true, value: await previewAnalysis(session, query.data.images) }
+    : failure(`No voice session ${query.data.session}.`, 404);
 }
 
 async function getSession(
@@ -190,6 +232,40 @@ async function getSession(
   return session
     ? jsonResponse(session)
     : errorResponse(`No voice session ${id}.`, 404);
+}
+
+async function getAgentSettings(
+  agents: AgentRegistry,
+  request: Request
+): Promise<RouteOutcome<AgentSettings>> {
+  const { searchParams } = new URL(request.url);
+  const query = agentSettingsQuerySchema.safeParse(
+    Object.fromEntries(searchParams)
+  );
+  if (!query.success) {
+    return failure(`Invalid request: ${z.prettifyError(query.error)}`, 400);
+  }
+  const settings = await agents.settings(query.data.agent);
+  return settings === null
+    ? failure(`No coding agent "${query.data.agent}" runs here.`, 404)
+    : { ok: true, value: settings };
+}
+
+function agentRoutes(
+  agents: AgentRegistry,
+  { analyze, store }: { analyze: Analyzer; store: SessionStore }
+): Record<(typeof ENDPOINTS)["voiceAgent" | "voiceAnalysis"], EndpointRoutes> {
+  return {
+    [ENDPOINTS.voiceAgent]: {
+      GET: async (request) =>
+        outcomeResponse(await getAgentSettings(agents, request)),
+    },
+    [ENDPOINTS.voiceAnalysis]: {
+      GET: async (request) =>
+        outcomeResponse(await getAnalysisPreview(store, request)),
+      POST: async (request) => await postAnalysis(analyze, request),
+    },
+  };
 }
 
 function transcriptionRoutes(
@@ -219,15 +295,17 @@ export function createVoiceRoutes(context: VoiceContext): VoiceRoutes {
   const store = new SessionFiles(() =>
     projectFolder(env, projectId(context.root()))
   );
-  const agents = createAgentRegistry({ agents: voice.agents, env, spawnEnv });
+  const agents = createAgentRegistry({
+    agents: voice.agents,
+    env,
+    registry: createRegistrySource(env),
+    spawnEnv,
+  });
   const analyze = createAnalyzer({ agents, env: spawnEnv, store });
   const transcription = { env, transcriber: voice.transcriber };
   const routes: Record<VoiceEndpoint, EndpointRoutes> = {
     ...transcriptionRoutes(transcription),
-    [ENDPOINTS.voiceAnalysis]: {
-      POST: async (request) =>
-        outcomeResponse(await postAnalysis(analyze, request)),
-    },
+    ...agentRoutes(agents, { analyze, store }),
     [ENDPOINTS.voiceFigure]: {
       POST: async (request) =>
         outcomeResponse(await postFigure(store, request)),
@@ -255,6 +333,7 @@ export function createVoiceRoutes(context: VoiceContext): VoiceRoutes {
   };
   return {
     agents: agents.listed,
+    catalog: agents.catalog,
     follow: () => followSetup(context.root()),
     routes,
     transcribers: async () => await listedTranscribers(transcription),

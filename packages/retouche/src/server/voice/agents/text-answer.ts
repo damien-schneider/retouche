@@ -1,3 +1,4 @@
+import type { VoiceUsage } from "../../../protocol";
 import type { BackendReply } from "./agent-backend";
 
 export function jsonAnswerInstruction(schemaJson: string): string {
@@ -7,15 +8,18 @@ export function jsonAnswerInstruction(schemaJson: string): string {
   ].join("\n\n");
 }
 
-export function jsonAnswer(text: string): BackendReply {
+export function jsonAnswer(
+  text: string,
+  usage: VoiceUsage | null
+): BackendReply {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   const object =
     start === -1 || end < start ? text : text.slice(start, end + 1);
   try {
     const output: unknown = JSON.parse(object);
-    return { ok: true, output };
+    return { ok: true, output, usage };
   } catch {
-    return { ok: true, output: null };
+    return { ok: true, output: null, usage };
   }
 }

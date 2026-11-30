@@ -9,9 +9,12 @@ import {
 } from "../../../protocol";
 import { failure, type RouteOutcome } from "../../json-response";
 import type { RouteEnv } from "../../options";
-import { userConfigFolder, writePrivateFile } from "../user-folders";
+import { createKeyedQueue } from "../keyed-queue";
+import { replacePrivateFile, userConfigFolder } from "../user-folders";
 
 const KEYS_FILE = "keys.json";
+
+const serializeKeys = createKeyedQueue();
 
 const savedKeysSchema = z.partialRecord(
   z.enum(TRANSCRIBER_PROVIDERS),
@@ -47,15 +50,17 @@ export async function writeSavedKey(
   if (folder === null) {
     return failure("Retouche found no home folder to save the key in.", 500);
   }
-  const keys = await readSavedKeys(env);
-  Reflect.deleteProperty(keys, change.provider);
-  const next =
-    change.key === null ? keys : { ...keys, [change.provider]: change.key };
   const file = join(folder, KEYS_FILE);
-  try {
-    await writePrivateFile(file, `${JSON.stringify(next, null, 2)}\n`);
-    return { ok: true, value: null };
-  } catch {
-    return failure(`Retouche couldn’t save the key in ${folder}.`, 500);
-  }
+  return await serializeKeys(file, async () => {
+    const keys = await readSavedKeys(env);
+    Reflect.deleteProperty(keys, change.provider);
+    const next =
+      change.key === null ? keys : { ...keys, [change.provider]: change.key };
+    try {
+      await replacePrivateFile(file, `${JSON.stringify(next, null, 2)}\n`);
+      return { ok: true, value: null };
+    } catch {
+      return failure(`Retouche couldn’t save the key in ${folder}.`, 500);
+    }
+  });
 }

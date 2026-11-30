@@ -1,89 +1,30 @@
 // @vitest-environment node
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
-import { z } from "zod";
 
-import type { BackendCall, BackendReply } from "../../agent-backend";
-import type { AgentCli } from "../agent-cli";
-import { createCliBackend } from "../cli-backend";
+import type { BackendReply } from "../../agent-backend";
 import { codexCli } from "../codex-cli";
 import { mastracodeCli } from "../mastracode-cli";
+import { type CliRun, FEEDBACK, runCli } from "./cli-fixture";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-cli-"));
-const FEEDBACK = { items: [{ detail: "Make the title bigger.", id: null }] };
-const ANSWERED: BackendReply = { ok: true, output: FEEDBACK };
+const ANSWERED: BackendReply = { ok: true, output: FEEDBACK, usage: null };
 
 afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
 });
 
-const spawnSchema = z.object({
-  args: z.array(z.string()),
-  cwd: z.string(),
-  tmp: z.string(),
-});
-
-type Spawn = z.infer<typeof spawnSchema>;
-
-interface CliRun {
-  cli: AgentCli;
-  stdout: string;
+async function run(cliRun: CliRun) {
+  return await runCli(sandbox, cliRun);
 }
 
-function fakeCommand(stdout: string, log: string): string {
-  const path = join(mkdtempSync(join(sandbox, "bin-")), "agent");
-  writeFileSync(
-    path,
-    `#!/usr/bin/env node
-const fs = require("node:fs");
-const os = require("node:os");
-process.stdin.on("data", () => {});
-process.stdin.on("end", () => {
-  fs.writeFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), tmp: os.tmpdir() }));
-  process.stdout.write(${JSON.stringify(`${stdout}\n`)});
-});
-`
+function optionValues(args: string[], option: string): string[] {
+  return args.flatMap((arg, index) =>
+    args[index - 1] === option ? [arg] : []
   );
-  chmodSync(path, 0o755);
-  return path;
-}
-
-async function run({ cli, stdout }: CliRun) {
-  const log = join(sandbox, `${crypto.randomUUID()}.json`);
-  const call: BackendCall = {
-    env: { PATH: process.env.PATH },
-    prompt: {
-      images: [],
-      material: "Passage 1: the title is too small.",
-      schemaJson: JSON.stringify({ type: "object" }),
-      system: "You write feedback cards.",
-    },
-    signal: new AbortController().signal,
-    workdir: mkdtempSync(join(sandbox, "work-")),
-  };
-  const reply = await createCliBackend({
-    agent: { id: "agent", name: "Agent" },
-    cli,
-    command: fakeCommand(stdout, log),
-  }).run(call);
-  const spawned: Spawn = spawnSchema.parse(
-    JSON.parse(readFileSync(log, "utf-8"))
-  );
-  return { reply, spawned, workdir: realpathSync(call.workdir) };
-}
-
-function configValues(args: string[]): string[] {
-  return args.flatMap((arg, index) => (args[index - 1] === "-c" ? [arg] : []));
 }
 
 describe("codex writing voice feedback", () => {
@@ -106,7 +47,7 @@ describe("codex writing voice feedback", () => {
   it("has no command, file-viewing, web or helper-agent tools", async () => {
     const { spawned } = await run(codex);
 
-    expect(configValues(spawned.args)).toStrictEqual(
+    expect(optionValues(spawned.args, "-c")).toStrictEqual(
       expect.arrayContaining([
         "features.shell_tool=false",
         "features.view_image=false",
@@ -125,11 +66,31 @@ describe("mastra code writing voice feedback", () => {
       stdout: JSON.stringify({
         status: "completed",
         text: JSON.stringify(FEEDBACK),
+        type: "result",
       }),
     });
 
     expect(reply).toStrictEqual(ANSWERED);
     expect(realpathSync(spawned.cwd)).toBe(workdir);
     expect(realpathSync(spawned.tmp)).toBe(workdir);
+  });
+
+  it("remembers nothing from one run in the next", async () => {
+    const mastra: CliRun = {
+      cli: mastracodeCli,
+      stdout: JSON.stringify({
+        status: "completed",
+        text: "{}",
+        type: "result",
+      }),
+    };
+    const first = await run(mastra);
+    const second = await run(mastra);
+
+    const [memory] = optionValues(first.spawned.args, "--resource-id");
+    expect(memory).toStrictEqual(expect.any(String));
+    expect(optionValues(second.spawned.args, "--resource-id")).not.toContain(
+      memory
+    );
   });
 });

@@ -7,7 +7,7 @@ import { AlertIcon, TrashIcon } from "../../../shell/icons";
 export const DELETE_SESSION_NAME = "Delete session";
 export const DISCARD_NAME = "Discard this session";
 export const KEEP_NAME = "Keep";
-export const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
+const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });

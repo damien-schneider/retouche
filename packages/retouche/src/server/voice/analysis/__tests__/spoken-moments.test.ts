@@ -13,11 +13,11 @@ import {
 } from "../../../../protocol";
 import { createRouteHandler } from "../../../handler";
 import {
+  analyzedSession,
   claudeReply,
   createSession,
   feedbackItem,
   routeRequest,
-  sessionFrom,
   sandboxEnv,
   writeFakeAgent,
 } from "../../__tests__/voice-fixture";
@@ -117,7 +117,7 @@ function aliasBefore(text: string, words: string): string {
 }
 
 function pointedWhileSaying(session: VoiceSession, words: string) {
-  const material = buildMaterial(session, new Map());
+  const material = buildMaterial(session, new Map(), 0);
   return material.momentIds.get(aliasBefore(material.text, words)) ?? null;
 }
 
@@ -192,9 +192,13 @@ describe("a session saved before passages carried word timing", () => {
         passages: saved ? [saved] : [],
       })
     );
-    const session = await sessionFrom(
+    const session = await analyzedSession(
       await handler(
-        routeRequest("/voice/analysis", { agent: "claude", session: id })
+        routeRequest("/voice/analysis", {
+          agent: "claude",
+          images: 8,
+          session: id,
+        })
       )
     );
 

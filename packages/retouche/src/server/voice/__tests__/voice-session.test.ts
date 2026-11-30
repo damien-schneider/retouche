@@ -187,8 +187,8 @@ describe("voice route guards", () => {
   });
 
   it("answers 405 for methods an endpoint does not take", async () => {
-    const analysis = await handler(routeRequest("/voice/analysis"));
-    expect(analysis.status).toBe(405);
+    const figure = await handler(routeRequest("/voice/figure"));
+    expect(figure.status).toBe(405);
     const put = await handler(
       new Request(routeRequest("/voice/session"), { body: "{}", method: "PUT" })
     );

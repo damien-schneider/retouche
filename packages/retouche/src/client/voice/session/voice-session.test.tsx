@@ -1,12 +1,18 @@
 import "../../../instrument";
-import { cleanup } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ENDPOINTS } from "../../../protocol";
+import {
+  ENDPOINTS,
+  VOICE_MAX_IMAGES,
+  type VoiceAnalysisPreview,
+} from "../../../protocol";
 import type { SessionLoad } from "./sync/session-sync";
 import {
   denyMicrophone,
+  holdMicrophone,
   isAnyoneListening,
+  isMicrophoneOpen,
   listening,
 } from "./testing/voice-browser";
 import {
@@ -146,6 +152,36 @@ describe("live feedback", () => {
     await wait(100);
 
     expect(analysisRuns()).toBe(2);
+  });
+});
+
+describe("a run as it streams", () => {
+  it("follows a run as the agent streams it, and lets go once it ends", async () => {
+    route.server().analysisSteps = [
+      { kind: "model", model: "claude-sonnet-5-5" },
+      { kind: "thinking", text: "The logo " },
+      { kind: "thinking", text: "looks soft." },
+      { id: "t1", kind: "tool", state: "running", title: "Read logo.svg" },
+      { id: "t1", kind: "tool", state: "done", title: "" },
+      { kind: "answer", text: '{"items":[{"title":"Sharpen' },
+    ];
+    const release = route.server().holdAnalysis();
+    await record("the logo is blurry");
+    await wait(1600);
+
+    expect(voice().run.read()).toMatchObject({
+      agent: { id: "claude" },
+      answer: '{"items":[{"title":"Sharpen',
+      model: "claude-sonnet-5-5",
+      thinking: "The logo looks soft.",
+      tools: [{ id: "t1", state: "done", title: "Read logo.svg" }],
+    });
+
+    release();
+    await wait(100);
+
+    expect(voice().run.read()).toBeNull();
+    expect(voice().session?.feedback).toHaveLength(1);
   });
 });
 
@@ -299,6 +335,22 @@ describe("reloading the page", () => {
 
     expect(voice().shotUrls.get("shot-1")).toStrictEqual(expect.any(String));
   });
+
+  it("says when the review cannot be brought back, then brings it back once the dev server answers", async () => {
+    await record("the footer links are tiny");
+    await stop();
+    route.server().goDown();
+    await reload();
+    const whileDown = voice();
+    route.server().comeBack();
+    fireEvent.focus(window);
+    await wait(100);
+
+    expect(whileDown.problem).not.toBeNull();
+    expect(whileDown.session).toBeNull();
+    expect(voice().problem).toBeNull();
+    expect(voice().session?.passages).toHaveLength(1);
+  });
 });
 
 describe("a recording cut short", () => {
@@ -320,5 +372,88 @@ describe("a recording cut short", () => {
 
     expect(voice()).toMatchObject({ phase: "idle", problem: "interrupted" });
     expect(voice().session?.passages).toHaveLength(1);
+  });
+});
+
+describe("waiting for the microphone", () => {
+  it("can be stopped before the microphone answers, and never leaves it open", async () => {
+    const answer = holdMicrophone();
+    showVoicePage();
+    await press(() => {
+      voice().actions.start();
+    });
+    const waiting = voice().phase;
+    await press(() => {
+      voice().actions.stop();
+    });
+    answer();
+    await wait(100);
+
+    expect(waiting).toBe("starting");
+    expect(voice()).toMatchObject({ phase: "idle", session: null });
+    expect(isMicrophoneOpen()).toBeFalsy();
+    expect(isAnyoneListening()).toBeFalsy();
+  });
+});
+
+function analysisBodies(): unknown[] {
+  return route
+    .server()
+    .calls.filter(
+      ({ method, path }) =>
+        method === "POST" && path === ENDPOINTS.voiceAnalysis
+    )
+    .map(({ body }) => body);
+}
+
+describe("the screenshots an analysis run asks for", () => {
+  it("attaches as many screenshots as the setting allows", async () => {
+    showVoicePage();
+    await press(() => {
+      voice().actions.setPreferences({ images: 2 });
+    });
+    await press(() => {
+      voice().actions.start();
+    });
+    listening().conclude("the price is too small");
+    await wait(1500);
+    await stop();
+
+    expect(analysisBodies()).toStrictEqual([
+      expect.objectContaining({ images: 2 }),
+    ]);
+  });
+
+  it("attaches the most screenshots a run can take until told otherwise", async () => {
+    await record("the price is too small");
+    await stop();
+
+    expect(analysisBodies()).toStrictEqual([
+      expect.objectContaining({ images: VOICE_MAX_IMAGES }),
+    ]);
+  });
+});
+
+describe("the next analysis run", () => {
+  it("previews the next run from the dev route, without running it", async () => {
+    await record("the price is too small");
+    await stop();
+    let preview: VoiceAnalysisPreview | null = null;
+    await press(() => {
+      void voice()
+        .actions.preview(3)
+        .then((answer) => {
+          preview = answer;
+        });
+    });
+
+    const asked = route.server().calls.at(-1);
+    expect(asked?.method).toBe("GET");
+    expect(Object.fromEntries(asked?.search ?? [])).toStrictEqual({
+      images: "3",
+      session: "session-1",
+    });
+    expect(preview).toMatchObject({ passages: 1 });
+    expect(analysisBodies()).toHaveLength(1);
   });
 });

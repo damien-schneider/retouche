@@ -16,11 +16,11 @@ import {
   startEndpoint,
 } from "./endpoint-fixture";
 import {
+  analyzedSession,
   feedbackItem,
   JPEG_BYTES,
   recordedSession,
   routeRequest,
-  sessionFrom,
   sandboxEnv,
   VOICE_STATUS,
   writeFakeAgent,
@@ -79,6 +79,7 @@ function gatewayHandler(baseUrl: string): RouteHandler {
 function analysisRequest(session: string, signal?: AbortSignal): Request {
   const request = routeRequest("/voice/analysis", {
     agent: "gateway",
+    images: 8,
     session,
   });
   return signal ? new Request(request, { signal }) : request;
@@ -88,7 +89,7 @@ async function analysisError(answer: EndpointAnswer): Promise<string> {
   const endpoint = await endpointAnswering(answer);
   const handler = gatewayHandler(endpoint.baseUrl);
   const { id } = await recordedSession(handler);
-  const session = await sessionFrom(await handler(analysisRequest(id)));
+  const session = await analyzedSession(await handler(analysisRequest(id)));
   return session.analysis.error ?? "";
 }
 
@@ -112,7 +113,7 @@ describe("feedback written through an OpenAI-compatible endpoint", () => {
     );
     const handler = gatewayHandler(`${endpoint.baseUrl}/`);
     const { id } = await recordedSession(handler);
-    const session = await sessionFrom(await handler(analysisRequest(id)));
+    const session = await analyzedSession(await handler(analysisRequest(id)));
     expect(session.feedback).toMatchObject([
       { momentId: "m1", passageIds: ["p1"], title: "Fix the title" },
     ]);
@@ -141,7 +142,7 @@ describe("feedback written through an OpenAI-compatible endpoint", () => {
     await expect.poll(() => endpoint.received.length).toBe(1);
     controller.abort();
     await expect(endpoint.dropped).resolves.toBeTruthy();
-    const session = await sessionFrom(await pending);
+    const session = await analyzedSession(await pending);
     expect(session.analysis).toStrictEqual(recorded.analysis);
   });
 });
@@ -180,7 +181,7 @@ describe("endpoint failures", () => {
     });
     const handler = gatewayHandler(endpoint.baseUrl);
     const { id } = await recordedSession(handler);
-    const session = await sessionFrom(await handler(analysisRequest(id)));
+    const session = await analyzedSession(await handler(analysisRequest(id)));
     expect(session.analysis.error).toContain(
       `${endpoint.baseUrl}/chat/completions`
     );
@@ -192,7 +193,7 @@ describe("endpoint failures", () => {
     await endpoint.close();
     const handler = gatewayHandler(endpoint.baseUrl);
     const { id } = await recordedSession(handler);
-    const session = await sessionFrom(await handler(analysisRequest(id)));
+    const session = await analyzedSession(await handler(analysisRequest(id)));
     expect(session.analysis.error).toContain(endpoint.baseUrl);
   });
 });

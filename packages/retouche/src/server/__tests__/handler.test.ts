@@ -8,6 +8,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -117,6 +118,7 @@ describe("route endpoints", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toStrictEqual({
       agents: [],
+      catalog: [],
       editor: "cursor",
       follow: null,
       marker: "retouche",
@@ -194,6 +196,11 @@ describe("voice options", () => {
 describe("Next route", () => {
   const route = createRoute({ root: sandbox });
 
+  beforeEach(() => {
+    vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
+    vi.stubEnv("XDG_DATA_HOME", join(sandbox, "data"));
+  });
+
   it("answers with an empty 404 outside next dev", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const response = await route.GET(routeRequest("/status"));
@@ -209,7 +216,6 @@ describe("Next route", () => {
 
   it("accepts posted voice requests under next dev", async () => {
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("XDG_DATA_HOME", join(sandbox, "data"));
     const response = await route.POST(
       routeRequest("/voice/session", {
         body: JSON.stringify({

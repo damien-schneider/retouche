@@ -1,4 +1,7 @@
-import type { VoiceStream, VoiceStreamRequest } from "../../../../../protocol";
+import type {
+  VoiceStream,
+  VoiceStreamRequest,
+} from "../../../../../voice/transcription-wire";
 import { WordClock } from "../word-clock";
 import type { HeardWords } from "./passage-queue";
 

@@ -40,7 +40,7 @@ import {
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-acp-"));
 const PNG_BYTES = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const FEEDBACK = { items: [{ detail: "Make the title bigger.", id: null }] };
-const ANSWERED: BackendReply = { ok: true, output: FEEDBACK };
+const ANSWERED: BackendReply = { ok: true, output: FEEDBACK, usage: null };
 
 afterEach(() => {
   vi.useRealTimers();
@@ -75,12 +75,14 @@ function callFor(
 ): BackendCall {
   return {
     env: { FAKE_ACP_REPLY: JSON.stringify(FEEDBACK) },
+    onStep: () => {},
     prompt: {
       images: options.images ?? [],
       material: "Passage 1: the title is too small.",
       schemaJson: JSON.stringify({ type: "object" }),
       system: "You write feedback cards.",
     },
+    settings: {},
     signal: options.signal ?? new AbortController().signal,
     workdir: mkdtempSync(join(sandbox, "work-")),
   };
@@ -256,8 +258,8 @@ describe("an ACP agent with modes", () => {
     expect(sent(agent, "session/prompt")).toStrictEqual([]);
   });
 
-  it("keeps its own mode when none is configured", async () => {
-    const { agent, reply } = await run(["--modes"]);
+  it("keeps its own mode when none is configured and none is read-only", async () => {
+    const { agent, reply } = await run(["--write-modes"]);
 
     expect(reply).toStrictEqual(ANSWERED);
     expect(sent(agent, "session/set_mode")).toStrictEqual([]);
@@ -315,6 +317,7 @@ describe("an ACP agent stopped by Retouche", () => {
     await expect(running).resolves.toStrictEqual({
       error: CANCELLED,
       ok: false,
+      usage: null,
     });
     expect(sent(agent, "session/cancel")).toHaveLength(1);
     expect(agent.running()).toBeFalsy();
@@ -373,7 +376,9 @@ describe("an ACP agent whose own child outlives it", () => {
 
     await vi.waitFor(async () => {
       await vi.advanceTimersByTimeAsync(KILL_GRACE_MS);
-      expect(replies).toStrictEqual([{ error: CANCELLED, ok: false }]);
+      expect(replies).toStrictEqual([
+        { error: CANCELLED, ok: false, usage: null },
+      ]);
     });
     await running;
     expect(agent.running()).toBeFalsy();

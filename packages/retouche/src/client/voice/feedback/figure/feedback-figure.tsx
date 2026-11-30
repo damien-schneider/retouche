@@ -1,44 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { VoiceMoment } from "../../../../protocol";
 import type { Voice } from "../../voice";
-import {
-  type FigurePlan,
-  focusTransform,
-  planFigure,
-  type ShotSize,
-} from "./figure-geometry";
+import { planFigure } from "./figure-geometry";
+import { type ShotFigure, ShotPicture, ShotViewer } from "./shot-viewer";
 
-export const ZOOM_NAME = "Zoom in on the element";
+export const FULL_SCREEN_NAME = "Show the screenshot full screen";
+const FIT_HEIGHT = "min(56vh, 400px)";
 
-function FigureMarks({ plan, shot }: { plan: FigurePlan; shot: ShotSize }) {
-  const { arrow, outline } = plan;
+function OpenableFigure({ figure }: { figure: ShotFigure }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const viewRef = useRef<HTMLSpanElement>(null);
+  const { height, width } = figure.shot;
   return (
-    <svg
-      aria-hidden="true"
-      preserveAspectRatio="none"
-      viewBox={`0 0 ${shot.width} ${shot.height}`}
-    >
-      <rect
-        className="dt-voice-mark"
-        height={outline.height}
-        rx={outline.radius}
-        width={outline.width}
-        x={outline.x}
-        y={outline.y}
-      />
-      {arrow && (
-        <g
-          className="dt-voice-arrow"
-          transform={`translate(${arrow.x} ${arrow.y}) scale(${arrow.aimX} ${arrow.aimY})`}
+    <>
+      <button
+        aria-haspopup="dialog"
+        aria-label={FULL_SCREEN_NAME}
+        className="dt-voice-figure"
+        onClick={() => {
+          setIsOpen(true);
+        }}
+        type="button"
+      >
+        <span
+          className="dt-voice-view"
+          data-hidden={isOpen}
+          ref={viewRef}
+          style={{
+            aspectRatio: `${width} / ${height}`,
+            maxWidth: `calc(${FIT_HEIGHT} * ${width / height})`,
+          }}
         >
-          <path d={arrow.shaft} data-halo="true" />
-          <path d={arrow.head} data-halo="true" />
-          <path d={arrow.shaft} />
-          <path d={arrow.head} />
-        </g>
+          <ShotPicture figure={figure} />
+        </span>
+      </button>
+      {isOpen && (
+        <ShotViewer
+          figure={figure}
+          onClosed={() => {
+            setIsOpen(false);
+          }}
+          source={viewRef}
+        />
       )}
-    </svg>
+    </>
   );
 }
 
@@ -51,7 +57,6 @@ export function FeedbackFigure({
   seed: string;
   voice: Voice;
 }) {
-  const [isZoomed, setIsZoomed] = useState(true);
   const shot = voice.session?.shots.find(({ id }) => id === moment.shotId);
   const url = shot && voice.shotUrls.get(shot.id);
   const missingShot = shot && url === undefined ? shot.id : null;
@@ -66,29 +71,13 @@ export function FeedbackFigure({
   if (!shot) {
     return null;
   }
-  const plan = planFigure({ rect: moment.rect, seed, shot });
   return (
-    <button
-      aria-label={ZOOM_NAME}
-      aria-pressed={isZoomed}
-      className="dt-voice-figure"
-      onClick={() => {
-        setIsZoomed(!isZoomed);
+    <OpenableFigure
+      figure={{
+        plan: planFigure({ rect: moment.rect, seed, shot }),
+        shot,
+        url,
       }}
-      style={{ aspectRatio: `${shot.width} / ${shot.height}` }}
-      type="button"
-    >
-      <span
-        className="dt-voice-shot"
-        style={{ transform: isZoomed ? focusTransform(plan.focus) : "none" }}
-      >
-        {url === undefined ? (
-          <span className="dt-voice-shot-wait" />
-        ) : (
-          <img alt="" draggable={false} src={url} />
-        )}
-        <FigureMarks plan={plan} shot={shot} />
-      </span>
-    </button>
+    />
   );
 }

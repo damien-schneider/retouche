@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { z } from "zod";
 
 import { deferred } from "../../deferred";
-import type { AgentFeedback } from "../analysis/analysis-output";
+import type { AgentAnswer } from "../analysis/analysis-output";
 
 export interface ReceivedRequest {
   body: Buffer;
@@ -79,7 +79,7 @@ export async function formOf(request: ReceivedRequest): Promise<FormData> {
   }).formData();
 }
 
-export function chatAnswer(feedback: AgentFeedback): EndpointAnswer {
+export function chatAnswer(feedback: AgentAnswer): EndpointAnswer {
   return {
     body: {
       choices: [

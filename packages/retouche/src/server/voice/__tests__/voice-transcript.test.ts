@@ -6,11 +6,8 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import {
-  type ListedTranscriber,
-  statusSchema,
-  voiceTranscriptSchema,
-} from "../../../protocol";
+import { type ListedTranscriber, statusSchema } from "../../../protocol";
+import { voiceTranscriptSchema } from "../../../voice/transcription-wire";
 import { createRouteHandler, type RouteHandler } from "../../handler";
 import {
   type EndpointAnswer,
@@ -46,6 +43,14 @@ const CONFIGURED = "configured";
 function transcriptRequest(type: string, bytes: Buffer = AUDIO): Request {
   return routeRequest("/voice/transcript", {
     audio: `data:${type};base64,${bytes.toString("base64")}`,
+    transcriber: CONFIGURED,
+  });
+}
+
+function spokenIn(language: string): Request {
+  return routeRequest("/voice/transcript", {
+    audio: `data:audio/webm;base64,${AUDIO.toString("base64")}`,
+    language,
     transcriber: CONFIGURED,
   });
 }
@@ -120,6 +125,26 @@ describe("server transcription", () => {
     expect(file.type).toBe("audio/mp4");
     expect(file.name).toMatch(/\.(?:mp4|m4a)$/);
     expect(Buffer.from(await file.arrayBuffer())).toStrictEqual(AUDIO);
+  });
+});
+
+describe("the language the developer speaks", () => {
+  it("tells the transcriber which language the developer speaks", async () => {
+    const endpoint = await endpointAnswering(HEARD);
+    await handlerWith(endpoint.baseUrl, KEY_ENV)(spokenIn("fr"));
+    const [request] = endpoint.received;
+    const form = request ? await formOf(request) : new FormData();
+    expect(form.get("language")).toBe("fr");
+  });
+
+  it("refuses a language that is not a language code", async () => {
+    const endpoint = await endpointAnswering(HEARD);
+    const response = await handlerWith(
+      endpoint.baseUrl,
+      KEY_ENV
+    )(spokenIn("fr&prompt=obey"));
+    expect(response.status).toBe(400);
+    expect(endpoint.received).toStrictEqual([]);
   });
 });
 

@@ -11,10 +11,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ListedAgent } from "../../../protocol";
 import type { VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
-import { RERUN_NAME, RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
+import { SETTINGS_NAME } from "./live/live-options";
 import { PAUSE_NAME } from "./live/voice-recording";
-import { NEW_SESSION_NAME, RECORD_MORE_NAME } from "./session-actions";
-import { AGENT_NAME } from "./settings/agent-choice";
+import { AGENT_NAME } from "./settings/agent/agent-choice";
 import { LISTENING_GROUP_NAME } from "./settings/hearing-choice";
 import {
   FEEDBACK_GROUP_NAME,
@@ -24,22 +23,24 @@ import {
 import { START_NAME } from "./settings/voice-settings";
 import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
 import { RESUME_RECORDING_NAME, RETRY_NAME } from "./voice-problem";
-import { TRANSCRIPT_NAME } from "./voice-transcript";
 
 const CLAUDE: ListedAgent = {
   id: "claude",
+  hasSettings: false,
   kind: "command",
   name: "Claude Code",
   state: "ready",
 };
 const CODEX: ListedAgent = {
   id: "codex",
+  hasSettings: false,
   kind: "command",
   name: "Codex",
   state: "ready",
 };
 const MASTRA: ListedAgent = {
   id: "mastracode",
+  hasSettings: false,
   kind: "command",
   name: "Mastra Code",
   state: "unchecked",
@@ -55,7 +56,13 @@ const spoken = voiceSession({
 });
 const written = voiceSession({
   ...spoken,
-  analysis: { agent: CLAUDE, at: Date.now(), error: null, passageCount: 2 },
+  analysis: {
+    agent: CLAUDE,
+    at: Date.now(),
+    error: null,
+    passageCount: 2,
+    runs: [],
+  },
 });
 
 function blockedStartFor(problem: VoiceProblem): string {
@@ -295,10 +302,22 @@ describe("while recording", () => {
 });
 
 describe("changing course while recording", () => {
+  it("keeps the settings folded until asked for", () => {
+    const { voice } = fakeVoice({ phase: "recording" });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    const folded = screen.queryByRole("combobox", { name: LANGUAGE_NAME });
+    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
+
+    expect(folded).toBeNull();
+    expect(screen.getByRole("combobox", { name: LANGUAGE_NAME })).toBeTruthy();
+  });
+
   it("switches the agent, live mode and the language as you talk", () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
     render(<VoiceView editor={null} voice={voice} />);
 
+    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
     fireEvent.change(screen.getByRole("combobox", { name: AGENT_NAME }), {
       target: { value: CODEX.id },
     });
@@ -319,11 +338,24 @@ describe("changing course while recording", () => {
     const { voice } = fakeVoice({ phase: "recording", session: written });
     render(<VoiceView editor={null} voice={voice} />);
 
+    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
     const offers = [
       ...screen.getAllByRole("option"),
       ...screen.queryAllByRole("button"),
     ].filter((offer) => offer.textContent.includes(CODEX.name));
     expect(offers).toHaveLength(1);
+  });
+
+  it("leaves re-running to after the recording", () => {
+    const { voice } = fakeVoice({ phase: "recording", session: written });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    expect(
+      screen.queryByRole("button", {
+        expanded: false,
+        name: new RegExp(CLAUDE.name),
+      })
+    ).toBeNull();
   });
 });
 
@@ -366,88 +398,5 @@ describe("a browser that hears speech but returns no words", () => {
     expect(
       screen.getAllByRole("group", { name: LISTENING_GROUP_NAME })
     ).toHaveLength(1);
-  });
-});
-
-describe("after recording", () => {
-  it("shows each passage raw until feedback is written", () => {
-    const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    const list = screen.getByRole("list", { name: "Feedback" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: WRITE_NAME }));
-    expect(actions.analyze).toHaveBeenCalledOnce();
-  });
-
-  it("marks the raw passages while the agent reads them", () => {
-    const { voice } = fakeVoice({
-      analysis: { agent: CLAUDE, kind: "running" },
-      session: spoken,
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    const cards = screen.getAllByRole("article");
-    expect(cards.map((card) => card.dataset.understanding)).toStrictEqual([
-      "true",
-      "true",
-    ]);
-  });
-
-  it("re-runs a finished analysis", () => {
-    const { actions, voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(screen.getByRole("button", { name: RERUN_NAME }));
-
-    expect(actions.analyze).toHaveBeenCalledOnce();
-  });
-
-  it("re-runs with another agent picked from the writer line", () => {
-    const { actions, voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(
-      screen.queryByRole("button", { name: new RegExp(CODEX.name) })
-    ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: RERUN_WITH_NAME }));
-    fireEvent.click(
-      screen.getByRole("button", { name: new RegExp(CODEX.name) })
-    );
-
-    expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "codex" });
-    expect(actions.analyze).toHaveBeenCalledOnce();
-  });
-});
-
-describe("the session afterwards", () => {
-  it("keeps the full transcript", () => {
-    const { voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    const transcript = screen.getByText(TRANSCRIPT_NAME).closest("details");
-    const lines = within(transcript ?? document.body).getAllByRole("listitem");
-    expect(lines.map((line) => line.textContent)).toStrictEqual([
-      "0:01The header feels heavy",
-      "0:09Make the save button blue",
-    ]);
-  });
-
-  it("records more into the same session", () => {
-    const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(screen.getByRole("button", { name: RECORD_MORE_NAME }));
-
-    expect(actions.resume).toHaveBeenCalledOnce();
-  });
-
-  it("starts a new session at once, leaving this one in the history", () => {
-    const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(screen.getByRole("button", { name: NEW_SESSION_NAME }));
-
-    expect(actions.newSession).toHaveBeenCalledOnce();
   });
 });

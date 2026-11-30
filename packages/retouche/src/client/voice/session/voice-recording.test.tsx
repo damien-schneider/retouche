@@ -3,6 +3,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ENDPOINTS, type ListedAgent } from "../../../protocol";
+import { WIDGET_MARKER } from "../../shell/widget-events";
 import {
   denyMicrophone,
   isAnyoneListening,
@@ -15,6 +16,7 @@ import {
   moveOver,
   press,
   readyRoute,
+  scrollUnder,
   setUpVoicePage,
   showVoicePage,
   upgradeButton,
@@ -84,6 +86,7 @@ describe("the agents on offer", () => {
   it("only offers the agents the dev server found", async () => {
     const codex: ListedAgent = {
       id: "codex",
+      hasSettings: false,
       kind: "command",
       name: "Codex",
       state: "ready",
@@ -100,11 +103,18 @@ describe("the agents on offer", () => {
       readyRoute([
         {
           id: "claude",
+          hasSettings: false,
           kind: "command",
           name: "Claude Code",
           state: "signed-out",
         },
-        { id: "codex", kind: "command", name: "Codex", state: "ready" },
+        {
+          id: "codex",
+          hasSettings: false,
+          kind: "command",
+          name: "Codex",
+          state: "ready",
+        },
       ])
     );
     await wait(0);
@@ -181,6 +191,27 @@ describe("following the pointer", () => {
     await moveOver(upgradeButton());
 
     expect(voice().feed.read().pointed).toBe(upgradeButton());
+  });
+
+  it("aims again at what a scroll brings under a still pointer", async () => {
+    await startRecording();
+    await moveOver(screen.getByRole("heading"));
+    await scrollUnder(upgradeButton());
+
+    expect(voice().feed.read().pointed).toBe(upgradeButton());
+  });
+
+  it("keeps its aim while the developer scrolls inside Retouche", async () => {
+    await startRecording();
+    const heading = screen.getByRole("heading");
+    await moveOver(heading);
+    const panel = document.createElement("div");
+    panel.setAttribute(WIDGET_MARKER, "");
+    document.body.append(panel);
+    await scrollUnder(upgradeButton(), panel);
+
+    expect(voice().feed.read().pointed).toBe(heading);
+    panel.remove();
   });
 });
 
@@ -322,6 +353,18 @@ describe("when the browser hears speech but returns no words", () => {
     await wait(6000);
 
     expect(voice()).toMatchObject({ phase: "recording", problem: null });
+  });
+
+  it("still notices it while the tab is in the background", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    await startRecording();
+    speakAt(0.6);
+    await wait(6000);
+
+    expect(voice()).toMatchObject({
+      phase: "paused",
+      problem: "speech-silent",
+    });
   });
 });
 

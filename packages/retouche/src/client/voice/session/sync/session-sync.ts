@@ -1,15 +1,18 @@
 import {
   ENDPOINTS,
-  type VoiceAgent,
+  type VoiceAnalysisPreview,
   type VoiceFigureUpload,
   type VoiceSession,
   type VoiceSessionRequest,
   type VoiceShot,
+  voiceAnalysisPreviewSchema,
   voiceSessionSchema,
 } from "../../../../protocol";
+import type { VoiceRunStep } from "../../../../voice/analysis-wire";
 import { callDevRoute, DevRouteError } from "../../../route/dev-route";
 import type { MomentLog } from "../../record/pointing/moment-log";
 import type { SpokenPassage } from "../../record/voice-recorder";
+import { type AnalysisAsk, streamAnalysis } from "./analysis-run";
 import { PassageQueue } from "./passage-queue";
 import {
   draftSession,
@@ -202,27 +205,43 @@ export class SessionSync {
   }
 
   async analyze(
-    agent: VoiceAgent,
-    signal: AbortSignal
+    ask: AnalysisAsk,
+    onStep: (step: VoiceRunStep) => void
   ): Promise<VoiceSession | null> {
+    const { signal } = this.#aborter;
     const id = await this.#ensureId();
     if (id === null) {
       return null;
     }
     await this.#resend();
-    if (signal.aborted || this.#queue.ready.length > 0) {
+    if (this.#queue.ready.length > 0) {
       return null;
     }
-    const session = await callDevRoute({
-      body: { agent: agent.id, session: id },
-      endpoint: ENDPOINTS.voiceAnalysis,
-      schema: voiceSessionSchema,
-      signal,
+    const session = await streamAnalysis({
+      body: { ...ask, session: id },
+      onStep,
     });
     if (!signal.aborted) {
       this.apply(session);
     }
     return session;
+  }
+
+  async preview(images: number): Promise<VoiceAnalysisPreview> {
+    const { signal } = this.#aborter;
+    await this.flush();
+    if (this.#id === null) {
+      throw new Error("Nothing is saved yet.");
+    }
+    return await callDevRoute({
+      endpoint: ENDPOINTS.voiceAnalysis,
+      schema: voiceAnalysisPreviewSchema,
+      search: new URLSearchParams({
+        images: String(images),
+        session: this.#id,
+      }),
+      signal,
+    });
   }
 
   async uploadFigure(

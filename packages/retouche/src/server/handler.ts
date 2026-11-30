@@ -65,6 +65,7 @@ async function statusOf(
   if (!new URL(request.url).searchParams.has(STATUS_VOICE_PARAM)) {
     return {
       agents: [],
+      catalog: [],
       editor,
       follow: null,
       marker: STATUS_MARKER,
@@ -73,6 +74,7 @@ async function statusOf(
   }
   return {
     agents: await context.voice.agents(),
+    catalog: await context.voice.catalog(),
     editor,
     follow: context.voice.follow(),
     marker: STATUS_MARKER,

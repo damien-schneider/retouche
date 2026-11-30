@@ -25,7 +25,7 @@ export function userConfigFolder(env: RouteEnv): string | null {
   return ownFolder([env.XDG_CONFIG_HOME, env.APPDATA, home]);
 }
 
-function userDataFolder(env: RouteEnv): string | null {
+export function userDataFolder(env: RouteEnv): string | null {
   const data = PLATFORM_DATA[process.platform] ?? join(".local", "share");
   const home = isSet(env.HOME) ? join(env.HOME, data) : undefined;
   return ownFolder([env.XDG_DATA_HOME, env.LOCALAPPDATA, home]);

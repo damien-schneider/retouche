@@ -137,6 +137,44 @@ export async function fetchDevRouteBlob(
   return await response.blob();
 }
 
+interface LineStream<Schema extends z.ZodType> {
+  onLine: (line: z.infer<Schema>) => void;
+  schema: Schema;
+}
+
+function readLines<Schema extends z.ZodType>(
+  pending: string,
+  stream: LineStream<Schema>
+): string {
+  const lines = pending.split("\n");
+  const rest = lines.pop() ?? "";
+  for (const line of lines) {
+    if (line.trim() !== "") {
+      stream.onLine(stream.schema.parse(JSON.parse(line)));
+    }
+  }
+  return rest;
+}
+
+export async function streamDevRoute<Schema extends z.ZodType>(
+  options: DevRouteRequest & LineStream<Schema>
+): Promise<void> {
+  const response = await requestDevRoute(options);
+  if (response.body === null) {
+    return;
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      readLines(`${pending}\n`, options);
+      return;
+    }
+    pending = readLines(pending + value, options);
+  }
+}
+
 export async function probeDevRoute(isVoiceOn: boolean): Promise<RouteProbe> {
   try {
     const body = await callDevRoute({

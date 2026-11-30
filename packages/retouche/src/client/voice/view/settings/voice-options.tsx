@@ -1,6 +1,7 @@
+import { VOICE_MAX_IMAGES } from "../../../../protocol";
 import type { Voice } from "../../voice";
 import { PROBLEM_CHOICES } from "../voice-problem";
-import { AgentChoice } from "./agent-choice";
+import { AgentChoice } from "./agent/agent-choice";
 import { Choice, type ChoiceOption, SelectField } from "./choice";
 import { HearingChoice } from "./hearing-choice";
 
@@ -8,6 +9,15 @@ export const LANGUAGE_NAME = "Language";
 export const FEEDBACK_GROUP_NAME = "Feedback";
 export const LIVE_NAME = "While I talk";
 export const AT_STOP_NAME = "When I stop";
+export const SCREENSHOTS_NAME = "Screenshots per run";
+
+const SCREENSHOT_COUNTS: ChoiceOption<string>[] = Array.from(
+  { length: VOICE_MAX_IMAGES + 1 },
+  (_, count) => ({
+    label: count === 0 ? "None" : `Up to ${count}`,
+    value: String(count),
+  })
+);
 
 const LANGUAGES = [
   "en-US",
@@ -65,6 +75,20 @@ function LanguageSelect({ voice }: { voice: Voice }) {
   );
 }
 
+function ScreenshotsSelect({ voice }: { voice: Voice }) {
+  return (
+    <SelectField
+      about="Each analysis run attaches up to this many screenshots of the elements you talked about. Fewer screenshots cost fewer tokens."
+      name={SCREENSHOTS_NAME}
+      onPick={(count) => {
+        voice.actions.setPreferences({ images: Number(count) });
+      }}
+      options={SCREENSHOT_COUNTS}
+      value={String(voice.preferences.images)}
+    />
+  );
+}
+
 export function VoiceOptions({
   place,
   voice,
@@ -93,6 +117,9 @@ export function VoiceOptions({
       )}
       {agents !== null && (
         <AgentChoice agents={agents} isExplained={isStart} voice={voice} />
+      )}
+      {agents !== null && agents.length > 0 && (
+        <ScreenshotsSelect voice={voice} />
       )}
     </div>
   );

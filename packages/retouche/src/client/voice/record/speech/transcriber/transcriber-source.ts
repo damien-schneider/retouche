@@ -1,4 +1,8 @@
-import { ENDPOINTS, voiceTranscriptSchema } from "../../../../../protocol";
+import { ENDPOINTS } from "../../../../../protocol";
+import {
+  languageCodeSchema,
+  voiceTranscriptSchema,
+} from "../../../../../voice/transcription-wire";
 import { callDevRoute } from "../../../../route/dev-route";
 import { blobDataUrl } from "../../screens/blob-data-url";
 import type {
@@ -15,17 +19,29 @@ import {
 
 const TRANSCRIBING = "…";
 
+interface ClipTarget {
+  language: string;
+  transcriber: string | null;
+}
+
+function languageCode(language: string): { language?: string } {
+  const [base] = language.toLowerCase().split("-");
+  const code = languageCodeSchema.safeParse(base);
+  return code.success ? { language: code.data } : {};
+}
+
 async function transcribe(
   clip: CutClip,
-  transcriber: string | null,
+  target: ClipTarget,
   signal: AbortSignal
 ): Promise<HeardWords> {
   const audio = await blobDataUrl(await clip.audio);
   if (audio === null) {
     throw new Error("The clip could not be read.");
   }
+  const { transcriber } = target;
   const { text, wordOffsetMs = [] } = await callDevRoute({
-    body: { audio, transcriber },
+    body: { audio, transcriber, ...languageCode(target.language) },
     endpoint: ENDPOINTS.voiceTranscript,
     schema: voiceTranscriptSchema,
     signal,
@@ -41,6 +57,7 @@ export class TranscriberSource implements SpeechSource {
   readonly #cutter: ClipCutter;
   readonly #queue: PassageQueue;
   readonly #transcriber: string | null;
+  #language = "";
   #aborter = new AbortController();
 
   constructor(context: SourceContext) {
@@ -65,9 +82,14 @@ export class TranscriberSource implements SpeechSource {
     });
   }
 
-  start(): void {
+  start(language: string): void {
+    this.#language = language;
     this.#queue.reset();
     this.#cutter.start();
+  }
+
+  setLanguage(language: string): void {
+    this.#language = language;
   }
 
   stop(): void {
@@ -90,7 +112,11 @@ export class TranscriberSource implements SpeechSource {
     const { signal } = this.#aborter;
     let heard: HeardWords | null = null;
     try {
-      heard = await transcribe(clip, this.#transcriber, signal);
+      const target = {
+        language: this.#language,
+        transcriber: this.#transcriber,
+      };
+      heard = await transcribe(clip, target, signal);
     } catch {
       if (signal.aborted) {
         return;

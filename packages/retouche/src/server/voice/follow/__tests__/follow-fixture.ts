@@ -44,7 +44,7 @@ export function writeSession(
   const id = fields.id ?? SESSION_ID;
   const folder = join(dataHome, "retouche", project, id);
   const session: VoiceSession = {
-    analysis: { agent: null, at: null, error: null, passageCount: 0 },
+    analysis: { agent: null, at: null, error: null, passageCount: 0, runs: [] },
     dismissed: [],
     endedAt: null,
     feedback: [],

@@ -68,11 +68,15 @@ export async function findCommand(
   return await firstExecutable(searchPaths(command, env));
 }
 
+export function agentOverride(agent: BuiltInAgentId, env: RouteEnv): string {
+  return env[OVERRIDES[agent]]?.trim() ?? "";
+}
+
 export async function findBuiltInAgent(
   agent: BuiltInAgentId,
   env: RouteEnv
 ): Promise<string | null> {
-  const override = env[OVERRIDES[agent]]?.trim() ?? "";
+  const override = agentOverride(agent, env);
   if (override !== "") {
     return (await isExecutable(override)) ? override : null;
   }

@@ -61,7 +61,12 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <Retouche anyHost config={config} rememberDotVisibility={false} />
+        <Retouche
+          anyHost
+          config={config}
+          rememberDotVisibility={false}
+          voice={import.meta.env.MODE === "development"}
+        />
         <Scripts />
       </body>
     </html>
