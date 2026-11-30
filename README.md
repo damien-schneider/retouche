@@ -58,7 +58,7 @@ bun run --silent prompt | pbcopy
 - **Picker and notes.** Aim at any element, write a note, and copy every note to your agent as markdown.
 - **Render highlights.** Outlines each component as it renders, counts its renders and says what changed.
 - **Voice sessions (experimental, off by default).** Talk while pointing at the page, and an agent turns it into feedback cards with annotated screenshots. Your coding agent can apply each card while you keep talking. Turn it on with `<Retouche config={config} voice />`.
-- **Dev only.** Production builds render nothing and install nothing.
+- **Dev only.** Production builds render nothing and install nothing. In development the overlay shows on `localhost`, `*.localhost` and `127.0.0.1`; on any other dev hostname, pass `anyHost`: `<Retouche config={config} anyHost />`.
 
 Retouche reports and doesn't judge. Every override on a listed component is shown the same way; you decide whether it's wanted.
 

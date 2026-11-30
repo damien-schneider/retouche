@@ -2,8 +2,8 @@ import type { ServerResponse } from "node:http";
 
 import { type Connect, loadEnv, type Plugin } from "vite";
 
+import { isLoopbackAddress } from "../host/loopback-host";
 import { ROUTE_BASE } from "../protocol";
-import { isLoopbackAddress } from "./guard/request-guard";
 import { createRouteHandler, type RouteHandler } from "./handler";
 import { errorResponse } from "./json-response";
 import { sendWebResponse, toWebRequest } from "./node-http";

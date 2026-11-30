@@ -1,9 +1,7 @@
+import { isLoopbackHostname } from "../../host/loopback-host";
 import { REQUEST_HEADER } from "../../protocol";
 import { errorResponse } from "../json-response";
 
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "[::1]"]);
-const LOOPBACK_IPV4 = /^127(?:\.\d{1,3}){3}$/;
-const IPV4_MAPPED_PREFIX = "::ffff:";
 const TRUSTED_FETCH_SITES = new Set(["same-origin", "none"]);
 
 function hostnameOf(request: Request): string | null {
@@ -13,24 +11,6 @@ function hostnameOf(request: Request): string | null {
   } catch {
     return null;
   }
-}
-
-export function isLoopbackHostname(hostname: string): boolean {
-  return (
-    LOOPBACK_HOSTNAMES.has(hostname) ||
-    hostname.endsWith(".localhost") ||
-    LOOPBACK_IPV4.test(hostname)
-  );
-}
-
-export function isLoopbackAddress(address: string | undefined): boolean {
-  if (address === undefined) {
-    return false;
-  }
-  const ipv4 = address.startsWith(IPV4_MAPPED_PREFIX)
-    ? address.slice(IPV4_MAPPED_PREFIX.length)
-    : address;
-  return address === "::1" || LOOPBACK_IPV4.test(ipv4);
 }
 
 // Host check blocks DNS rebinding: a rebound domain is same-origin with itself.

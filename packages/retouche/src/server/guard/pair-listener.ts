@@ -9,12 +9,12 @@ import {
 
 import { z } from "zod";
 
+import { isLoopbackHostname } from "../../host/loopback-host";
 import {
   type PairToken,
   REQUEST_HEADER,
   type UnpairedBody,
 } from "../../protocol";
-import { isLoopbackHostname } from "./request-guard";
 
 interface Pairing {
   port: number;

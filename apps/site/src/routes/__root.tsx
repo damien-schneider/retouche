@@ -61,7 +61,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <Retouche config={config} rememberDotVisibility={false} />
+        <Retouche anyHost config={config} rememberDotVisibility={false} />
         <Scripts />
       </body>
     </html>
