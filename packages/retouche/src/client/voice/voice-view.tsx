@@ -9,7 +9,6 @@ import { AnalysisLine } from "./view/analysis-line";
 import { SessionHistoryPlace } from "./view/history/session-history";
 import { LiveOptions } from "./view/live/live-options";
 import { VoiceRecording } from "./view/live/voice-recording";
-import { RecordMore } from "./view/session-actions";
 import { VoiceOptions } from "./view/settings/voice-options";
 import { VoiceSettings } from "./view/settings/voice-settings";
 import { PROBLEM_CHOICES, VoiceProblemHint } from "./view/voice-problem";
@@ -56,11 +55,7 @@ export function VoiceView({
         {news(voice)}
       </p>
       {phase === "idle" && (
-        <SessionHistoryPlace
-          actions={<RecordMore voice={voice} />}
-          current={isStart ? null : session}
-          voice={voice}
-        />
+        <SessionHistoryPlace current={isStart ? null : session} voice={voice} />
       )}
       {!isStart && <VoiceProblemHint voice={voice} />}
       {phase !== "idle" && <VoiceRecording voice={voice} />}

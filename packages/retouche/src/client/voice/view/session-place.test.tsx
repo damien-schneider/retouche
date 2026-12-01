@@ -13,11 +13,7 @@ import { VoiceView } from "../voice-view";
 import { RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
 import { HISTORY_NAME } from "./history/session-history";
 import { NEXT_RUN_NAME } from "./sent/next-run";
-import {
-  COPY_ALL_NAME,
-  NEW_SESSION_NAME,
-  RECORD_MORE_NAME,
-} from "./session-actions";
+import { COPY_ALL_NAME, NEW_SESSION_NAME } from "./session-actions";
 import {
   fakeVoice,
   voiceFeedback,
@@ -159,15 +155,6 @@ describe("the session afterwards", () => {
       within(feedback).getByRole("button", { name: COPY_ALL_NAME })
     ).toBeTruthy();
     expect(within(feedback).getAllByRole("article")).toHaveLength(2);
-  });
-
-  it("records more into the same session", () => {
-    const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(screen.getByRole("button", { name: RECORD_MORE_NAME }));
-
-    expect(actions.resume).toHaveBeenCalledOnce();
   });
 
   it("starts a new session from the history, leaving this one there", () => {

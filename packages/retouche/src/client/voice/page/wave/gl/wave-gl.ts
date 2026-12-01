@@ -1,12 +1,12 @@
 import type { Point, Viewport } from "../../../../surface/dock-geometry";
 import { HOLE_COUNT } from "../movers/wave-movers";
+import { LUMP_COUNT, lumpsAt } from "../wave-lumps";
 import type {
   FrameBox,
   FrameCorners,
   WaveCourse,
   WaveFrame,
 } from "../wave-motion";
-import { LUMP_COUNT, lumpsAt, SPARK_COUNT, sparksAt } from "../wave-sparks";
 import type { WaveTuning } from "../wave-tuning";
 import { type Blur, createBlur } from "./wave-blur";
 import { paletteOf, type WaveTones } from "./wave-palette";
@@ -49,7 +49,7 @@ interface Setup {
 
 type Locate = (name: string) => WebGLUniformLocation | null;
 
-const CONTEXT: WebGLContextAttributes = {
+export const CONTEXT: WebGLContextAttributes = {
   antialias: false,
   depth: false,
   powerPreference: "low-power",
@@ -57,12 +57,11 @@ const CONTEXT: WebGLContextAttributes = {
   stencil: false,
 };
 const QUAD = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
-const SPARKS = new Float32Array(SPARK_COUNT * 4);
 const LUMPS = new Float32Array(LUMP_COUNT * 3);
 const HOLES = new Float32Array(HOLE_COUNT * 4);
 const SAMPLERS = ["uSharp", "uNear", "uFar"] as const;
 
-function bound(gl: WebGL2RenderingContext) {
+export function bound(gl: WebGL2RenderingContext) {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, QUAD, gl.STATIC_DRAW);
@@ -133,12 +132,10 @@ function setFrame(gl: WebGL2RenderingContext, at: Locate, scene: WaveScene) {
     uClear: frame.clearRadius,
     uEnergy: frame.energy,
     uGlow: frame.glow,
-    uGravity: frame.gravity,
     uHairClear: frame.hairClearRadius,
     uPageMix: page.mix,
     uRadius: frame.radius,
     uRim: frame.rim,
-    uSpine: frame.spine,
     uSwell: frame.swell,
     uTime: frame.time,
   } satisfies Record<string, number>;
@@ -152,14 +149,13 @@ function setPoints(
   at: Locate,
   { scene, tuning }: { scene: WaveScene; tuning: WaveTuning }
 ) {
-  const { course, frame, frameBox } = scene;
+  const { frame, frameBox } = scene;
   const size = {
     height: frameBox.bottom - frameBox.top,
     width: frameBox.right - frameBox.left,
   };
   const time = frame.time;
   gl.uniform3fv(at("uLumps"), lumpsAt({ size, time }, tuning.rimPulse, LUMPS));
-  gl.uniform4fv(at("uSparks"), sparksAt({ course, frame, tuning }, SPARKS));
   gl.uniform1i(at("uHoleCount"), scene.holes(HOLES));
   gl.uniform4fv(at("uHoles"), HOLES);
 }

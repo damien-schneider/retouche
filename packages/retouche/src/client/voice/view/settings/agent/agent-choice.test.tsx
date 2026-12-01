@@ -29,9 +29,12 @@ import {
 import { useVoice } from "../../../use-voice";
 import { VoiceView } from "../../../voice-view";
 import { RERUN_WITH_NAME } from "../../analysis-line";
-import { STOP_NAME } from "../../live/voice-recording";
+import {
+  START_NAME,
+  STOP_NAME,
+  VoiceComposer,
+} from "../../composer/voice-composer";
 import { LANGUAGE_NAME, SCREENSHOTS_NAME } from "../voice-options";
-import { START_NAME } from "../voice-settings";
 import { CATALOG_NAME, COPY_INSTALL_NAME } from "./agent-catalog";
 import { AGENT_NAME } from "./agent-choice";
 
@@ -125,7 +128,12 @@ function VoicePlace({ state }: { state: DevRouteState }) {
     refreshRoute: vi.fn<RefreshRoute>(),
     route: state,
   });
-  return <VoiceView editor={null} voice={voice} />;
+  return (
+    <>
+      <VoiceView editor={null} voice={voice} />
+      <VoiceComposer voice={voice} />
+    </>
+  );
 }
 
 async function showPlace(

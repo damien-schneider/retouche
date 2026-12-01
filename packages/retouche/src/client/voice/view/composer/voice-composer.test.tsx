@@ -1,0 +1,114 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { VoiceRecording } from "../live/voice-recording";
+import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
+import {
+  PAUSE_NAME,
+  RECORD_MORE_NAME,
+  RESUME_NAME,
+  START_NAME,
+  STOP_NAME,
+  VoiceComposer,
+} from "./voice-composer";
+
+afterEach(cleanup);
+
+function recorder() {
+  return screen.getByRole("group", { name: "Recorder" });
+}
+
+describe("the recorder before recording", () => {
+  it("turns the start button into the stop button without losing focus", () => {
+    const idle = fakeVoice();
+    const { rerender } = render(<VoiceComposer voice={idle.voice} />);
+    const start = screen.getByRole("button", { name: START_NAME });
+    start.focus();
+
+    fireEvent.click(start);
+    rerender(<VoiceComposer voice={fakeVoice({ phase: "starting" }).voice} />);
+
+    expect(idle.actions.start).toHaveBeenCalledOnce();
+    const stop = screen.getByRole("button", { name: STOP_NAME });
+    expect(stop).toBe(start);
+    expect(document.activeElement).toBe(stop);
+  });
+
+  it("records more where a session left off", () => {
+    const session = voiceSession({ passages: [voicePassage("p1")] });
+    const { actions, voice } = fakeVoice({ session });
+    render(<VoiceComposer voice={voice} />);
+
+    fireEvent.click(screen.getByRole("button", { name: RECORD_MORE_NAME }));
+
+    expect(actions.resume).toHaveBeenCalledOnce();
+    expect(actions.start).not.toHaveBeenCalled();
+  });
+
+  it("says why it can't start and stays off", () => {
+    const { actions, voice } = fakeVoice({ problem: "route-missing" });
+    render(<VoiceComposer voice={voice} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { description: /\S/, name: START_NAME })
+    );
+
+    expect(actions.start).not.toHaveBeenCalled();
+  });
+});
+
+describe("the recorder while recording", () => {
+  it("keeps the time beside the stop button", () => {
+    const { live, voice } = fakeVoice({ phase: "recording" });
+    render(<VoiceComposer voice={voice} />);
+
+    act(() => {
+      live({ elapsedMs: 65_400 });
+    });
+
+    expect(recorder().textContent).toContain("1:05");
+  });
+
+  it("stops while still waiting for the microphone", () => {
+    const { actions, voice } = fakeVoice({ phase: "starting" });
+    render(<VoiceComposer voice={voice} />);
+
+    fireEvent.click(screen.getByRole("button", { name: STOP_NAME }));
+
+    expect(actions.stop).toHaveBeenCalledOnce();
+  });
+
+  it("never pauses when Space is held on the focused Pause button", () => {
+    const { actions, voice } = fakeVoice({ phase: "recording" });
+    render(
+      <>
+        <VoiceRecording voice={voice} />
+        <VoiceComposer voice={voice} />
+      </>
+    );
+    const pause = screen.getByRole("button", { name: PAUSE_NAME });
+    pause.focus();
+
+    const isPressed = fireEvent.keyDown(pause, { key: " " });
+    fireEvent.keyUp(pause, { key: " " });
+
+    expect(isPressed).toBeFalsy();
+    expect(actions.pause).not.toHaveBeenCalled();
+  });
+
+  it("resumes from where it paused", () => {
+    const { actions, voice } = fakeVoice({ phase: "paused" });
+    render(<VoiceComposer voice={voice} />);
+
+    fireEvent.click(screen.getByRole("button", { name: RESUME_NAME }));
+
+    expect(screen.queryByRole("button", { name: PAUSE_NAME })).toBeNull();
+    expect(actions.resume).toHaveBeenCalledOnce();
+  });
+});

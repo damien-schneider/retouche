@@ -80,3 +80,17 @@ export function paletteOf({ isDark, red }: WaveTones): WavePalette {
     stops: [deep, base, sheen, rose].flat(),
   };
 }
+
+const WARM_WHITE: Triple = [1, 0.96, 0.92];
+
+export function glowPaletteOf(
+  accent: Triple
+): Pick<WavePalette, "core" | "stops"> {
+  const base = oklabOf(accent);
+  const amber = turned([base[0] * 1.12, base[1] * 0.85, base[2]], 22);
+  const rose = turned([base[0] * 1.02, base[1], base[2]], -37);
+  return {
+    core: oklabOf(WARM_WHITE),
+    stops: [amber, base, rose, base].flat(),
+  };
+}

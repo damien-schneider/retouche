@@ -17,8 +17,7 @@ import {
   offerOnDevice,
 } from "./session/testing/voice-browser";
 import { serveVoiceRoute } from "./session/testing/voice-server";
-import { STOP_NAME } from "./view/live/voice-recording";
-import { START_NAME } from "./view/settings/voice-settings";
+import { START_NAME, STOP_NAME } from "./view/composer/voice-composer";
 import { SESSION_NAME } from "./voice-toggle";
 
 const LENSES_NAME = /filter/i;

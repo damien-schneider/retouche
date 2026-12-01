@@ -39,7 +39,7 @@ function holesOf(movers: Map<Element, DOMRect>, into: Float32Array) {
     const top = Math.min(from.top, now.top);
     const right = Math.max(from.right, now.right);
     const bottom = Math.max(from.bottom, now.bottom);
-    if (count < HOLE_COUNT && right > left && bottom > top) {
+    if ((count + 1) * 4 <= into.length && right > left && bottom > top) {
       into.set([left, top, right, bottom], count * 4);
       count += 1;
     }

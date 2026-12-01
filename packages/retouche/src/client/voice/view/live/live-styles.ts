@@ -1,7 +1,11 @@
 import { HOVER_CAPABLE } from "../../../styles/tokens";
 
-export const RECORDING_MARK =
-  '[data-phase="recording"] .dt-voice-rec, [data-phase="recording"] .dt-voice-live-stop';
+export const RECORDING_MARKS = [
+  '[data-phase="recording"] .dt-voice-live-stop',
+  '[data-phase="recording"] .dt-voice-rec',
+] as const;
+
+export const RECORDING_MARK = RECORDING_MARKS.join(", ");
 
 export const LIVE_STYLES = `
 .dt-voice-toggle { display: inline-flex; align-items: center; gap: 2px; }
@@ -59,14 +63,7 @@ export const LIVE_STYLES = `
   background: color-mix(in srgb, var(--rt-error) 5%, var(--rt-card));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--rt-error) 45%, transparent);
 }
-.dt-voice-live-head { display: flex; align-items: center; gap: 6px; }
-.dt-voice-live-stop { gap: 8px; padding: 0 14px 0 12px; font-size: 13px; }
-.dt-voice-live-stop svg { width: 16px; height: 16px; }
-.dt-voice-live-stop .dt-voice-meter { color: currentColor; }
-.dt-voice-live[data-phase="recording"] .dt-voice-live-stop { animation: dt-voice-rec 1.6s var(--rt-ease) infinite; }
-.dt-voice-live[data-phase="paused"] .dt-voice-live-stop { background: var(--rt-bg-subtle); box-shadow: var(--rt-card-ring); color: var(--rt-error-ink); }
-.dt-voice-live-head .dt-btn svg { width: 14px; height: 14px; }
-.dt-voice-caption { min-height: 44px; margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty; }
+.dt-voice-live[data-phase="recording"] .dt-voice-live[data-phase="paused"] .dt-voice-caption { min-height: 44px; margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty; }
 .dt-voice-caption[data-quiet="true"] { color: var(--rt-text-faint); }
 .dt-voice-said { color: var(--rt-text-muted); }
 .dt-voice-word { animation: dt-voice-word 220ms var(--rt-ease) backwards; }

@@ -32,7 +32,6 @@ import {
   SAVE_KEY_NAME,
 } from "./transcriber-key";
 import { SCREENSHOTS_NAME } from "./voice-options";
-import { START_NAME } from "./voice-settings";
 
 afterEach(cleanup);
 
@@ -276,13 +275,10 @@ describe("whether an agent can write feedback", () => {
 });
 
 describe("with no agent to write feedback", () => {
-  it("still records, and says where an agent would come from", () => {
-    const { actions, voice } = fakeVoice({ agents: [] });
+  it("says where an agent would come from", () => {
+    const { voice } = fakeVoice({ agents: [] });
     render(<VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: START_NAME }));
-
-    expect(actions.start).toHaveBeenCalledOnce();
     expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
     namesEachBuiltInAgentOnce();
   });

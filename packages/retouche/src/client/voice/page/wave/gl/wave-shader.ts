@@ -1,5 +1,5 @@
 import { HOLE_COUNT } from "../movers/wave-movers";
-import { EDGE_ROUND, LUMP_COUNT, SPARK_COUNT } from "../wave-sparks";
+import { EDGE_ROUND, LUMP_COUNT } from "../wave-lumps";
 
 export const QUAD_VERTEX = `#version 300 es
 layout(location = 0) in vec2 aPosition;
@@ -31,7 +31,7 @@ void main() {
 }
 `;
 
-const COLOR = `
+export const COLOR = `
 float dither(vec2 p) {
   return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5;
 }
@@ -108,11 +108,20 @@ float live(vec2 p) {
 `;
 
 const EDGE = `
+float cornerAt(vec2 c) {
+  return c.x > 0.0 ? (c.y > 0.0 ? uCorners.y : uCorners.x) : (c.y > 0.0 ? uCorners.z : uCorners.w);
+}
+
 float frameSd(vec2 c, vec2 extent) {
-  float r = c.x > 0.0 ? (c.y > 0.0 ? uCorners.y : uCorners.x) : (c.y > 0.0 ? uCorners.z : uCorners.w);
-  r = min(r, min(extent.x, extent.y));
+  float r = min(cornerAt(c), min(extent.x, extent.y));
   vec2 q = abs(c) - (extent - r);
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float edgeGlow(vec2 c, vec2 extent, float inset, float width) {
+  if (cornerAt(c) > 0.5) return exp(-sq(inset / width));
+  vec2 k = (extent - abs(c)) / width;
+  return 1.0 - (1.0 - exp(-k.x * k.x)) * (1.0 - exp(-k.y * k.y));
 }
 
 vec2 perimeterAt(vec2 c, vec2 extent) {
@@ -147,18 +156,6 @@ float rimThickness(float s, float around) {
   }
   return thickness / 1.0498;
 }
-
-vec4 sparks(vec2 p) {
-  float alpha = 0.0;
-  for (int i = 0; i < ${SPARK_COUNT}; i++) {
-    vec4 spark = uSparks[i];
-    float dist = length(p - spark.xy);
-    float body = clamp(spark.z * 0.5 - dist + 0.5, 0.0, 1.0);
-    float halo = 0.35 * exp(-sq(dist / (spark.z * 2.2)));
-    alpha = max(alpha, spark.w * max(body, halo));
-  }
-  return vec4(uCoreRgb * alpha, alpha);
-}
 `;
 
 const UNIFORMS = `
@@ -166,13 +163,11 @@ uniform vec2 uSize;
 uniform float uScale;
 uniform vec4 uFrame;
 uniform vec2 uOrigin;
-uniform float uSpine;
 uniform float uRadius;
 uniform float uSwell;
 uniform float uTime;
 uniform float uEnergy;
 uniform float uGlow;
-uniform float uGravity;
 uniform float uClear;
 uniform float uHairClear;
 uniform float uRim;
@@ -207,11 +202,9 @@ uniform vec3 uCoreRgb;
 uniform vec3 uLumps[${LUMP_COUNT}];
 uniform vec4 uHoles[${HOLE_COUNT}];
 uniform int uHoleCount;
-uniform vec4 uSparks[${SPARK_COUNT}];
 out vec4 outColor;
 
 const float PI = 3.14159265;
-const float GRAVITY_REACH = 320.0;
 const float HOLE_FEATHER = 6.0;
 float sq(float x) { return x * x; }
 float eased(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
@@ -244,20 +237,16 @@ precision highp float;
 ${UNIFORMS}${COLOR}${PAGE}${EDGE}${FRONT}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y * uScale - gl_FragCoord.y) / uScale;
-  vec4 dots = sparks(p);
   vec2 q = p - uOrigin;
-  vec2 v = vec2(max(abs(q.x) - uSpine, 0.0), q.y);
-  float l = max(length(v), 1e-3);
-  vec2 normal = vec2(v.x * sign(q.x), v.y) / l;
+  float l = max(length(q), 1e-3);
+  vec2 normal = q / l;
   float turn = dot(q, q) > 1e-6 ? atan(q.y, q.x) : 0.0;
   float d = l - uRadius + uSwell * (0.62 * sin(2.0 * turn + uTime * 1.1) + 0.38 * sin(3.0 * turn - uTime * 1.5 + 1.7));
 
   float u = d / (uLensWidth * (d > 0.0 ? 0.85 : 1.5));
-  float r = max(length(q), 1.0);
   vec2 swollen = normal * uEnergy * uAmplitude * exp(-u * u);
-  vec2 inward = q / r;
-  vec2 s = p - swollen + inward * uGravity * exp(-r / GRAVITY_REACH);
-  vec2 split = (swollen - inward * uGravity * exp(-r / 240.0)) * uAberration;
+  vec2 s = p - swollen;
+  vec2 split = swollen * uAberration;
   float bu = d / (d > 0.0 ? uBlurAhead : uBlurBehind);
   float blur = uEnergy * uBlur * exp(-bu * bu);
   float own = max(max(smoothstep(0.03, 0.4, length(s - p)), smoothstep(0.03, 0.4, length(split))), smoothstep(0.0, 0.6, blur));
@@ -278,10 +267,9 @@ void main() {
   if (uRim > 0.0 && sd <= 0.0 && inset < max(uRimWidth * 2.2 * (1.0 + 1.9 * uUneven), uHairW * 0.5 + 0.75)) {
     vec2 edge = perimeterAt(c, extent);
     float thickness = max(1.0 + (rimThickness(edge.x, edge.y) - 1.0) * uUneven, 0.04);
-    float hk = inset / (uRimWidth * thickness);
     float reached = 1.0 - smoothstep(-uLead * 0.7, uLead * 0.5, d);
     shimmer = 0.5 + 0.5 * sin(uTime * 3.4 - edge.x / edge.y * 4.0 * PI);
-    rimA = exp(-hk * hk) * reached * smoothstep(-uRimSoftness, uRimSoftness, d + uRadius - uClear) * uRim * mix(1.0, 0.7 + 0.3 * shimmer, uPulse);
+    rimA = edgeGlow(c, extent, inset, uRimWidth * thickness) * reached * smoothstep(-uRimSoftness, uRimSoftness, d + uRadius - uClear) * uRim * mix(1.0, 0.7 + 0.3 * shimmer, uPulse);
     float line = 1.0 - smoothstep(uHairW * 0.5, uHairW * 0.5 + 0.75, inset);
     hairA = line * reached * smoothstep(-uRimSoftness, uRimSoftness, d + uRadius - uHairClear) * uRim * uHairO
       * mix(0.5, 1.0, smoothstep(0.1, 1.5, thickness)) * mix(1.0, 0.55 + 0.45 * shimmer, uPulse);
@@ -290,7 +278,7 @@ void main() {
   float a = 1.0 - (1.0 - bandA) * (1.0 - rimA);
   float total = 1.0 - (1.0 - a) * (1.0 - hairA);
   if (total <= 0.0005 && own <= 0.0) {
-    outColor = dots;
+    outColor = vec4(0.0);
     return;
   }
   vec3 lab = bandLab(turn, d);
@@ -305,6 +293,6 @@ void main() {
   float noise = dither(gl_FragCoord.xy) * 2.0 / 255.0;
   float over = clamp(total + noise * step(0.0005, total), 0.0, 1.0);
   vec4 lit = vec4(col * own * (1.0 - over) + clamp(rgb + noise, 0.0, 1.0) * over, 1.0 - (1.0 - own) * (1.0 - over));
-  outColor = dots + lit * (1.0 - dots.a);
+  outColor = lit;
 }
 `;

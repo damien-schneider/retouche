@@ -1,0 +1,58 @@
+import { HOVER_CAPABLE } from "../../../styles/tokens";
+
+export const COMPOSER_STYLES = `
+.dt-voice-composer { display: flex; flex: none; flex-direction: column; gap: 8px; padding: 8px 16px 14px; }
+.dt-voice-composer .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
+.dt-voice-composer-row { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.dt-voice-composer-clock {
+  display: inline-flex; align-items: center; gap: 8px; color: var(--rt-text);
+  font-family: var(--rt-font-mono); font-size: 13px; font-weight: 500;
+}
+.dt-voice-composer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rt-error); transition: background-color 160ms var(--rt-ease); }
+[data-phase="paused"] .dt-voice-composer-dot { background: var(--rt-text-faint); }
+.dt-voice-composer-end { display: inline-flex; justify-content: flex-end; }
+.dt-voice-orb { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.dt-voice-orb > * { grid-area: 1 / 1; }
+.dt-voice-orb svg { position: relative; width: 22px; height: 22px; transition: opacity 160ms 80ms var(--rt-ease), scale 200ms 80ms var(--rt-ease); }
+.dt-voice-orb-blob {
+  width: 56px; height: 56px; border-radius: 50%;
+  background:
+    radial-gradient(70% 70% at 34% 26%, color-mix(in oklab, var(--rt-accent) 45%, #ffe2c2), transparent 72%),
+    radial-gradient(80% 80% at 74% 86%, color-mix(in oklab, var(--rt-accent) 80%, var(--rt-error)), transparent 70%),
+    var(--rt-accent);
+  box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--rt-accent) 75%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%);
+  transition: translate 240ms var(--rt-ease), scale 240ms var(--rt-ease), filter 240ms var(--rt-ease), opacity 120ms var(--rt-ease);
+}
+.dt-voice-orb-stop {
+  position: relative; width: 24px; height: 24px; border-radius: 7px; background: var(--rt-error);
+  box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--rt-error) 75%, transparent), inset 0 1px 0 rgb(255 255 255 / 25%);
+  opacity: 0; scale: .4;
+  transition: opacity 100ms var(--rt-ease-exit), scale 140ms var(--rt-ease-exit), background-color 160ms var(--rt-ease);
+}
+.dt-voice-orb:not(.dt-voice-live-stop):active .dt-voice-orb-blob { scale: .94; }
+.dt-voice-live-stop svg { opacity: 0; scale: .5; transition: opacity 100ms var(--rt-ease-exit), scale 140ms var(--rt-ease-exit); }
+.dt-voice-live-stop .dt-voice-orb-blob {
+  translate: 0 38px; scale: 7 .5; filter: blur(14px); opacity: 0;
+  transition: translate 280ms var(--rt-ease), scale 280ms var(--rt-ease), filter 200ms var(--rt-ease), opacity 240ms 40ms var(--rt-ease);
+}
+.dt-voice-live-stop .dt-voice-orb-stop {
+  opacity: 1; scale: 1;
+  transition: opacity 160ms 60ms var(--rt-ease), scale 260ms 60ms var(--rt-ease-spring), background-color 160ms var(--rt-ease);
+}
+.dt-voice-live-stop:active .dt-voice-orb-stop { scale: .9; }
+.dt-voice-orb:disabled { color: var(--rt-text-muted); cursor: default; }
+.dt-voice-orb:disabled .dt-voice-orb-blob { background: var(--rt-bg-pressed); box-shadow: none; }
+.dt-voice-glow { position: absolute; inset: auto 0 0; height: 50%; pointer-events: none; }
+.dt-voice-glow-canvas { position: absolute; color: var(--rt-accent); pointer-events: none; }
+.dt-voice-glow::before {
+  content: ""; position: absolute; inset: auto 0 0; height: 72px;
+  background: radial-gradient(70% 100% at 50% 100%, color-mix(in srgb, var(--rt-accent) 50%, transparent), transparent);
+  opacity: 0; transition: opacity 200ms var(--rt-ease-exit);
+}
+.dt-voice-glow[data-on="true"]::before { opacity: calc(.35 + var(--level, 0) * .65); transition: opacity 160ms var(--rt-ease); }
+.dt-voice-glow[data-drawn="true"]::before { display: none; }
+${HOVER_CAPABLE} {
+  .dt-voice-orb:not(:disabled, .dt-voice-live-stop):hover .dt-voice-orb-blob { box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--rt-accent) 90%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%); }
+  .dt-voice-live-stop:hover .dt-voice-orb-stop { background-color: color-mix(in oklab, var(--rt-error) 88%, #000); }
+}
+`;

@@ -1,6 +1,5 @@
 import type { ReviewItem } from "../../../voice/review-items";
 import { sessionMarkdown } from "../../../voice/voice-markdown";
-import { MicIcon } from "../../shell/icons";
 import { CopyButton } from "../feedback/feedback-card";
 import type { ReviewCopy } from "../feedback/use-review-copy";
 import { isHandled } from "../follow/follow-status";
@@ -9,7 +8,6 @@ import type { Voice } from "../voice";
 
 export const COPY_ALL_NAME = "Copy all";
 export const COPY_LEFT_NAME = "Copy what's left";
-export const RECORD_MORE_NAME = "Record more";
 export const NEW_SESSION_NAME = "New session";
 
 export function CopyFeedback({
@@ -45,18 +43,5 @@ export function CopyFeedback({
         key: session.id,
       }}
     />
-  );
-}
-
-export function RecordMore({ voice }: { voice: Voice }) {
-  return (
-    <button
-      className="dt-btn dt-voice-more"
-      onClick={voice.actions.resume}
-      type="button"
-    >
-      <MicIcon />
-      <span>{RECORD_MORE_NAME}</span>
-    </button>
   );
 }

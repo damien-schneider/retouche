@@ -16,11 +16,10 @@ import {
 } from "./wave-motion";
 import type { WaveTuning } from "./wave-tuning";
 
-export type SourceBox = Pick<DOMRect, "height" | "left" | "top" | "width">;
-
 export interface WaveOptions {
   onEnd: () => void;
-  source: () => SourceBox;
+  kept: () => Element[];
+  origin: () => Point;
   speed: number;
   tuning: WaveTuning;
 }
@@ -44,7 +43,7 @@ const MAX_PIXELS = 1_600_000;
 const PAGE_WAIT_MS = 400;
 const PAGE_FADE_MS = 150;
 
-function tonesOf(canvas: HTMLCanvasElement): WaveTones | null {
+export function tonesOf(canvas: HTMLCanvasElement): WaveTones | null {
   const style = getComputedStyle(canvas);
   const [red, green, blue] = (style.color.match(/[\d.]+/g) ?? []).map(Number);
   if (red === undefined || green === undefined || blue === undefined) {
@@ -106,6 +105,18 @@ function pageView(state: PageState, now: number): PageView {
   };
 }
 
+function keptHoles(kept: Element[], movers: Movers, into: Float32Array) {
+  let count = 0;
+  for (const element of kept) {
+    const box = element.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) {
+      into.set([box.left, box.top, box.right, box.bottom], count * 4);
+      count += 1;
+    }
+  }
+  return count + movers.holes(into.subarray(count * 4));
+}
+
 interface Stage {
   canvas: HTMLCanvasElement;
   movers: Movers;
@@ -136,7 +147,7 @@ function staged(canvas: HTMLCanvasElement, tuning: WaveTuning): Stage | null {
 
 function loop(stage: Stage, options: WaveOptions) {
   const { movers, page, renderer, scale, screen } = stage;
-  const course = waveCourse(options.source(), screen);
+  const course = waveCourse(options.origin(), screen);
   const frameBox = pageFrame(screen);
   const corners = frameCorners(frameBox, screen, options.tuning.cornerRadius);
   const launchedAt = performance.now();
@@ -167,7 +178,7 @@ function loop(stage: Stage, options: WaveOptions) {
       course,
       frame: waveFrame(elapsed, course, options.tuning),
       frameBox,
-      holes: movers.holes,
+      holes: (into) => keptHoles(options.kept(), movers, into),
       page: pageView(page, now),
       scale,
       screen,

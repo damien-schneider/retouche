@@ -34,6 +34,7 @@ import { layerKeys } from "./use-layer-keys";
 import { type LayerState, useLayerState } from "./use-layer-state";
 import { VoicePageLayer } from "./voice/page/voice-page-layer";
 import { useVoice } from "./voice/use-voice";
+import { VoiceComposer } from "./voice/view/composer/voice-composer";
 import type { Voice } from "./voice/voice";
 import { VOICE_STYLES } from "./voice/voice-styles";
 import { VoiceToggle } from "./voice/voice-toggle";
@@ -303,7 +304,13 @@ function LayerSurface({
     <Surface dock={dock} isOpen={isOpen} ref={surfaceRef} resize={resize}>
       <LayerToolbar grip={gripProps} state={state} voice={voice} />
       <LayerPanel
-        foot={<LayerRenders state={state} theme={theme} />}
+        foot={
+          navigation.isVoice ? (
+            <VoiceComposer voice={voice} />
+          ) : (
+            <LayerRenders state={state} theme={theme} />
+          )
+        }
         handles={handles}
         head={<LayerPanelHead dock={dock} state={state} voice={voice} />}
         route={route}

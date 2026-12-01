@@ -11,7 +11,7 @@ import {
 import { WAVE_TUNING } from "./wave-tuning";
 
 const SCREEN = { height: 800, width: 1200 };
-const BUTTON = { height: 40, left: 40, top: 100, width: 120 };
+const PRESS = { x: 100, y: 120 };
 const CORNERS: Point[] = [
   { x: 0, y: 0 },
   { x: SCREEN.width, y: 0 },
@@ -20,7 +20,7 @@ const CORNERS: Point[] = [
 ];
 const END = waveMs(WAVE_TUNING);
 
-const frameAt = (elapsedMs: number, from = waveCourse(BUTTON, SCREEN)) =>
+const frameAt = (elapsedMs: number, from = waveCourse(PRESS, SCREEN)) =>
   waveFrame(elapsedMs, from, WAVE_TUNING);
 
 const farthest = (from: Point) =>
@@ -28,45 +28,27 @@ const farthest = (from: Point) =>
     ...CORNERS.map((corner) => Math.hypot(corner.x - from.x, corner.y - from.y))
   );
 
-const course = waveCourse(BUTTON, SCREEN);
-
 describe("the wave announcing a recording", () => {
-  it("starts around the outline of the stop button", () => {
-    const start = frameAt(0);
-
-    expect(start.radius).toBeGreaterThan(BUTTON.height / 2);
-    expect(start.spine).toBe(BUTTON.width / 2 - BUTTON.height / 2);
-    expect(course.origin).toStrictEqual({ x: 100, y: 120 });
+  it("starts as a point where the developer pressed", () => {
+    expect(frameAt(0).radius).toBe(0);
+    expect(waveCourse(PRESS, SCREEN).origin).toStrictEqual(PRESS);
   });
 
-  it("draws in onto the button, pulling the page toward it, before it launches", () => {
-    const gathering = frameAt(100);
-
-    expect(gathering.launched).toBeFalsy();
-    expect(gathering.radius).toBeLessThan(frameAt(0).radius);
-    expect(gathering.sparkle).toBeGreaterThan(0);
-    expect(gathering.gravity).toBeGreaterThan(0);
-  });
-
-  it("lets go of the page soon after it launches", () => {
-    expect(frameAt(500).gravity).toBe(0);
+  it("grows outward from its first frame", () => {
+    expect(frameAt(16).radius).toBeGreaterThan(0);
+    expect(frameAt(100).radius).toBeGreaterThan(frameAt(16).radius);
   });
 
   it("is lit and bends the page while it crosses the screen", () => {
-    const crossing = frameAt(300);
+    const crossing = frameAt(160);
 
-    expect(crossing.launched).toBeTruthy();
     expect(crossing.glow).toBeGreaterThan(0.5);
     expect(crossing.energy).toBeGreaterThan(0.5);
-  });
-
-  it("becomes round as it leaves the button", () => {
-    expect(frameAt(700).spine).toBe(0);
   });
 });
 
 describe("the frame's edge as the wave passes", () => {
-  it("lights the frame's edge behind its front, then clears it from the button outward", () => {
+  it("lights the frame's edge behind its front, then clears it from where it started", () => {
     const crossing = frameAt(400);
     const clearing = frameAt(800);
 
@@ -82,10 +64,10 @@ describe("the frame's edge as the wave passes", () => {
   });
 
   it.each([
-    { height: 40, left: 1100, top: 20, width: 80 },
-    { height: 40, left: 560, top: 740, width: 80 },
-  ])("has swept past every corner of the screen, from %o", (button) => {
-    const from = waveCourse(button, SCREEN);
+    { x: 1140, y: 40 },
+    { x: 600, y: 760 },
+  ])("has swept past every corner of the screen, from %o", (press) => {
+    const from = waveCourse(press, SCREEN);
     const end = frameAt(END, from);
 
     expect(end.radius).toBeGreaterThan(farthest(from.origin));

@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 
 import { clock, recordedMs } from "../../../../clock";
 import type { VoiceSession } from "../../../../protocol";
@@ -237,11 +237,9 @@ function HistoryBody({
 }
 
 export function SessionHistoryPlace({
-  actions,
   current,
   voice,
 }: {
-  actions: ReactNode;
   current: VoiceSession | null;
   voice: Voice;
 }) {
@@ -257,7 +255,6 @@ export function SessionHistoryPlace({
     <div className="dt-voice-history" data-open={place.isOpen}>
       <div className="dt-voice-history-head">
         {current !== null && <SessionWhen session={current} />}
-        {current !== null && actions}
         <HistoryToggle
           buttonRef={toggleRef}
           count={current === null ? count : null}

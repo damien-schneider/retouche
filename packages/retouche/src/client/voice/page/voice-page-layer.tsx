@@ -16,18 +16,20 @@ export function VoicePageLayer({ voice }: { voice: Voice }) {
   const shown = isRecording && !isHidden ? pointed : null;
   const component = useComponentName(shown);
   return (
-    <div aria-hidden="true" className="dt-voice-page" ref={layerRef}>
-      <ElementOutline
-        kind="pick"
-        label={shown && <AimLabel component={component} element={shown} />}
-        layerRef={layerRef}
-        node={shown}
-        tone="override"
-      />
+    <>
+      <div aria-hidden="true" className="dt-voice-page" ref={layerRef}>
+        <ElementOutline
+          kind="pick"
+          label={shown && <AimLabel component={component} element={shown} />}
+          layerRef={layerRef}
+          node={shown}
+          tone="override"
+        />
+      </div>
       {(isRecording || voice.phase === "starting") &&
         voice.recordStarts > 0 && (
           <RecordWave isLaunched={isRecording} key={voice.recordStarts} />
         )}
-    </div>
+    </>
   );
 }

@@ -6,6 +6,7 @@ export const Z_INDEX = {
   pick: 2_147_483_300,
   notes: 2_147_483_450,
   surface: 2_147_483_600,
+  wave: 2_147_483_620,
   card: 2_147_483_640,
 } as const;
 

@@ -10,8 +10,8 @@ import { UNDO_NAME } from "../feedback/feedback-card";
 import { storeSession } from "../session/sync/voice-storage";
 import { setUpVoicePage, wait } from "../session/testing/voice-page";
 import { useVoice } from "../use-voice";
+import { START_NAME, VoiceComposer } from "../view/composer/voice-composer";
 import { COPY_LEFT_NAME } from "../view/session-actions";
-import { START_NAME } from "../view/settings/voice-settings";
 import {
   voiceFeedback,
   voicePassage,
@@ -74,7 +74,12 @@ function VoicePlace() {
     refreshRoute: vi.fn<RefreshRoute>(),
     route: FOLLOWABLE,
   });
-  return <VoiceView editor={null} voice={voice} />;
+  return (
+    <>
+      <VoiceView editor={null} voice={voice} />
+      <VoiceComposer voice={voice} />
+    </>
+  );
 }
 
 async function showPlace(session: VoiceSession | null = null): Promise<void> {

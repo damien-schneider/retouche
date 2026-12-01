@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 
 import { REDUCED_MOTION } from "../../../styles/tokens";
-import { RECORDING_MARK } from "../../view/live/live-styles";
-import { type ArmedWave, armWave, type SourceBox } from "./play-wave";
+import type { Point } from "../../../surface/dock-geometry";
+import { RECORDING_MARKS } from "../../view/live/live-styles";
+import { type ArmedWave, armWave } from "./play-wave";
 import { WAVE_TUNING } from "./wave-tuning";
 
-function sourceOf(canvas: HTMLCanvasElement): SourceBox {
-  const marks = canvas.closest(".dt")?.querySelectorAll(RECORDING_MARK) ?? [];
-  for (const mark of marks) {
-    const box = mark.getBoundingClientRect();
-    if (box.width > 0) {
-      return box;
+function centerOf(box: DOMRect): Point {
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+export function originOf(canvas: HTMLCanvasElement): Point {
+  const root = canvas.closest(".dt");
+  for (const selector of RECORDING_MARKS) {
+    for (const mark of root?.querySelectorAll(selector) ?? []) {
+      const box = mark.getBoundingClientRect();
+      if (box.width > 0) {
+        return centerOf(box);
+      }
     }
   }
-  return {
-    height: 0,
-    left: canvas.clientWidth / 2,
-    top: canvas.clientHeight / 2,
-    width: 0,
-  };
+  return { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
 }
 
 export function RecordWave({ isLaunched }: { isLaunched: boolean }) {
@@ -34,16 +36,20 @@ export function RecordWave({ isLaunched }: { isLaunched: boolean }) {
   }
   return (
     <canvas
+      aria-hidden="true"
       className="dt-voice-wave"
       ref={(canvas) => {
         if (!canvas) {
           return;
         }
         const wave = armWave(canvas, {
+          kept: () => [
+            ...(canvas.closest(".dt")?.querySelectorAll(".dt-surface") ?? []),
+          ],
           onEnd: () => {
             setIsPlayed(true);
           },
-          source: () => sourceOf(canvas),
+          origin: () => originOf(canvas),
           speed: 1,
           tuning: WAVE_TUNING,
         });

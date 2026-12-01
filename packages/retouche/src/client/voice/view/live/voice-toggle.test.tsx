@@ -8,8 +8,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
+import { RESUME_NAME, STOP_NAME } from "../composer/voice-composer";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
-import { RESUME_NAME, STOP_NAME } from "./voice-recording";
 
 afterEach(cleanup);
 

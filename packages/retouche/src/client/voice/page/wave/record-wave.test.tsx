@@ -1,0 +1,43 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { STOP_NAME, VoiceComposer } from "../../view/composer/voice-composer";
+import { fakeVoice } from "../../view/voice-fixture";
+import { VoiceToggle } from "../../voice-toggle";
+import { originOf } from "./record-wave";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("where the recording wave is born", () => {
+  it("starts at the button the developer pressed, not at the bar's recording dot", () => {
+    const { voice } = fakeVoice({ phase: "recording" });
+    const { container } = render(
+      <div className="dt">
+        <VoiceToggle
+          isPlaceShown={false}
+          onOpen={vi.fn<() => void>()}
+          place="bar"
+          voice={voice}
+        />
+        <VoiceComposer voice={voice} />
+        <canvas />
+      </div>
+    );
+    const stop = within(
+      screen.getByRole("group", { name: "Recorder" })
+    ).getByRole("button", { name: STOP_NAME });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function placed(this: Element) {
+        return this === stop
+          ? new DOMRect(182, 790, 56, 56)
+          : new DOMRect(96, 16, 8, 8);
+      }
+    );
+    const canvas = container.querySelector("canvas");
+
+    expect(canvas && originOf(canvas)).toStrictEqual({ x: 210, y: 818 });
+  });
+});

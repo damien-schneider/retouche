@@ -55,6 +55,11 @@ function sliderRow({ key, max, step }: Slider) {
   return label;
 }
 
+function recordCenter() {
+  const box = record.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
 function play() {
   stopWave?.();
   document.querySelector(".wave")?.remove();
@@ -71,7 +76,8 @@ function play() {
         setTimeout(play, 500);
       }
     },
-    source: () => record.getBoundingClientRect(),
+    kept: () => [],
+    origin: recordCenter,
     speed: Number(speed.value),
     tuning: { ...tuning },
   });

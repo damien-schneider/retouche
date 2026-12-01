@@ -5,8 +5,6 @@ export const HISTORY_STYLES = `
 .dt-voice-when { display: flex; flex: 1; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dt-voice-when > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dt-voice-when > span { color: var(--rt-text-muted); font-weight: 400; }
-.dt-voice-more { flex: none; }
-.dt-voice-more svg { width: 14px; height: 14px; color: var(--rt-error); }
 .dt-voice-history-toggle { flex: none; gap: 4px; color: var(--rt-text-muted); }
 .dt-voice-history-toggle > svg { width: 14px; height: 14px; transition: rotate 160ms var(--rt-ease); }
 .dt-voice-history-toggle[data-alone="true"][aria-expanded="true"] > svg { rotate: 180deg; }

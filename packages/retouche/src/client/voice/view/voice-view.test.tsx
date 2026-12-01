@@ -9,10 +9,14 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
-import type { VoiceProblem } from "../voice";
+import type { Voice, VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
+import {
+  PAUSE_NAME,
+  START_NAME,
+  VoiceComposer,
+} from "./composer/voice-composer";
 import { SETTINGS_NAME } from "./live/live-options";
-import { PAUSE_NAME } from "./live/voice-recording";
 import { AGENT_NAME } from "./settings/agent/agent-choice";
 import { LISTENING_GROUP_NAME } from "./settings/hearing-choice";
 import {
@@ -20,7 +24,6 @@ import {
   LANGUAGE_NAME,
   LIVE_NAME,
 } from "./settings/voice-options";
-import { START_NAME } from "./settings/voice-settings";
 import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
 import { RESUME_RECORDING_NAME, RETRY_NAME } from "./voice-problem";
 
@@ -65,11 +68,18 @@ const written = voiceSession({
   },
 });
 
+function showPlace(voice: Voice) {
+  return render(
+    <>
+      <VoiceView editor={null} voice={voice} />
+      <VoiceComposer voice={voice} />
+    </>
+  );
+}
+
 function blockedStartFor(problem: VoiceProblem): string {
   const { actions, voice } = fakeVoice({ agents: null, problem });
-  const { container, unmount } = render(
-    <VoiceView editor={null} voice={voice} />
-  );
+  const { container, unmount } = showPlace(voice);
   const shown = container.textContent;
   fireEvent.click(
     screen.getByRole("button", { description: /\S/, name: START_NAME })
@@ -82,7 +92,7 @@ function blockedStartFor(problem: VoiceProblem): string {
 describe("before recording", () => {
   it("records from the big button", () => {
     const { actions, voice } = fakeVoice();
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     fireEvent.click(screen.getByRole("button", { name: START_NAME }));
 
@@ -140,7 +150,7 @@ describe("what keeps a session from starting", () => {
 
   it("says at the Start button why a browser without speech recognition cannot start", () => {
     const { actions, voice } = fakeVoice({ problem: "unsupported" });
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     fireEvent.click(
       screen.getByRole("button", { description: /\S/, name: START_NAME })
@@ -153,7 +163,7 @@ describe("what keeps a session from starting", () => {
 describe("when something goes wrong", () => {
   it("starts again from the Start button, which says why the last start failed", () => {
     const { actions, voice } = fakeVoice({ problem: "mic-denied" });
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     fireEvent.click(
       screen.getByRole("button", { description: /\S/, name: START_NAME })
@@ -293,7 +303,7 @@ describe("while recording", () => {
 
   it("pauses", () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     fireEvent.click(screen.getByRole("button", { name: PAUSE_NAME }));
 
