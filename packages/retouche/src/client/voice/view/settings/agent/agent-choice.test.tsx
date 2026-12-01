@@ -27,14 +27,9 @@ import {
   wait,
 } from "../../../session/testing/voice-page";
 import { useVoice } from "../../../use-voice";
-import { VoiceView } from "../../../voice-view";
 import { RERUN_WITH_NAME } from "../../analysis-line";
-import {
-  START_NAME,
-  STOP_NAME,
-  VoiceComposer,
-} from "../../composer/voice-composer";
-import { LANGUAGE_NAME, SCREENSHOTS_NAME } from "../voice-options";
+import { START_NAME, STOP_NAME } from "../../composer/voice-composer";
+import { VoiceHarness } from "../../testing/voice-harness";
 import { CATALOG_NAME, COPY_INSTALL_NAME } from "./agent-catalog";
 import { AGENT_NAME } from "./agent-choice";
 
@@ -128,12 +123,7 @@ function VoicePlace({ state }: { state: DevRouteState }) {
     refreshRoute: vi.fn<RefreshRoute>(),
     route: state,
   });
-  return (
-    <>
-      <VoiceView editor={null} voice={voice} />
-      <VoiceComposer voice={voice} />
-    </>
-  );
+  return <VoiceHarness voice={voice} />;
 }
 
 async function showPlace(
@@ -142,6 +132,19 @@ async function showPlace(
 ): Promise<void> {
   render(<VoicePlace state={readyRoute(agents, [], catalog)} />);
   await wait(50);
+  fireEvent.click(
+    screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
+  );
+  await wait(50);
+}
+
+function pickAgent(name: string): void {
+  fireEvent.click(
+    within(screen.getByRole("group", { name: AGENT_NAME })).getByRole(
+      "button",
+      { name: new RegExp(`^${name}`, "u") }
+    )
+  );
 }
 
 function choose(name: string, value: string): void {
@@ -171,7 +174,10 @@ function sentSettings(): Record<string, string>[] {
 
 async function rerunWith(name: string): Promise<void> {
   fireEvent.click(
-    screen.getByRole("button", { expanded: false, name: /Claude Code|Codex/u })
+    screen.getByRole("button", {
+      expanded: false,
+      name: /^(?:Claude Code|Codex)/u,
+    })
   );
   await wait(50);
   const group = screen.getByRole("group", { name: RERUN_WITH_NAME });
@@ -197,7 +203,7 @@ describe("an agent that offers settings", () => {
 
   it("shows another agent's choices once it is picked", async () => {
     await showPlace([CLAUDE, CODEX]);
-    choose(AGENT_NAME, "codex");
+    pickAgent("Codex");
     await wait(50);
 
     expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
@@ -223,9 +229,11 @@ describe("an agent that offers settings", () => {
     await showPlace([CLAUDE, CODEX]);
 
     expect(
-      screen.getByRole<HTMLSelectElement>("combobox", { name: AGENT_NAME })
-        .value
-    ).toBe("codex");
+      within(screen.getByRole("group", { name: AGENT_NAME })).getByRole(
+        "button",
+        { pressed: true }
+      ).textContent
+    ).toMatch(/^Codex/u);
   });
 });
 
@@ -240,10 +248,10 @@ describe("running with the chosen settings", () => {
 
   it("sends each agent's own values with a re-run", async () => {
     await showPlace([CLAUDE, CODEX]);
-    choose(AGENT_NAME, "codex");
+    pickAgent("Codex");
     await wait(50);
     choose("Speed", "fast");
-    choose(AGENT_NAME, "claude");
+    pickAgent("Claude Code");
     await wait(50);
     choose("Effort", "high");
     await recordAndStop("the title is too small");
@@ -262,7 +270,7 @@ describe("an agent that can't list its settings", () => {
       message: "Codex needs you to sign in.",
     });
     await showPlace([CLAUDE, CODEX]);
-    choose(AGENT_NAME, "codex");
+    pickAgent("Codex");
     await wait(50);
 
     expect(screen.getByText("Codex needs you to sign in.")).toBeTruthy();
@@ -275,7 +283,7 @@ describe("an agent that can't list its settings", () => {
       error: "Codex didn't start.",
       kind: "failed",
     });
-    choose(AGENT_NAME, "codex");
+    pickAgent("Codex");
     await wait(50);
 
     expect(screen.getByText("Codex didn't start.")).toBeTruthy();
@@ -284,22 +292,19 @@ describe("an agent that can't list its settings", () => {
   it("says why when the dev server doesn't answer", async () => {
     await showPlace([CLAUDE, CODEX]);
     route.server().goDown();
-    choose(AGENT_NAME, "codex");
+    pickAgent("Codex");
     await wait(50);
 
     expect(screen.getByText("Down.")).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: AGENT_NAME })).toBeTruthy();
+    expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
   });
 
   it("adds nothing when the agent has no choices", async () => {
     route.server().agentSettings.set("codex", { kind: "ready", settings: [] });
     await showPlace([CODEX]);
 
-    expect(
-      screen
-        .getAllByRole<HTMLSelectElement>("combobox")
-        .map((select) => select.labels[0]?.textContent)
-    ).toStrictEqual([LANGUAGE_NAME, AGENT_NAME, SCREENSHOTS_NAME]);
+    expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
+    expect(screen.queryAllByRole("combobox")).toHaveLength(0);
   });
 });
 

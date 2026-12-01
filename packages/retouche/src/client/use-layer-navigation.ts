@@ -12,6 +12,10 @@ import {
 
 export type PanelMove = "push" | "pop" | "step" | "lens";
 
+export const VOICE_SPOTS = ["session", "history", "settings"] as const;
+
+export type VoiceSpot = (typeof VOICE_SPOTS)[number];
+
 export interface LayerNavigation {
   back: () => void;
   close: () => void;
@@ -26,19 +30,26 @@ export interface LayerNavigation {
   open: (options: { resume: boolean }) => void;
   openVoice: () => void;
   picked: Picked | null;
+  showVoiceSpot: (spot: VoiceSpot) => void;
   placeId: string | null;
   propertyFilter: Lens | null;
   select: (instance: OverrideInstance, instances: OverrideInstance[]) => void;
   step: (instance: OverrideInstance, instances: OverrideInstance[]) => void;
+  voiceSpot: VoiceSpot | null;
 }
 
 interface Place {
   element: Element | null;
-  isVoice: boolean;
   picked: Picked | null;
+  voiceSpot: VoiceSpot | null;
 }
 
-const OVERVIEW: Place = { element: null, isVoice: false, picked: null };
+const OVERVIEW: Place = { element: null, picked: null, voiceSpot: null };
+const VOICE_SESSION: Place = {
+  element: null,
+  picked: null,
+  voiceSpot: "session",
+};
 const STORED_PANEL: StoredPreference<{ isOpen: boolean }> = {
   fallback: { isOpen: false },
   key: "retouche-panel",
@@ -72,6 +83,7 @@ type PlaceNavigation = Pick<
   | "placeId"
   | "propertyFilter"
   | "step"
+  | "voiceSpot"
 >;
 
 interface PlaceState {
@@ -85,7 +97,11 @@ function placeIdOf(place: Place, inspection: number): string | null {
   if (place.element !== null || place.picked !== null) {
     return `inspect-${inspection}`;
   }
-  return place.isVoice ? "voice" : null;
+  return place.voiceSpot === null ? null : `voice-${place.voiceSpot}`;
+}
+
+function isVoiceNested(place: Place): boolean {
+  return place.voiceSpot !== null && place.voiceSpot !== "session";
 }
 
 function usePlace(): PlaceState {
@@ -105,7 +121,7 @@ function usePlace(): PlaceState {
     move,
     navigation: {
       back: () => {
-        move(OVERVIEW, "pop");
+        move(isVoiceNested(place) ? VOICE_SESSION : OVERVIEW, "pop");
       },
       element: place.element,
       filterProperty: (lens) => {
@@ -113,9 +129,9 @@ function usePlace(): PlaceState {
         setLastMove("lens");
       },
       follow: (picked) => {
-        move({ element: null, isVoice: false, picked }, lastMove);
+        move({ element: null, picked, voiceSpot: null }, lastMove);
       },
-      isVoice: place.isVoice,
+      isVoice: place.voiceSpot !== null,
       lastMove,
       picked: place.picked,
       placeId: placeIdOf(place, inspection),
@@ -125,13 +141,14 @@ function usePlace(): PlaceState {
           move(
             {
               element: null,
-              isVoice: false,
               picked: pickOf(instance, instances),
+              voiceSpot: null,
             },
             "step"
           );
         });
       },
+      voiceSpot: place.voiceSpot,
     },
     place,
   };
@@ -153,7 +170,7 @@ export function useLayerNavigation(): LayerNavigation {
       setIsRestored(false);
     },
     inspectElement: (element) => {
-      show({ element, isVoice: false, picked: null });
+      show({ element, picked: null, voiceSpot: null });
     },
     isOpen,
     isRestored,
@@ -162,14 +179,20 @@ export function useLayerNavigation(): LayerNavigation {
       move(resume ? place : OVERVIEW, null);
     },
     openVoice: () => {
-      show({ element: null, isVoice: true, picked: null });
+      show(VOICE_SESSION);
+    },
+    showVoiceSpot: (spot) => {
+      inspect(
+        { element: null, picked: null, voiceSpot: spot },
+        spot === "session" ? "pop" : "push"
+      );
     },
     select: (instance, instances) => {
       revealAfter(instance, () => {
         show({
           element: null,
-          isVoice: false,
           picked: pickOf(instance, instances),
+          voiceSpot: null,
         });
       });
     },

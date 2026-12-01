@@ -1,7 +1,6 @@
 import { useId } from "react";
 
 import {
-  type AgentState,
   BUILT_IN_AGENTS,
   type CatalogAgent,
   type ListedAgent,
@@ -12,24 +11,16 @@ import {
   useReviewCopy,
 } from "../../../feedback/use-review-copy";
 import type { Voice } from "../../../voice";
-import { SelectField } from "../choice";
+import { OptionRows } from "../choice";
 import { AdapterHint, CatalogFold } from "./agent-catalog";
 import { AgentSettingFields } from "./agent-settings";
 
 export const AGENT_NAME = "Written by";
 
-const STATE_NAMES: Partial<Record<AgentState, string>> = {
-  "signed-out": "not signed in",
-};
-
 const KIND_HINTS: Record<ListedAgent["kind"], string> = {
-  command:
-    "Runs on this computer with your account. It reads what you say and the screenshots, and can’t change your files.",
-  endpoint: "Sends what you say and the screenshots to its API.",
+  command: "On this computer, read-only, with your account",
+  endpoint: "Sends what you say and the screenshots to its API",
 };
-
-const ACP_HINT =
-  "Runs on this computer with your account, in its read-only mode when it has one. It reads what you say and the screenshots, and Retouche refuses its requests to change files.";
 
 const BUILT_IN_LIST = new Intl.ListFormat("en", {
   type: "disjunction",
@@ -37,7 +28,6 @@ const BUILT_IN_LIST = new Intl.ListFormat("en", {
 
 interface AgentChoiceProps {
   agents: ListedAgent[];
-  isExplained: boolean;
   voice: Voice;
 }
 
@@ -51,13 +41,7 @@ function NoAgentHelp({ hasCatalog }: { hasCatalog: boolean }) {
   );
 }
 
-function NoAgent({
-  isExplained,
-  voice,
-}: {
-  isExplained: boolean;
-  voice: Voice;
-}) {
+function NoAgent({ voice }: { voice: Voice }) {
   const id = useId();
   const copier = useReviewCopy(voice);
   const hasCatalog = voice.catalog.length > 0;
@@ -69,35 +53,33 @@ function NoAgent({
         </span>
         <span>None found</span>
       </span>
-      {isExplained && <NoAgentHelp hasCatalog={hasCatalog} />}
-      {isExplained && hasCatalog && (
-        <CatalogFold copier={copier} entries={voice.catalog} />
-      )}
+      <NoAgentHelp hasCatalog={hasCatalog} />
+      {hasCatalog && <CatalogFold copier={copier} entries={voice.catalog} />}
     </div>
   );
 }
 
-function agentLabel(agent: ListedAgent): string {
-  const stateName = STATE_NAMES[agent.state];
-  return stateName === undefined ? agent.name : `${agent.name} — ${stateName}`;
+function agentHint(agent: ListedAgent, isChosen: boolean): string | null {
+  if (agent.state === "signed-out") {
+    return "Not signed in";
+  }
+  return isChosen || agent.kind === "endpoint" ? KIND_HINTS[agent.kind] : null;
 }
 
 function AgentExtras({
   adapter,
   chosen,
   copier,
-  reasonId,
   voice,
 }: {
   adapter: CatalogAgent | null;
   chosen: ListedAgent;
   copier: ReviewCopy;
-  reasonId: string;
   voice: Voice;
 }) {
   if (chosen.state === "signed-out") {
     return (
-      <p className="dt-voice-reason" id={reasonId}>
+      <p className="dt-voice-reason">
         <AlertIcon />
         <span>
           Run <code>{chosen.id}</code> in a terminal and sign in.
@@ -113,13 +95,11 @@ function AgentExtras({
   ) : null;
 }
 
-function adapterHinted(options: {
-  catalog: CatalogAgent[];
-  chosen: ListedAgent | undefined;
-  isExplained: boolean;
-}): CatalogAgent | null {
-  const { catalog, chosen, isExplained } = options;
-  if (!isExplained || !chosen || chosen.hasSettings) {
+function adapterHinted(
+  catalog: CatalogAgent[],
+  chosen: ListedAgent | undefined
+): CatalogAgent | null {
+  if (!chosen || chosen.hasSettings) {
     return null;
   }
   if (chosen.state === "signed-out") {
@@ -128,45 +108,38 @@ function adapterHinted(options: {
   return catalog.find(({ adapterFor }) => adapterFor === chosen.id) ?? null;
 }
 
-export function AgentChoice({ agents, isExplained, voice }: AgentChoiceProps) {
-  const reasonId = useId();
+export function AgentChoice({ agents, voice }: AgentChoiceProps) {
   const copier = useReviewCopy(voice);
   if (agents.length === 0) {
-    return <NoAgent isExplained={isExplained} voice={voice} />;
+    return <NoAgent voice={voice} />;
   }
   const { catalog } = voice;
   const chosen = agents.find(({ id }) => id === voice.preferences.agent);
-  const adapter = adapterHinted({ catalog, chosen, isExplained });
+  const adapter = adapterHinted(catalog, chosen);
   const others = catalog.filter((entry) => entry !== adapter);
-  const about =
-    chosen?.hasSettings === true ? ACP_HINT : chosen && KIND_HINTS[chosen.kind];
   return (
     <div className="dt-voice-choice">
-      <SelectField
-        about={isExplained ? (about ?? null) : null}
-        describedBy={chosen?.state === "signed-out" ? reasonId : undefined}
+      <OptionRows
         name={AGENT_NAME}
         onPick={(agent) => {
           voice.actions.setPreferences({ agent });
         }}
         options={agents.map((agent) => ({
-          label: agentLabel(agent),
+          hint: agentHint(agent, agent === chosen),
+          label: agent.name,
           value: agent.id,
         }))}
-        value={chosen?.id ?? ""}
+        value={chosen?.id ?? null}
       />
       {chosen && (
         <AgentExtras
           adapter={adapter}
           chosen={chosen}
           copier={copier}
-          reasonId={reasonId}
           voice={voice}
         />
       )}
-      {isExplained && others.length > 0 && (
-        <CatalogFold copier={copier} entries={others} />
-      )}
+      {others.length > 0 && <CatalogFold copier={copier} entries={others} />}
     </div>
   );
 }

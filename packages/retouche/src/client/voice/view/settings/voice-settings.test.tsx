@@ -3,7 +3,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,26 +10,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BUILT_IN_AGENTS,
   type ListedAgent,
-  type ListedTranscriber,
   VOICE_MAX_IMAGES,
 } from "../../../../protocol";
 import type { VoicePreferences } from "../../voice";
-import { VoiceView } from "../../voice-view";
 import { COPY_ALL_NAME } from "../session-actions";
+import { SETTINGS_NAME } from "../spots/voice-head";
+import { VoiceHarness } from "../testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import { AGENT_NAME } from "./agent/agent-choice";
-import {
-  BROWSER_NAME,
-  DEVICE_NAME,
-  LISTENING_GROUP_NAME,
-} from "./hearing-choice";
-import {
-  ADD_KEY_NAME,
-  FORGET_KEY_NAME,
-  KEY_NAME,
-  PROVIDER_NAME,
-  SAVE_KEY_NAME,
-} from "./transcriber-key";
 import { SCREENSHOTS_NAME } from "./voice-options";
 
 afterEach(cleanup);
@@ -104,19 +91,6 @@ const EVERY_STATE: ListedAgent[] = [
   },
 ];
 
-const CONFIGURED: ListedTranscriber = {
-  id: "configured",
-  name: "Groq Whisper",
-  source: "config",
-};
-const SAVED: ListedTranscriber = { id: "groq", name: "Groq", source: "saved" };
-const FROM_ENV: ListedTranscriber = {
-  id: "openai",
-  keyEnv: "OPENAI_API_KEY",
-  name: "OpenAI",
-  source: "env",
-};
-
 function chosen(next: Partial<VoicePreferences>): VoicePreferences {
   return {
     agent: "claude",
@@ -136,83 +110,60 @@ function namesEachBuiltInAgentOnce(): void {
   }
 }
 
-function agentPicker(): HTMLElement {
-  return screen.getByRole("combobox", { name: AGENT_NAME });
-}
-
-function agentDescription(): string {
-  let description = "";
-  screen.getByRole("combobox", {
-    description: (text) => {
-      description = text;
-      return true;
-    },
-    name: AGENT_NAME,
+function openWriter(): HTMLElement {
+  const picker = screen.getByRole("button", {
+    name: new RegExp(`^${AGENT_NAME}`, "u"),
   });
-  return description;
-}
-
-function agentOption(name: string): string | null {
-  return within(agentPicker()).getByRole("option", {
-    name: new RegExp(`^${name}`),
-  }).textContent;
-}
-
-function listeningOptions(): (string | null)[] {
-  const listening = screen.getByRole("group", { name: LISTENING_GROUP_NAME });
-  return within(listening)
-    .getAllByRole("button")
-    .map((option) => option.textContent);
-}
-
-function enterKey(provider: string, key: string): void {
-  fireEvent.click(screen.getByRole("button", { name: ADD_KEY_NAME }));
-  fireEvent.click(
-    within(screen.getByRole("group", { name: PROVIDER_NAME })).getByRole(
-      "button",
-      { name: provider }
-    )
+  fireEvent.click(picker);
+  return (
+    document.querySelector<HTMLElement>(
+      `#${picker.getAttribute("aria-controls") ?? ""}`
+    ) ?? picker
   );
-  fireEvent.change(screen.getByLabelText(KEY_NAME), {
-    target: { value: key },
-  });
-  fireEvent.click(screen.getByRole("button", { name: SAVE_KEY_NAME }));
+}
+
+function agentRows(): HTMLElement[] {
+  return within(screen.getByRole("group", { name: AGENT_NAME })).getAllByRole(
+    "button"
+  );
+}
+
+function hintOf(name: string): string {
+  const row = agentRows().find((each) => each.textContent.startsWith(name));
+  return row?.textContent.slice(name.length) ?? "";
 }
 
 describe("the agent that writes feedback", () => {
   it("lists every configured agent, whatever its name", () => {
     const { voice } = fakeVoice({ agents: MANY_AGENTS });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    openWriter();
 
-    const agents = within(agentPicker()).getAllByRole("option");
-    expect(agents.map((agent) => agent.textContent)).toStrictEqual(
-      MANY_AGENTS.map(({ name }) => name)
-    );
+    expect(
+      agentRows().map(
+        (row) =>
+          MANY_AGENTS.find(({ name }) => row.textContent.startsWith(name))?.id
+      )
+    ).toStrictEqual(MANY_AGENTS.map(({ id }) => id));
   });
 
   it("saves the agent picked far down the list", () => {
     const { actions, voice } = fakeVoice({ agents: MANY_AGENTS });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
-    fireEvent.change(agentPicker(), { target: { value: "ollama" } });
+    openWriter();
+    fireEvent.click(agentRows().at(-1) ?? document.body);
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "ollama" });
   });
 
-  it("says what the chosen agent does with the session, depending on where it runs", () => {
+  it("says where each agent runs", () => {
     const { voice } = fakeVoice({ agents: MANY_AGENTS });
-    render(<VoiceView editor={null} voice={voice} />);
-    const onThisComputer = agentDescription();
-    cleanup();
-    const { voice: throughEndpoint } = fakeVoice({
-      agents: MANY_AGENTS,
-      preferences: chosen({ agent: "ollama" }),
-    });
-    render(<VoiceView editor={null} voice={throughEndpoint} />);
+    render(<VoiceHarness voice={voice} />);
+    openWriter();
 
-    expect(onThisComputer).not.toBe("");
-    expect(agentDescription()).not.toBe("");
-    expect(agentDescription()).not.toBe(onThisComputer);
+    expect(hintOf("Claude Code")).not.toBe("");
+    expect(hintOf("Ollama on this machine")).not.toBe(hintOf("Claude Code"));
   });
 });
 
@@ -220,10 +171,15 @@ function screenshotsPicker(): HTMLElement {
   return screen.getByRole("combobox", { name: SCREENSHOTS_NAME });
 }
 
+function openSettings(): void {
+  fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
+}
+
 describe("the screenshots each analysis run attaches", () => {
   it("offers none up to the most a run can attach, starting from the saved count", () => {
     const { voice } = fakeVoice({ preferences: chosen({ images: 3 }) });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    openSettings();
 
     expect(within(screenshotsPicker()).getAllByRole("option")).toHaveLength(
       VOICE_MAX_IMAGES + 1
@@ -233,7 +189,8 @@ describe("the screenshots each analysis run attaches", () => {
 
   it("saves the count picked, none included", () => {
     const { actions, voice } = fakeVoice();
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    openSettings();
 
     fireEvent.change(screenshotsPicker(), { target: { value: "0" } });
     fireEvent.change(screenshotsPicker(), { target: { value: "5" } });
@@ -246,7 +203,8 @@ describe("the screenshots each analysis run attaches", () => {
 
   it("is not offered without an agent to send screenshots to", () => {
     const { voice } = fakeVoice({ agents: [] });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    openSettings();
 
     expect(
       screen.queryByRole("combobox", { name: SCREENSHOTS_NAME })
@@ -257,10 +215,21 @@ describe("the screenshots each analysis run attaches", () => {
 describe("whether an agent can write feedback", () => {
   it("flags only the agents that are signed out", () => {
     const { voice } = fakeVoice({ agents: EVERY_STATE });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    openWriter();
 
-    expect(agentOption("Codex")).not.toBe("Codex");
-    expect(agentOption("Mastra Code")).toBe("Mastra Code");
+    expect(hintOf("Codex")).not.toBe("");
+    expect(hintOf("Mastra Code")).toBe("");
+  });
+
+  it("says once how the chosen agent writes, on its own row", () => {
+    const { voice } = fakeVoice({ agents: EVERY_STATE });
+    render(<VoiceHarness voice={voice} />);
+    openWriter();
+
+    expect(hintOf("Claude Code")).not.toBe("");
+    expect(hintOf("Claude Code")).not.toBe(hintOf("Codex"));
+    expect(hintOf("Mastra Code")).toBe("");
   });
 
   it("names the command that signs the chosen agent in when it is signed out", () => {
@@ -268,189 +237,35 @@ describe("whether an agent can write feedback", () => {
       agents: EVERY_STATE,
       preferences: chosen({ agent: "codex" }),
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    const tray = openWriter();
 
-    expect(agentDescription()).toContain("codex");
+    expect(within(tray).getByText("codex")).toBeTruthy();
   });
 });
 
 describe("with no agent to write feedback", () => {
   it("says where an agent would come from", () => {
     const { voice } = fakeVoice({ agents: [] });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
+    openWriter();
 
     expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
     namesEachBuiltInAgentOnce();
   });
 
-  it("hands what was said to any agent after the recording, saying once how to have it written here", () => {
+  it("hands what was said to any agent after the recording, saying how to have it written here behind the writer", () => {
     const session = voiceSession({
       passages: [voicePassage("p1", { text: "The header feels heavy" })],
     });
     const { voice } = fakeVoice({ agents: [], session });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     expect(screen.getByRole("button", { name: COPY_ALL_NAME })).toBeTruthy();
+    expect(screen.queryByText(new RegExp(BUILT_IN_AGENTS[0].name))).toBeNull();
+
+    openWriter();
+
     namesEachBuiltInAgentOnce();
-  });
-});
-
-describe("how Retouche listens", () => {
-  it("offers the ways of listening this browser can use, then each speech-to-text key", () => {
-    const { voice } = fakeVoice({
-      hearings: ["browser"],
-      transcribers: [CONFIGURED, FROM_ENV],
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(listeningOptions()).toStrictEqual([
-      BROWSER_NAME,
-      "Groq Whisper",
-      "OpenAI",
-    ]);
-  });
-
-  it("saves the way of listening", () => {
-    const { actions, voice } = fakeVoice({ hearings: ["browser", "device"] });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(
-      within(
-        screen.getByRole("group", { name: LISTENING_GROUP_NAME })
-      ).getByRole("button", { name: DEVICE_NAME })
-    );
-
-    expect(actions.setPreferences).toHaveBeenCalledWith({ hearing: "device" });
-  });
-
-  it("listens through a key found on the dev server only once it is picked", () => {
-    const { actions, voice } = fakeVoice({
-      hearings: ["browser"],
-      transcribers: [FROM_ENV],
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-    const listening = screen.getByRole("group", { name: LISTENING_GROUP_NAME });
-    const openai = within(listening).getByRole("button", { name: "OpenAI" });
-    const wasPicked = openai.getAttribute("aria-pressed");
-
-    fireEvent.click(openai);
-
-    expect(wasPicked).toBe("false");
-    expect(actions.setPreferences).toHaveBeenCalledWith({
-      hearing: "transcriber",
-      transcriber: "openai",
-    });
-  });
-});
-
-describe("when Retouche asks how to listen", () => {
-  it("names the one way it can listen instead of asking", () => {
-    const { voice } = fakeVoice({ hearings: ["browser"] });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(screen.queryByRole("button", { name: BROWSER_NAME })).toBeNull();
-    expect(screen.getByText(BROWSER_NAME)).toBeTruthy();
-  });
-
-  it("asks how to listen only before the session starts", () => {
-    const { voice } = fakeVoice({
-      hearings: ["browser", "device"],
-      phase: "recording",
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(
-      screen.queryByRole("group", { name: LISTENING_GROUP_NAME })
-    ).toBeNull();
-  });
-});
-
-describe("a speech-to-text key added from the start screen", () => {
-  it("is handed to the dev server with its provider, and the form closes", async () => {
-    const { actions, voice } = fakeVoice({ canAddKey: true });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    enterKey("Groq", "gsk-1");
-
-    await waitFor(() => {
-      expect(screen.queryByLabelText(KEY_NAME)).toBeNull();
-    });
-    expect(actions.saveKey).toHaveBeenCalledWith("groq", "gsk-1");
-  });
-
-  it("stays typed in, with the provider's reason, when it is refused", async () => {
-    const { actions, voice } = fakeVoice({ canAddKey: true });
-    actions.saveKey.mockResolvedValue("Groq turned the key down.");
-    render(<VoiceView editor={null} voice={voice} />);
-
-    enterKey("Groq", "gsk-typo");
-
-    await expect(
-      screen.findByText("Groq turned the key down.")
-    ).resolves.toBeTruthy();
-    expect(screen.getByDisplayValue("gsk-typo")).toBeTruthy();
-  });
-
-  it("is not offered where this browser cannot send audio", () => {
-    const { voice } = fakeVoice({ canAddKey: false });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(screen.queryByRole("button", { name: ADD_KEY_NAME })).toBeNull();
-  });
-
-  it("can be forgotten while listening through it, unlike a key the dev server holds", () => {
-    const { actions, voice } = fakeVoice({
-      canAddKey: true,
-      preferences: chosen({ hearing: "transcriber", transcriber: "groq" }),
-      transcribers: [SAVED, FROM_ENV],
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(screen.getByRole("button", { name: FORGET_KEY_NAME }));
-    cleanup();
-    const { voice: throughEnv } = fakeVoice({
-      canAddKey: true,
-      preferences: chosen({ hearing: "transcriber", transcriber: "openai" }),
-      transcribers: [SAVED, FROM_ENV],
-    });
-    render(<VoiceView editor={null} voice={throughEnv} />);
-
-    expect(actions.forgetKey).toHaveBeenCalledWith("groq");
-    expect(screen.queryByRole("button", { name: FORGET_KEY_NAME })).toBeNull();
-  });
-});
-
-describe("once a key is ready to listen through", () => {
-  it("offers no other key to add", () => {
-    const { voice } = fakeVoice({ canAddKey: true, transcribers: [FROM_ENV] });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(screen.queryByRole("button", { name: ADD_KEY_NAME })).toBeNull();
-  });
-
-  it("lands on the way of listening the saved key gives", async () => {
-    const { actions, voice } = fakeVoice({ canAddKey: true });
-    const { voice: withKey } = fakeVoice({
-      canAddKey: true,
-      preferences: chosen({ hearing: "transcriber", transcriber: "groq" }),
-      transcribers: [SAVED],
-    });
-    const { rerender } = render(<VoiceView editor={null} voice={voice} />);
-    actions.saveKey.mockImplementation(async () => {
-      await Promise.resolve();
-      rerender(<VoiceView editor={null} voice={withKey} />);
-      return null;
-    });
-
-    enterKey("Groq", "gsk-1");
-
-    await waitFor(() => {
-      const listening = screen.getByRole("group", {
-        name: LISTENING_GROUP_NAME,
-      });
-      expect(document.activeElement).toBe(
-        within(listening).getByRole("button", { name: "Groq" })
-      );
-    });
   });
 });

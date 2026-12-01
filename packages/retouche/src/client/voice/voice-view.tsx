@@ -6,17 +6,15 @@ import { FollowRow } from "./follow/follow-row";
 import { useFollow } from "./follow/use-follow";
 import { warmCapture } from "./record/screens/snapdom-capture";
 import { AnalysisLine } from "./view/analysis-line";
-import { SessionHistoryPlace } from "./view/history/session-history";
-import { LiveOptions } from "./view/live/live-options";
 import { VoiceRecording } from "./view/live/voice-recording";
-import { VoiceOptions } from "./view/settings/voice-options";
-import { VoiceSettings } from "./view/settings/voice-settings";
+import { ProblemChoice } from "./view/settings/voice-options";
+import { VoiceStart } from "./view/start/voice-start";
 import { PROBLEM_CHOICES, VoiceProblemHint } from "./view/voice-problem";
 import { VoiceTranscript } from "./view/voice-transcript";
-import type { RecorderPhase, Voice } from "./voice";
+import { PHASE_TRAITS, type RecorderPhase, type Voice } from "./voice";
 
-const PHASE_NEWS: Record<RecorderPhase, string> = {
-  idle: "",
+const PHASE_NEWS: Record<RecorderPhase, string | null> = {
+  idle: null,
   paused: "Recording paused",
   recording: "Recording",
   starting: "Starting the microphone",
@@ -24,8 +22,9 @@ const PHASE_NEWS: Record<RecorderPhase, string> = {
 
 function news(voice: Voice): string {
   const { analysis, phase, session } = voice;
-  if (phase !== "idle") {
-    return PHASE_NEWS[phase];
+  const said = PHASE_NEWS[phase];
+  if (said !== null) {
+    return said;
   }
   if (analysis.kind === "running") {
     return "Writing feedback";
@@ -45,8 +44,9 @@ export function VoiceView({
   const follow = useFollow(voice);
   const followRow = <FollowRow copier={copier} follow={follow} voice={voice} />;
   const { phase, problem, session } = voice;
+  const { isUnderway } = PHASE_TRAITS[phase];
   const hasPassages = (session?.passages.length ?? 0) > 0;
-  const isStart = phase === "idle" && !hasPassages;
+  const isStart = !isUnderway && !hasPassages;
   const isChoiceAsked =
     problem !== null && PROBLEM_CHOICES[problem] !== undefined;
   return (
@@ -54,15 +54,11 @@ export function VoiceView({
       <p aria-live="polite" className="dt-sr-only">
         {news(voice)}
       </p>
-      {phase === "idle" && (
-        <SessionHistoryPlace current={isStart ? null : session} voice={voice} />
-      )}
       {!isStart && <VoiceProblemHint voice={voice} />}
-      {phase !== "idle" && <VoiceRecording voice={voice} />}
-      {!isStart && isChoiceAsked && <VoiceOptions place="live" voice={voice} />}
-      {isStart && <VoiceSettings voice={voice}>{followRow}</VoiceSettings>}
-      {phase !== "idle" && followRow}
-      {phase !== "idle" && !isChoiceAsked && <LiveOptions voice={voice} />}
+      <VoiceRecording voice={voice} />
+      {!isStart && isChoiceAsked && <ProblemChoice voice={voice} />}
+      {isStart && <VoiceStart voice={voice}>{followRow}</VoiceStart>}
+      {isUnderway && followRow}
       <FeedbackList
         copier={copier}
         editor={editor}
@@ -70,11 +66,7 @@ export function VoiceView({
         items={session ? reviewItems(session) : []}
         voice={voice}
       >
-        <AnalysisLine
-          copier={copier}
-          isAgentChoiceShown={isStart || isChoiceAsked || phase !== "idle"}
-          voice={voice}
-        />
+        <AnalysisLine copier={copier} voice={voice} />
       </FeedbackList>
       {session && <VoiceTranscript session={session} />}
     </div>

@@ -48,6 +48,14 @@ export function ChevronLeftIcon() {
   );
 }
 
+export function ChevronRightIcon() {
+  return (
+    <Svg>
+      <path d="M10 6.5 15.5 12 10 17.5" />
+    </Svg>
+  );
+}
+
 export function ChevronUpIcon() {
   return (
     <Svg>
@@ -231,6 +239,32 @@ export function HistoryIcon() {
     <Svg>
       <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.75V8.5h3.75" />
       <path d="M12 8v4.25l2.75 1.75" />
+    </Svg>
+  );
+}
+
+export function SlidersIcon() {
+  return (
+    <Svg>
+      <path d="M4.5 8h9M17.5 8h2M4.5 16h2M10.5 16h9" />
+      <circle cx="15.5" cy="8" r="2" />
+      <circle cx="8.5" cy="16" r="2" />
+    </Svg>
+  );
+}
+
+export function WaveIcon() {
+  return (
+    <Svg>
+      <path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 8.5v7M20 10.5v3" />
+    </Svg>
+  );
+}
+
+export function SparkIcon() {
+  return (
+    <Svg>
+      <path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8" />
     </Svg>
   );
 }

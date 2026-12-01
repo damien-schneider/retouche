@@ -14,19 +14,15 @@ export interface Stepper {
   total: number;
 }
 
-export type CrumbPlace = "overrides" | "voice";
+export const BACK_TO_OVERRIDES_NAME = "Back to overrides";
 
 export interface Crumb {
-  hasConfigError: boolean;
-  onBack: (() => void) | null;
-  place: CrumbPlace;
+  back: { name: string; onBack: () => void } | null;
+  isError: boolean;
   stepper: Stepper | null;
+  title: ReactNode;
+  tools: ReactNode;
 }
-
-const TITLES: Record<CrumbPlace, string> = {
-  overrides: "Overrides",
-  voice: "Voice session",
-};
 
 function InspectorSteps({ index, onStep, total }: Stepper) {
   return (
@@ -62,18 +58,17 @@ function InspectorSteps({ index, onStep, total }: Stepper) {
   );
 }
 
-function PanelCrumb({ hasConfigError, onBack, place, stepper }: Crumb) {
-  const isConfigError = hasConfigError && place === "overrides";
+function PanelCrumb({ back, isError, stepper, title, tools }: Crumb) {
   return (
-    <div className="dt-crumb" data-nested={onBack !== null}>
+    <div className="dt-crumb" data-nested={back !== null}>
       <div className="dt-crumb-trail">
-        {onBack && (
+        {back && (
           <button
-            aria-label="Back to overrides"
+            aria-label={back.name}
             className="dt-back"
-            onClick={onBack}
+            onClick={back.onBack}
             ref={presence}
-            title="Back to overrides (Esc)"
+            title={`${back.name} (Esc)`}
             type="button"
           >
             <ChevronLeftIcon />
@@ -81,13 +76,14 @@ function PanelCrumb({ hasConfigError, onBack, place, stepper }: Crumb) {
         )}
         <h2
           className="dt-title"
-          data-tone={isConfigError ? "error" : undefined}
+          data-tone={isError ? "error" : undefined}
           tabIndex={-1}
         >
-          {isConfigError ? "Config error" : TITLES[place]}
+          {title}
         </h2>
       </div>
       {stepper && <InspectorSteps {...stepper} />}
+      {tools}
     </div>
   );
 }

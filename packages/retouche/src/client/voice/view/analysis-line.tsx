@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import type { VoiceAgent } from "../../../protocol";
 import { pendingPassages } from "../../../voice/session-items";
@@ -6,47 +6,14 @@ import { glideIn } from "../../motion/height-glide";
 import { AlertIcon, ChevronDownIcon, RetryIcon } from "../../shell/icons";
 import type { ReviewCopy } from "../feedback/use-review-copy";
 import { PHASE_TRAITS, type Voice } from "../voice";
+import { timeAgo, useNow } from "./history/time-ago";
 import { RunActivityView } from "./run/run-activity";
 import { NextRun } from "./sent/next-run";
 import { RunUsage } from "./sent/run-usage";
-import { AgentChoice } from "./settings/agent/agent-choice";
 import { RETRY_NAME } from "./voice-problem";
 
 export const RERUN_WITH_NAME = "Re-run with";
 export const WRITE_NAME = "Write feedback";
-
-const NOW_EVERY_MS = 30_000;
-const AGO = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-const AGO_STEPS: { size: number; unit: Intl.RelativeTimeFormatUnit }[] = [
-  { size: 60, unit: "second" },
-  { size: 60, unit: "minute" },
-  { size: 24, unit: "hour" },
-  { size: Number.POSITIVE_INFINITY, unit: "day" },
-];
-
-function timeAgo(at: number, now: number): string {
-  let amount = Math.min(0, Math.round((at - now) / 1000));
-  for (const { size, unit } of AGO_STEPS) {
-    if (Math.abs(amount) < size) {
-      return AGO.format(unit === "second" ? 0 : amount, unit);
-    }
-    amount = Math.round(amount / size);
-  }
-  return "";
-}
-
-function useNow(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, NOW_EVERY_MS);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
-  return now;
-}
 
 function othersThan(agent: VoiceAgent, voice: Voice) {
   return (voice.agents ?? []).filter(
@@ -242,25 +209,9 @@ function WriteButton({ voice }: { voice: Voice }) {
   );
 }
 
-function StateLine({
-  isAgentChoiceShown,
-  preview,
-  voice,
-}: {
-  isAgentChoiceShown: boolean;
-  preview: ReactNode;
-  voice: Voice;
-}) {
+function StateLine({ preview, voice }: { preview: ReactNode; voice: Voice }) {
   const { agents, analysis, phase, preferences, session } = voice;
-  if (agents === null) {
-    return null;
-  }
-  if (agents.length === 0) {
-    return isAgentChoiceShown ? null : (
-      <AgentChoice agents={agents} isExplained voice={voice} />
-    );
-  }
-  if (session === null) {
+  if (agents === null || agents.length === 0 || session === null) {
     return null;
   }
   if (analysis.kind === "running") {
@@ -300,11 +251,9 @@ function isRunTucked(voice: Voice): boolean {
 
 export function AnalysisLine({
   copier,
-  isAgentChoiceShown,
   voice,
 }: {
   copier: ReviewCopy;
-  isAgentChoiceShown: boolean;
   voice: Voice;
 }) {
   const { agents, analysis, session } = voice;
@@ -320,11 +269,7 @@ export function AnalysisLine({
   const isTucked = isRunTucked(voice);
   return (
     <>
-      <StateLine
-        isAgentChoiceShown={isAgentChoiceShown}
-        preview={isTucked ? preview : null}
-        voice={voice}
-      />
+      <StateLine preview={isTucked ? preview : null} voice={voice} />
       {!isTucked && preview}
     </>
   );

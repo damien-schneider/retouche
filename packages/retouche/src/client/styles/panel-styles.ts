@@ -26,6 +26,7 @@ export const PANEL_STYLES = `
 .dt-crumb { --indent: 28px; display: flex; grid-column: 1 / -1; align-items: center; gap: 4px; min-width: 0; height: var(--hit); pointer-events: none; }
 .dt-crumb button { pointer-events: auto; }
 .dt-crumb-trail { display: grid; align-items: center; min-width: 0; }
+.dt-crumb-tools { display: flex; flex: none; gap: 2px; margin-left: auto; }
 .dt-crumb-trail > * { grid-area: 1 / 1; }
 .dt-back {
   display: flex; justify-self: stretch; align-items: center; height: var(--hit); padding-left: 4px;
@@ -49,7 +50,7 @@ export const PANEL_STYLES = `
 
 .dt-lenses { flex: none; }
 .dt-lens-strip {
-  display: flex; gap: 6px; margin: -4px 0 0; padding: 4px 12px 6px; list-style: none;
+  display: flex; gap: 2px; margin: -4px 0 0; padding: 4px 12px 6px; list-style: none;
   overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 28px; scrollbar-width: none;
   animation: dt-lens-edges linear both; animation-timeline: scroll(self inline);
 }
@@ -61,16 +62,16 @@ export const PANEL_STYLES = `
 }
 .dt-lens {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px;
-  border-radius: var(--rt-pill); box-shadow: inset 0 0 0 1px var(--rt-border); color: var(--rt-text-muted);
+  border-radius: var(--rt-pill); color: var(--rt-text-muted);
   font-size: 12px; font-weight: 500; line-height: 16px;
-  transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease), box-shadow 120ms var(--rt-ease);
+  transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
 }
 .dt-lens:not(:has(.dt-lens-icon)) { padding-left: 10px; }
 .dt-lens-icon { display: inline-flex; color: var(--rt-text-faint); }
 .dt-lens-icon svg { width: 14px; height: 14px; }
 .dt-lens b { color: var(--rt-text-faint); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .dt-lens[data-idle="true"] { opacity: .5; }
-.dt-lens[aria-pressed="true"] { background: var(--rt-primary); box-shadow: none; color: var(--rt-primary-text); opacity: 1; }
+.dt-lens[aria-pressed="true"] { background: var(--rt-primary); color: var(--rt-primary-text); opacity: 1; }
 .dt-lens[aria-pressed="true"] .dt-lens-icon { color: inherit; }
 .dt-lens[aria-pressed="true"] b { color: color-mix(in srgb, var(--rt-primary-text) 60%, transparent); }
 

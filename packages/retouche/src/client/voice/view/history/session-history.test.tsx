@@ -10,15 +10,13 @@ import {
   wait,
 } from "../../session/testing/voice-page";
 import { useVoice } from "../../use-voice";
-import { VoiceView } from "../../voice-view";
 import { COPY_ALL_NAME, NEW_SESSION_NAME } from "../session-actions";
+import { BACK_TO_SESSION_NAME, HISTORY_NAME } from "../spots/voice-head";
+import { CONTINUE_NAME } from "../start/voice-start";
+import { VoiceHarness } from "../testing/voice-harness";
 import { voiceFeedback, voicePassage, voiceSession } from "../voice-fixture";
 import { DELETE_SESSION_NAME, DISCARD_NAME, KEEP_NAME } from "./history-row";
-import {
-  HISTORY_NAME,
-  SAVED_SESSIONS_NAME,
-  TRY_AGAIN_NAME,
-} from "./session-history";
+import { SAVED_SESSIONS_NAME, TRY_AGAIN_NAME } from "./session-history";
 
 const route = setUpVoicePage();
 const READY = readyRoute();
@@ -31,7 +29,7 @@ function VoicePlace() {
     refreshRoute: vi.fn<RefreshRoute>(),
     route: READY,
   });
-  return <VoiceView editor={null} voice={voice} />;
+  return <VoiceHarness voice={voice} />;
 }
 
 function pastSession(id: string, said: string, startedAt: number) {
@@ -60,12 +58,8 @@ function savedRows(): HTMLElement[] {
   return list ? within(list).getAllByRole("listitem") : [];
 }
 
-function queryHistoryToggle(): HTMLElement | null {
-  return screen.queryByRole("button", { name: new RegExp(HISTORY_NAME, "u") });
-}
-
 function historyToggle(): HTMLElement {
-  return screen.getByRole("button", { name: new RegExp(HISTORY_NAME, "u") });
+  return screen.getByRole("button", { name: HISTORY_NAME });
 }
 
 async function openHistory(): Promise<HTMLElement[]> {
@@ -178,10 +172,12 @@ describe("deleting from the history", () => {
 });
 
 describe("the history list", () => {
-  it("stays out of the start screen until a session is saved", async () => {
+  it("says when nothing is saved yet", async () => {
     await showPlace();
+    await openHistory();
 
-    expect(queryHistoryToggle()).toBeNull();
+    expect(savedRows()).toHaveLength(0);
+    expect(screen.getByText(/no saved sessions/iu)).toBeTruthy();
   });
 
   it("lists many sessions, newest first", async () => {
@@ -212,15 +208,22 @@ describe("the history list", () => {
 });
 
 describe("a history still loading, or left empty", () => {
-  it("waits for the history before offering it on the start screen", async () => {
+  it("offers to continue the last session once the history is read", async () => {
     route.server().sessions.set(HEADER.id, HEADER);
+    route.server().sessions.set(BUTTON.id, BUTTON);
     render(<VoicePlace />);
 
-    expect(queryHistoryToggle()).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: new RegExp(CONTINUE_NAME, "u") })
+    ).toBeNull();
 
     await wait(50);
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(CONTINUE_NAME, "u") })
+    );
+    await wait(100);
 
-    expect(historyToggle()).toBeTruthy();
+    expect(screen.getByText("Fix: the save button is grey")).toBeTruthy();
   });
 
   it("says the history is empty once its own files are gone", async () => {
@@ -232,6 +235,9 @@ describe("a history still loading, or left empty", () => {
 
     expect(savedRows()).toHaveLength(0);
     expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: BACK_TO_SESSION_NAME }));
+
     expect(screen.getByText("Fix: the header feels heavy")).toBeTruthy();
   });
 });

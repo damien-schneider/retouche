@@ -11,9 +11,10 @@ import type { ListedAgent } from "../../../protocol";
 import { FEEDBACK_NAME } from "../feedback/feedback-list";
 import { VoiceView } from "../voice-view";
 import { RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
-import { HISTORY_NAME } from "./history/session-history";
 import { NEXT_RUN_NAME } from "./sent/next-run";
 import { COPY_ALL_NAME, NEW_SESSION_NAME } from "./session-actions";
+import { HISTORY_NAME } from "./spots/voice-head";
+import { VoiceHarness } from "./testing/voice-harness";
 import {
   fakeVoice,
   voiceFeedback,
@@ -159,7 +160,7 @@ describe("the session afterwards", () => {
 
   it("starts a new session from the history, leaving this one there", () => {
     const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     expect(screen.queryByRole("button", { name: NEW_SESSION_NAME })).toBeNull();
 

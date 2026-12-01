@@ -1,6 +1,6 @@
 import { type ReactNode, type RefCallback, useId } from "react";
 
-import { ChevronDownIcon } from "../../../shell/icons";
+import { CheckIcon, ChevronDownIcon } from "../../../shell/icons";
 import { InfoTip } from "./info-tip";
 
 export interface ChoiceOption<T> {
@@ -168,6 +168,54 @@ export function Choice<T extends boolean | string>({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+export interface OptionRow {
+  hint: ReactNode;
+  label: string;
+  value: string;
+}
+
+export function OptionRows({
+  chosenRef,
+  name,
+  onPick,
+  options,
+  value,
+}: {
+  chosenRef?: RefCallback<HTMLElement>;
+  name: string;
+  onPick: (value: string) => void;
+  options: OptionRow[];
+  value: string | null;
+}) {
+  return (
+    <div aria-label={name} className="dt-voice-rows" role="group">
+      {options.map((option) => {
+        const isChosen = option.value === value;
+        return (
+          <button
+            aria-pressed={isChosen}
+            className="dt-voice-row"
+            key={option.value}
+            onClick={() => {
+              onPick(option.value);
+            }}
+            ref={isChosen ? chosenRef : undefined}
+            type="button"
+          >
+            <span className="dt-voice-row-text">
+              <span className="dt-voice-row-label">{option.label}</span>
+              {option.hint !== null && (
+                <span className="dt-voice-row-hint">{option.hint}</span>
+              )}
+            </span>
+            <CheckIcon />
+          </button>
+        );
+      })}
     </div>
   );
 }

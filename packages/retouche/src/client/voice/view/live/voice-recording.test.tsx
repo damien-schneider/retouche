@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { fakeVoice } from "../voice-fixture";
@@ -12,19 +6,11 @@ import { VoiceRecording } from "./voice-recording";
 
 afterEach(cleanup);
 
-const SPACE = /space/i;
-
 function recordingView() {
   return screen.getByRole("region", { name: "Recording" });
 }
 
 describe("the panel's recording view", () => {
-  it("tells how to hide the outline while recording", () => {
-    render(<VoiceRecording voice={fakeVoice({ phase: "recording" }).voice} />);
-
-    expect(within(recordingView()).getByText(SPACE)).toBeTruthy();
-  });
-
   it("says the outline is hidden while Space is held", () => {
     render(<VoiceRecording voice={fakeVoice({ phase: "recording" }).voice} />);
     const before = recordingView().textContent;
@@ -35,11 +21,5 @@ describe("the panel's recording view", () => {
 
     expect(held).not.toBe(before);
     expect(recordingView().textContent).toBe(before);
-  });
-
-  it("leaves the hint out while paused", () => {
-    render(<VoiceRecording voice={fakeVoice({ phase: "paused" }).voice} />);
-
-    expect(within(recordingView()).queryByText(SPACE)).toBeNull();
   });
 });

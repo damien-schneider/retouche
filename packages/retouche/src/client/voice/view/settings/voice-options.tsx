@@ -1,9 +1,9 @@
 import { VOICE_MAX_IMAGES } from "../../../../protocol";
-import type { Voice } from "../../voice";
+import { PHASE_TRAITS, type Voice } from "../../voice";
 import { PROBLEM_CHOICES } from "../voice-problem";
 import { AgentChoice } from "./agent/agent-choice";
 import { Choice, type ChoiceOption, SelectField } from "./choice";
-import { HearingChoice } from "./hearing-choice";
+import { ListeningOptions } from "./hearing-choice";
 
 export const LANGUAGE_NAME = "Language";
 export const FEEDBACK_GROUP_NAME = "Feedback";
@@ -89,22 +89,28 @@ function ScreenshotsSelect({ voice }: { voice: Voice }) {
   );
 }
 
-export function VoiceOptions({
-  place,
-  voice,
-}: {
-  place: "live" | "start";
-  voice: Voice;
-}) {
-  const { actions, agents, preferences, problem } = voice;
-  const isStart = place === "start";
-  const isHearingAsked =
-    problem !== null && PROBLEM_CHOICES[problem] === "hearing";
+export function ProblemChoice({ voice }: { voice: Voice }) {
+  const { problem } = voice;
+  const choice = problem === null ? undefined : PROBLEM_CHOICES[problem];
+  if (choice === "language") {
+    return <LanguageSelect voice={voice} />;
+  }
+  if (choice === "hearing") {
+    return <ListeningOptions voice={voice} />;
+  }
+  return null;
+}
+
+export function VoiceOptions({ voice }: { voice: Voice }) {
+  const { actions, agents, phase, preferences } = voice;
+  const isWritten = agents !== null && agents.length > 0;
   return (
     <div className="dt-voice-settings">
+      {PHASE_TRAITS[phase].isUnderway && agents !== null && (
+        <AgentChoice agents={agents} voice={voice} />
+      )}
       <LanguageSelect voice={voice} />
-      {(isStart || isHearingAsked) && <HearingChoice voice={voice} />}
-      {agents !== null && agents.length > 0 && (
+      {isWritten && (
         <Choice
           about={null}
           name={FEEDBACK_GROUP_NAME}
@@ -115,12 +121,7 @@ export function VoiceOptions({
           value={preferences.isLive}
         />
       )}
-      {agents !== null && (
-        <AgentChoice agents={agents} isExplained={isStart} voice={voice} />
-      )}
-      {agents !== null && agents.length > 0 && (
-        <ScreenshotsSelect voice={voice} />
-      )}
+      {isWritten && <ScreenshotsSelect voice={voice} />}
     </div>
   );
 }

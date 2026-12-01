@@ -10,7 +10,23 @@ export const COMPOSER_STYLES = `
 }
 .dt-voice-composer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rt-error); transition: background-color 160ms var(--rt-ease); }
 [data-phase="paused"] .dt-voice-composer-dot { background: var(--rt-text-faint); }
-.dt-voice-composer-end { display: inline-flex; justify-content: flex-end; }
+.dt-voice-composer-end { display: inline-flex; justify-content: flex-end; min-width: 0; }
+.dt-voice-composer-row > :first-child { justify-self: start; }
+.dt-voice-picker {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 32px; padding: 0 8px;
+  border-radius: var(--rt-pill); color: var(--rt-text-muted); font-weight: 500; transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
+}
+.dt-voice-picker > svg { flex: none; width: 16px; height: 16px; }
+.dt-voice-picker > svg:last-child { width: 14px; height: 14px; transition: rotate 160ms var(--rt-ease); }
+.dt-voice-picker[aria-expanded="true"] { background: var(--rt-bg-hover); color: var(--rt-text); }
+.dt-voice-picker[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
+.dt-voice-picker-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dt-voice-tray {
+  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; max-height: min(50vh, 380px); padding: 6px;
+  overflow-y: auto; overscroll-behavior: contain; border-radius: var(--rt-radius-card); background: var(--rt-card); box-shadow: var(--rt-card-ring);
+}
+.dt-voice-tray > * > :not(.dt-voice-rows) { padding-inline: 8px; }
+.dt-voice-tray .dt-voice-choice, .dt-voice-tray .dt-voice-listening { gap: 10px; padding-bottom: 4px; }
 .dt-voice-orb { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
 .dt-voice-orb > * { grid-area: 1 / 1; }
 .dt-voice-orb svg { position: relative; width: 22px; height: 22px; transition: opacity 160ms 80ms var(--rt-ease), scale 200ms 80ms var(--rt-ease); }
@@ -52,6 +68,7 @@ export const COMPOSER_STYLES = `
 .dt-voice-glow[data-on="true"]::before { opacity: calc(.35 + var(--level, 0) * .65); transition: opacity 160ms var(--rt-ease); }
 .dt-voice-glow[data-drawn="true"]::before { display: none; }
 ${HOVER_CAPABLE} {
+  .dt-voice-picker:hover { background: var(--rt-bg-hover); color: var(--rt-text); }
   .dt-voice-orb:not(:disabled, .dt-voice-live-stop):hover .dt-voice-orb-blob { box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--rt-accent) 90%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%); }
   .dt-voice-live-stop:hover .dt-voice-orb-stop { background-color: color-mix(in oklab, var(--rt-error) 88%, #000); }
 }

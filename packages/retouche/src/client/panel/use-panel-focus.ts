@@ -76,7 +76,7 @@ export function usePanelFocus(
     const landing =
       placeId === null
         ? [`[data-instance-id="${previous.instanceId}"]`, ".dt-title"]
-        : [".dt-body h2"];
+        : [".dt-body h2", ".dt-title"];
     focusFirst(panel, landing);
   }, [instanceId, isOpen, panelRef, placeId]);
 }

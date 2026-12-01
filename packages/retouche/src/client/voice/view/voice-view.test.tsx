@@ -16,7 +16,6 @@ import {
   START_NAME,
   VoiceComposer,
 } from "./composer/voice-composer";
-import { SETTINGS_NAME } from "./live/live-options";
 import { AGENT_NAME } from "./settings/agent/agent-choice";
 import { LISTENING_GROUP_NAME } from "./settings/hearing-choice";
 import {
@@ -24,6 +23,8 @@ import {
   LANGUAGE_NAME,
   LIVE_NAME,
 } from "./settings/voice-options";
+import { SETTINGS_NAME } from "./spots/voice-head";
+import { VoiceHarness } from "./testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
 import { RESUME_RECORDING_NAME, RETRY_NAME } from "./voice-problem";
 
@@ -99,35 +100,20 @@ describe("before recording", () => {
     expect(actions.start).toHaveBeenCalledOnce();
   });
 
-  it("saves the language, the agent and live mode", () => {
-    const { actions, voice } = fakeVoice();
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.change(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
-      target: { value: "fr-FR" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: AGENT_NAME }), {
-      target: { value: CODEX.id },
-    });
-    const feedback = screen.getByRole("group", { name: FEEDBACK_GROUP_NAME });
-    fireEvent.click(within(feedback).getByRole("button", { name: LIVE_NAME }));
-
-    expect(actions.setPreferences.mock.calls).toStrictEqual([
-      [{ language: "fr-FR" }],
-      [{ agent: "codex" }],
-      [{ isLive: true }],
-    ]);
-  });
-
   it("offers only the agents installed on this machine", () => {
     const { voice } = fakeVoice({ agents: [] });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
+    );
     expect(
       within(screen.getByRole("group", { name: AGENT_NAME })).queryAllByRole(
         "button"
       )
     ).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
     expect(
       screen.queryByRole("group", { name: FEEDBACK_GROUP_NAME })
     ).toBeNull();
@@ -314,7 +300,7 @@ describe("while recording", () => {
 describe("changing course while recording", () => {
   it("keeps the settings folded until asked for", () => {
     const { voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     const folded = screen.queryByRole("combobox", { name: LANGUAGE_NAME });
     fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
@@ -322,15 +308,20 @@ describe("changing course while recording", () => {
     expect(folded).toBeNull();
     expect(screen.getByRole("combobox", { name: LANGUAGE_NAME })).toBeTruthy();
   });
+});
 
+describe("the settings while recording", () => {
   it("switches the agent, live mode and the language as you talk", () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
-    fireEvent.change(screen.getByRole("combobox", { name: AGENT_NAME }), {
-      target: { value: CODEX.id },
-    });
+    fireEvent.click(
+      within(screen.getByRole("group", { name: AGENT_NAME })).getByRole(
+        "button",
+        { name: new RegExp(`^${CODEX.name}`, "u") }
+      )
+    );
     const feedback = screen.getByRole("group", { name: FEEDBACK_GROUP_NAME });
     fireEvent.click(within(feedback).getByRole("button", { name: LIVE_NAME }));
     fireEvent.change(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
@@ -346,11 +337,11 @@ describe("changing course while recording", () => {
 
   it("offers each agent once, in the choice that applies to what comes next", () => {
     const { voice } = fakeVoice({ phase: "recording", session: written });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
     const offers = [
-      ...screen.getAllByRole("option"),
+      ...screen.queryAllByRole("option"),
       ...screen.queryAllByRole("button"),
     ].filter((offer) => offer.textContent.includes(CODEX.name));
     expect(offers).toHaveLength(1);

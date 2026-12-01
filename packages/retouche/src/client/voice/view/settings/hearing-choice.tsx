@@ -5,7 +5,7 @@ import type {
   TranscriberProvider,
 } from "../../../../protocol";
 import type { SpeechHearing, Voice } from "../../voice";
-import { Choice } from "./choice";
+import { type OptionRow, OptionRows } from "./choice";
 import { FORGET_KEY_NAME, KeyReason, TranscriberKey } from "./transcriber-key";
 
 export const LISTENING_GROUP_NAME = "Listening";
@@ -66,29 +66,60 @@ function ForgetKey({ onForget }: { onForget: () => void }) {
   );
 }
 
-export function HearingChoice({ voice }: { voice: Voice }) {
+export function listeningLabel(voice: Voice): string {
+  const { preferences, transcribers } = voice;
+  if (preferences.hearing !== "transcriber") {
+    return SPEECH[preferences.hearing].label;
+  }
+  const chosen = transcribers.find(({ id }) => id === preferences.transcriber);
+  return chosen?.name ?? SPEECH.browser.label;
+}
+
+export function isListeningAsked(voice: Voice): boolean {
+  const { canAddKey, hearings, transcribers } = voice;
+  const isKeyAddable = canAddKey && transcribers.length === 0;
+  const hasSavedKey = transcribers.some(({ source }) => source === "saved");
+  return (
+    hearings.length + transcribers.length > 1 || isKeyAddable || hasSavedKey
+  );
+}
+
+function optionsOf(voice: Voice): OptionRow[] {
+  return [
+    ...voice.hearings.map((each) => ({
+      hint: SPEECH[each].hint,
+      label: SPEECH[each].label,
+      value: each,
+    })),
+    ...voice.transcribers.map((transcriber) => ({
+      hint: <TranscriberHint transcriber={transcriber} />,
+      label: transcriber.name,
+      value: transcriber.id,
+    })),
+  ];
+}
+
+export function ListeningOptions({
+  onPicked,
+  voice,
+}: {
+  onPicked?: () => void;
+  voice: Voice;
+}) {
   const reasonId = useId();
   const [reason, setReason] = useState<string | null>(null);
   const { chosenRef, onSaved } = useFocusOnSave();
   const { actions, hearings, preferences, transcribers } = voice;
   const { hearing } = preferences;
   const chosen = transcribers.find(({ id }) => id === preferences.transcriber);
-  const options = [
-    ...hearings.map((each) => ({ label: SPEECH[each].label, value: each })),
-    ...transcribers.map(({ id, name }) => ({ label: name, value: id })),
-  ];
+  const options = optionsOf(voice);
   const forget = async (provider: TranscriberProvider) => {
     setReason(await actions.forgetKey(provider));
   };
-  const isTranscribed = hearing === "transcriber";
-  const transcriberHint = chosen ? (
-    <TranscriberHint transcriber={chosen} />
-  ) : null;
   return (
     <div className="dt-voice-listening">
       {options.length > 0 && (
-        <Choice<string>
-          about={isTranscribed ? transcriberHint : SPEECH[hearing].hint}
+        <OptionRows
           chosenRef={chosenRef}
           name={LISTENING_GROUP_NAME}
           onPick={(value) => {
@@ -98,12 +129,13 @@ export function HearingChoice({ voice }: { voice: Voice }) {
                 ? { hearing: "transcriber", transcriber: value }
                 : { hearing: speech }
             );
+            onPicked?.();
           }}
           options={options}
           value={hearing === "transcriber" ? preferences.transcriber : hearing}
         />
       )}
-      {isTranscribed && chosen?.source === "saved" && (
+      {hearing === "transcriber" && chosen?.source === "saved" && (
         <ForgetKey
           onForget={() => {
             void forget(chosen.id);

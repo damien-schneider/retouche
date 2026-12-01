@@ -4,7 +4,12 @@ import { PageLayer } from "./dots/page-layer";
 import { callSiteKey } from "./fiber/call-sites";
 import { Panel, type PanelHandles } from "./panel/panel";
 import { PanelBody } from "./panel/panel-body";
-import { PanelHead, type Stepper } from "./panel/panel-head";
+import {
+  BACK_TO_OVERRIDES_NAME,
+  type Crumb,
+  PanelHead,
+  type Stepper,
+} from "./panel/panel-head";
 import { PropertyLenses } from "./panel/property-lenses";
 import { PickToggle } from "./picker/pick-toggle";
 import { PickerOverlay } from "./picker/picker-overlay";
@@ -35,10 +40,11 @@ import { type LayerState, useLayerState } from "./use-layer-state";
 import { VoicePageLayer } from "./voice/page/voice-page-layer";
 import { useVoice } from "./voice/use-voice";
 import { VoiceComposer } from "./voice/view/composer/voice-composer";
+import { voiceCrumb } from "./voice/view/spots/voice-head";
+import { VoiceSpotView } from "./voice/view/spots/voice-spot-view";
 import type { Voice } from "./voice/voice";
 import { VOICE_STYLES } from "./voice/voice-styles";
 import { VoiceToggle } from "./voice/voice-toggle";
-import { VoiceView } from "./voice/voice-view";
 
 const STYLES = [
   TOKEN_STYLES,
@@ -125,6 +131,21 @@ function LayerToolbar({
   );
 }
 
+function overridesCrumb(state: LayerState): Crumb {
+  const { layerConfig, navigation, selection } = state;
+  const isError = layerConfig.config === null;
+  return {
+    back:
+      selection || navigation.element
+        ? { name: BACK_TO_OVERRIDES_NAME, onBack: navigation.back }
+        : null,
+    isError,
+    stepper: stepperOf(state),
+    title: isError ? "Config error" : "Overrides",
+    tools: null,
+  };
+}
+
 function LayerPanelHead({
   dock,
   state,
@@ -134,18 +155,19 @@ function LayerPanelHead({
   state: LayerState;
   voice: Voice;
 }) {
-  const { layerConfig, navigation, selection } = state;
+  const { layerConfig, navigation } = state;
   return (
     <PanelHead
-      crumb={{
-        hasConfigError: layerConfig.config === null,
-        onBack:
-          selection || navigation.element || navigation.isVoice
-            ? navigation.back
-            : null,
-        place: navigation.isVoice ? "voice" : "overrides",
-        stepper: stepperOf(state),
-      }}
+      crumb={
+        navigation.voiceSpot === null
+          ? overridesCrumb(state)
+          : voiceCrumb({
+              onBack: navigation.back,
+              onSpot: navigation.showVoiceSpot,
+              spot: navigation.voiceSpot,
+              voice,
+            })
+      }
       onClose={navigation.close}
       start={
         <>
@@ -219,10 +241,12 @@ function LayerBody({
   voice,
 }: Omit<LayerPanelProps, "foot" | "handles" | "head">) {
   const { layerConfig, navigation, selectedSite, selection } = state;
-  if (navigation.isVoice) {
+  if (navigation.voiceSpot !== null) {
     return (
-      <VoiceView
+      <VoiceSpotView
         editor={route.kind === "ready" ? route.status.editor : null}
+        onSpot={navigation.showVoiceSpot}
+        spot={navigation.voiceSpot}
         voice={voice}
       />
     );

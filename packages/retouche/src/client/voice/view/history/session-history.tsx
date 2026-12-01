@@ -1,20 +1,14 @@
-import { type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 
-import { clock, recordedMs } from "../../../../clock";
 import type { VoiceSession } from "../../../../protocol";
-import {
-  AlertIcon,
-  ChevronDownIcon,
-  HistoryIcon,
-  PlusIcon,
-} from "../../../shell/icons";
+import { AlertIcon, PlusIcon } from "../../../shell/icons";
 import type { SessionLoad } from "../../session/sync/session-sync";
 import type { Voice } from "../../voice";
 import { NEW_SESSION_NAME } from "../session-actions";
+import { HISTORY_NAME } from "../spots/voice-head";
 import { HistoryRow } from "./history-row";
 import { type SessionHistory, useSessionHistory } from "./use-session-history";
 
-export const HISTORY_NAME = "History";
 export const SAVED_SESSIONS_NAME = "Saved sessions";
 export const TRY_AGAIN_NAME = "Try again";
 
@@ -22,25 +16,6 @@ const OPEN_NOTICES: Record<Exclude<SessionLoad, "found">, string> = {
   failed: "Retouche couldn’t open that session. Is the dev server running?",
   missing: "That session’s files are gone, so it was taken off the list.",
 };
-
-const SESSION_DAY = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  month: "short",
-});
-
-function SessionWhen({ session }: { session: VoiceSession }) {
-  const { startedAt } = session;
-  return (
-    <span className="dt-voice-when">
-      <time dateTime={new Date(startedAt).toISOString()}>
-        {SESSION_DAY.format(startedAt)}
-      </time>
-      <span>· {clock(recordedMs(session))}</span>
-    </span>
-  );
-}
 
 function HistoryFailed({ history }: { history: SessionHistory }) {
   return (
@@ -99,42 +74,26 @@ function HistoryList({
 }
 
 interface HistoryPlace {
-  bodyId: string;
-  close: () => void;
   history: SessionHistory;
-  isOpen: boolean;
   notice: string | null;
   open: (id: string) => Promise<void>;
   remove: (id: string) => Promise<boolean>;
-  toggle: () => void;
 }
 
 function useHistoryPlace(options: {
   current: VoiceSession | null;
-  toggle: RefObject<HTMLElement | null>;
+  onOpened: () => void;
+  spot: RefObject<HTMLElement | null>;
   voice: Voice;
 }): HistoryPlace {
-  const { current, toggle: toggleRef, voice } = options;
+  const { current, onOpened, spot, voice } = options;
   const history = useSessionHistory();
-  const bodyId = useId();
-  const [isOpen, setIsOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const toggle = () => {
-    setNotice(null);
-    setIsOpen(!isOpen);
-    if (!isOpen) {
-      void history.reload();
-    }
-  };
-  const close = () => {
-    setIsOpen(false);
-  };
   const open = async (id: string) => {
     setNotice(null);
     const outcome = await voice.actions.openSession(id);
     if (outcome === "found") {
-      setIsOpen(false);
-      toggleRef.current?.focus();
+      onOpened();
       return;
     }
     setNotice(OPEN_NOTICES[outcome]);
@@ -146,72 +105,38 @@ function useHistoryPlace(options: {
       voice.actions.newSession();
     }
     if (isDeleted) {
-      toggleRef.current?.focus();
+      spot.current?.focus();
     }
     return isDeleted;
   };
-  return { bodyId, close, history, isOpen, notice, open, remove, toggle };
+  return { history, notice, open, remove };
 }
 
-function HistoryToggle({
-  buttonRef,
-  count,
-  place,
-}: {
-  buttonRef: RefObject<HTMLButtonElement | null>;
-  count: number | null;
-  place: HistoryPlace;
-}) {
-  const shared = {
-    "aria-controls": place.bodyId,
-    "aria-expanded": place.isOpen,
-    onClick: place.toggle,
-    ref: buttonRef,
-  } as const;
-  if (count === null) {
-    return (
-      <button
-        {...shared}
-        aria-label={HISTORY_NAME}
-        className="icon-btn dt-voice-history-toggle"
-        title={HISTORY_NAME}
-        type="button"
-      >
-        <HistoryIcon />
-      </button>
-    );
-  }
-  return (
-    <button
-      {...shared}
-      className="dt-voice-link dt-voice-history-toggle"
-      data-alone="true"
-      type="button"
-    >
-      <span>{HISTORY_NAME}</span>
-      <span className="dt-chip">{count}</span>
-      <ChevronDownIcon />
-    </button>
-  );
-}
-
-function HistoryBody({
-  current,
-  place,
+export function HistorySpot({
+  onOpened,
   voice,
 }: {
-  current: VoiceSession | null;
-  place: HistoryPlace;
+  onOpened: () => void;
   voice: Voice;
 }) {
+  const spot = useRef<HTMLElement>(null);
+  const { session } = voice;
+  const current =
+    session !== null && session.passages.length > 0 ? session : null;
+  const place = useHistoryPlace({ current, onOpened, spot, voice });
   return (
-    <div className="dt-voice-history-body" id={place.bodyId}>
+    <section
+      aria-label={HISTORY_NAME}
+      className="dt-voice-history"
+      ref={spot}
+      tabIndex={-1}
+    >
       {current !== null && (
         <button
           className="dt-voice-new"
           onClick={() => {
-            place.close();
             voice.actions.newSession();
+            onOpened();
           }}
           type="button"
         >
@@ -232,38 +157,6 @@ function HistoryBody({
           {place.notice}
         </p>
       )}
-    </div>
-  );
-}
-
-export function SessionHistoryPlace({
-  current,
-  voice,
-}: {
-  current: VoiceSession | null;
-  voice: Voice;
-}) {
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const place = useHistoryPlace({ current, toggle: toggleRef, voice });
-  const { state } = place.history;
-  const count = state.kind === "ready" ? state.sessions.length : 0;
-  const isWorthShowing = current !== null || place.isOpen || count > 0;
-  if (!isWorthShowing && state.kind !== "failed") {
-    return null;
-  }
-  return (
-    <div className="dt-voice-history" data-open={place.isOpen}>
-      <div className="dt-voice-history-head">
-        {current !== null && <SessionWhen session={current} />}
-        <HistoryToggle
-          buttonRef={toggleRef}
-          count={current === null ? count : null}
-          place={place}
-        />
-      </div>
-      {place.isOpen && (
-        <HistoryBody current={current} place={place} voice={voice} />
-      )}
-    </div>
+    </section>
   );
 }
