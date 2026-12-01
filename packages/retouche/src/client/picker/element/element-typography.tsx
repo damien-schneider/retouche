@@ -15,7 +15,7 @@ const TEXT_FIELDS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
 export function rendersText(element: Element): boolean {
   return (
-    Boolean(element.textContent?.trim()) || TEXT_FIELDS.has(element.tagName)
+    Boolean(element.textContent.trim()) || TEXT_FIELDS.has(element.tagName)
   );
 }
 

@@ -1,4 +1,4 @@
-import type { VoiceProblem } from "../voice";
+import type { CaptureProblem } from "../voice";
 
 export interface MicMeter {
   close: () => void;
@@ -7,7 +7,7 @@ export interface MicMeter {
 }
 
 export type MicOpening =
-  | { kind: "failed"; problem: VoiceProblem }
+  | { kind: "failed"; problem: CaptureProblem }
   | { kind: "open"; meter: MicMeter };
 
 const FLOOR_DB = -60;
@@ -21,7 +21,7 @@ const MIC_PROBLEMS = new Map(
   Object.entries({
     NotAllowedError: "mic-denied",
     SecurityError: "mic-denied",
-  } satisfies Record<string, VoiceProblem>)
+  } satisfies Record<string, CaptureProblem>)
 );
 
 function loudness(samples: Float32Array): number {
@@ -34,13 +34,20 @@ function loudness(samples: Float32Array): number {
   return Math.min(1, Math.max(0, (decibels - FLOOR_DB) / RANGE_DB));
 }
 
-function stopTracks(stream: MediaStream): void {
+function releaser(stream: MediaStream, onEnded: () => void): () => void {
+  const watch = new AbortController();
   for (const track of stream.getTracks()) {
-    track.stop();
+    track.addEventListener("ended", onEnded, { signal: watch.signal });
   }
+  return () => {
+    watch.abort();
+    for (const track of stream.getTracks()) {
+      track.stop();
+    }
+  };
 }
 
-function meterOf(stream: MediaStream): MicMeter {
+function meterOf(stream: MediaStream, release: () => void): MicMeter {
   const context = new AudioContext();
   const analyser = context.createAnalyser();
   analyser.fftSize = FFT_SIZE;
@@ -51,7 +58,7 @@ function meterOf(stream: MediaStream): MicMeter {
   let readAt = Date.now();
   return {
     close: () => {
-      stopTracks(stream);
+      release();
       void Promise.allSettled([waking, context.close()]);
     },
     read: () => {
@@ -68,7 +75,7 @@ function meterOf(stream: MediaStream): MicMeter {
   };
 }
 
-export async function openMic(): Promise<MicOpening> {
+export async function openMic(onEnded: () => void): Promise<MicOpening> {
   if (!("mediaDevices" in navigator)) {
     return { kind: "failed", problem: "mic-missing" };
   }
@@ -81,16 +88,10 @@ export async function openMic(): Promise<MicOpening> {
     const name = error instanceof DOMException ? error.name : "";
     return { kind: "failed", problem: MIC_PROBLEMS.get(name) ?? "mic-missing" };
   }
+  const release = releaser(stream, onEnded);
   try {
-    return { kind: "open", meter: meterOf(stream) };
+    return { kind: "open", meter: meterOf(stream, release) };
   } catch {
-    const silent = {
-      close: () => {
-        stopTracks(stream);
-      },
-      read: () => 0,
-      stream,
-    };
-    return { kind: "open", meter: silent };
+    return { kind: "open", meter: { close: release, read: () => 0, stream } };
   }
 }

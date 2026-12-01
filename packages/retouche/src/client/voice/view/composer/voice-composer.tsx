@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { MicIcon, PauseIcon, ResumeIcon } from "../../../shell/icons";
-import type { Voice } from "../../voice";
+import { PHASE_TRAITS, type RecorderPhase, type Voice } from "../../voice";
 import { Timer } from "../live/live-values";
 import { isBlocker, StartReason } from "../voice-problem";
 import { EdgeGlow } from "./glow/edge-glow";
@@ -18,9 +18,23 @@ interface RecordFace {
   name: string;
 }
 
+type SideButton = "pause" | "resume" | "waiting";
+
+interface ComposerLook {
+  isGlowing: boolean;
+  side: SideButton | null;
+}
+
+const COMPOSER_LOOKS: Record<RecorderPhase, ComposerLook> = {
+  idle: { isGlowing: false, side: null },
+  paused: { isGlowing: false, side: "resume" },
+  recording: { isGlowing: true, side: "pause" },
+  starting: { isGlowing: true, side: "waiting" },
+};
+
 function faceOf(voice: Voice): RecordFace {
   const { actions, phase, problem, session } = voice;
-  if (phase !== "idle") {
+  if (PHASE_TRAITS[phase].isUnderway) {
     return { action: actions.stop, isBlocked: false, name: STOP_NAME };
   }
   if ((session?.passages.length ?? 0) > 0) {
@@ -33,20 +47,20 @@ function faceOf(voice: Voice): RecordFace {
   };
 }
 
-function PauseButton({ voice }: { voice: Voice }) {
-  const { actions, phase } = voice;
-  const isPaused = phase === "paused";
-  const name = isPaused ? RESUME_NAME : PAUSE_NAME;
+function SideButtonView({ side, voice }: { side: SideButton; voice: Voice }) {
+  const { actions } = voice;
+  const isResume = side === "resume";
+  const name = isResume ? RESUME_NAME : PAUSE_NAME;
   return (
     <button
       aria-label={name}
       className="icon-btn"
-      disabled={phase === "starting"}
-      onClick={isPaused ? actions.resume : actions.pause}
+      disabled={side === "waiting"}
+      onClick={isResume ? actions.resume : actions.pause}
       title={name}
       type="button"
     >
-      {isPaused ? <ResumeIcon /> : <PauseIcon />}
+      {isResume ? <ResumeIcon /> : <PauseIcon />}
     </button>
   );
 }
@@ -54,7 +68,8 @@ function PauseButton({ voice }: { voice: Voice }) {
 export function VoiceComposer({ voice }: { voice: Voice }) {
   const reasonId = useId();
   const { feed, phase, problem } = voice;
-  const isLive = phase !== "idle";
+  const isLive = PHASE_TRAITS[phase].isUnderway;
+  const { isGlowing, side } = COMPOSER_LOOKS[phase];
   const face = faceOf(voice);
   const isReasoned = face.name === START_NAME && problem !== null;
   return (
@@ -64,7 +79,7 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
       data-phase={phase}
       role="group"
     >
-      <EdgeGlow feed={feed} isOn={isLive && phase !== "paused"} />
+      <EdgeGlow feed={feed} isOn={isGlowing} />
       {isReasoned && <StartReason id={reasonId} problem={problem} />}
       <div className="dt-voice-composer-row">
         <span className="dt-voice-composer-clock">
@@ -87,7 +102,7 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
           <span aria-hidden="true" className="dt-voice-orb-stop" />
         </button>
         <span className="dt-voice-composer-end">
-          {isLive && <PauseButton voice={voice} />}
+          {side !== null && <SideButtonView side={side} voice={voice} />}
         </span>
       </div>
     </div>

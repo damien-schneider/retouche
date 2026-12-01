@@ -1,6 +1,6 @@
 import { STREAMED_TRANSCRIBERS, type VoiceShot } from "../../../protocol";
 import { locate } from "../../picker/notes/element-context";
-import type { Hearing, VoiceProblem } from "../voice";
+import type { Hearing, CaptureProblem } from "../voice";
 import { createLiveFeed, type LiveFeed } from "./live-feed";
 import { type MicMeter, openMic } from "./mic-level";
 import { MomentLog } from "./pointing/moment-log";
@@ -38,7 +38,7 @@ export interface RecorderEvents {
   components: () => readonly string[];
   onChange: () => void;
   onPassage: (passage: SpokenPassage) => void;
-  onProblem: (problem: VoiceProblem) => void;
+  onProblem: (problem: CaptureProblem) => void;
   onShot: (shot: VoiceShot, screen: CapturedScreen) => void;
 }
 
@@ -73,10 +73,12 @@ const INSTALLS: Partial<
   Record<Hearing, (language: string) => Promise<InstallOutcome>>
 > = { device: installOnDevice };
 
+const SETTLING_PROBLEM: CaptureProblem = "transcript-failed";
+
 export class VoiceRecorder {
   readonly feed: LiveFeed = createLiveFeed();
   readonly #events: RecorderEvents;
-  readonly #speechEvents: SpeechEvents;
+  readonly #speechEvents: Omit<SpeechEvents, "onProblem">;
   readonly #phrases: PhraseBook;
   readonly #pointer: PointerWatch;
   readonly #watch = new ScreenWatch();
@@ -133,10 +135,17 @@ export class VoiceRecorder {
     this.feed.update({ elapsedMs: start.elapsedMs });
   }
 
-  async open(opening: RecordingOpening): Promise<VoiceProblem | null> {
+  async open(opening: RecordingOpening): Promise<CaptureProblem | null> {
     const generation = ++this.#generation;
     const install = INSTALLS[opening.hearing]?.(opening.language) ?? null;
-    const mic = await openMic();
+    await this.#speech?.settled?.();
+    if (generation !== this.#generation) {
+      return null;
+    }
+    const events = this.#speechEventsFor(generation);
+    const mic = await openMic(() => {
+      events.onProblem("mic-missing");
+    });
     if (generation !== this.#generation) {
       if (mic.kind === "open") {
         mic.meter.close();
@@ -152,7 +161,7 @@ export class VoiceRecorder {
     this.#watch.start();
     this.#frame = requestAnimationFrame(this.#tick);
     this.#speech = SOURCES[opening.hearing]({
-      events: this.#speechEvents,
+      events,
       install,
       level: () => this.#meter?.read() ?? 0,
       phrases: this.#phrases,
@@ -182,7 +191,7 @@ export class VoiceRecorder {
     await Promise.all([this.#shots.settled(), this.#speech?.settled?.()]);
   }
 
-  #createSpeechEvents(): SpeechEvents {
+  #createSpeechEvents(): Omit<SpeechEvents, "onProblem"> {
     return {
       endUtterance: () => this.#log.utteranceEnded(),
       onFinal: (heard) => {
@@ -194,10 +203,21 @@ export class VoiceRecorder {
       onInterim: (interim) => {
         this.feed.update({ interim });
       },
-      onProblem: this.#events.onProblem,
       onUtterance: () => {
         this.#shots.ensure();
         this.#log.utteranceStarted(this.#rested);
+      },
+    };
+  }
+
+  #speechEventsFor(generation: number): SpeechEvents {
+    return {
+      ...this.#speechEvents,
+      onProblem: (problem) => {
+        const isLive = generation === this.#generation;
+        if (isLive || problem === SETTLING_PROBLEM) {
+          this.#events.onProblem(problem);
+        }
       },
     };
   }

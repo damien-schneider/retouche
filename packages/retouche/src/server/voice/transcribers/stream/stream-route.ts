@@ -48,7 +48,8 @@ async function openStream(
   const { transcriber } = opening;
   const usable = await usableTranscribers(setting);
   const chosen = usable.find(({ listed }) => listed.id === transcriber);
-  if (chosen === undefined || chosen.key === null) {
+  const key = chosen?.key ?? null;
+  if (chosen === undefined || key === null) {
     return failure(missingTranscriber(setting, transcriber), 400);
   }
   if (!STREAMED_TRANSCRIBERS.includes(transcriber)) {
@@ -65,14 +66,14 @@ async function openStream(
   try {
     const stream = new MistralStream({
       config: chosen.config,
-      key: chosen.key,
+      key,
       settings: { language, phrases, sampleRate },
       Socket,
     });
     return { ok: true, value: stream };
   } catch {
     return failure(
-      `Retouche couldn’t open a stream to ${chosen.config.name}: check the API key ${chosen.key.origin}.`,
+      `Retouche couldn’t open a stream to ${chosen.config.name}: check the API key ${key.origin}.`,
       502
     );
   }

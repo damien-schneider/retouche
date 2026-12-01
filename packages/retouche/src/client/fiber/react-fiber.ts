@@ -239,14 +239,17 @@ function passedOriginal(
   cloner: Fiber,
   clone: Fiber
 ): PassedElement | undefined {
-  const props: unknown[] = Object.values(cloner.memoizedProps ?? {});
+  const props: unknown[] = isProps(cloner.memoizedProps)
+    ? Object.values(cloner.memoizedProps)
+    : [];
   return props
     .flat()
     .find(
       (value): value is PassedElement =>
         isPassedElement(value) &&
         value.type === clone.elementType &&
-        sameStyling(value.props, clone.memoizedProps ?? {})
+        isProps(clone.memoizedProps) &&
+        sameStyling(value.props, clone.memoizedProps)
     );
 }
 

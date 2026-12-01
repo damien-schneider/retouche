@@ -12,7 +12,44 @@ import type {
 import type { RunFeed } from "./session/sync/analysis-run";
 import type { SessionLoad } from "./session/sync/session-sync";
 
-export type RecorderPhase = "idle" | "starting" | "recording" | "paused";
+export type CaptureProblem =
+  | "interrupted"
+  | "mic-denied"
+  | "mic-missing"
+  | "speech-download"
+  | "speech-failed"
+  | "speech-language"
+  | "speech-network"
+  | "speech-pack"
+  | "speech-silent"
+  | "transcript-failed"
+  | "unsupported";
+
+const HALTED_PHASES = ["idle", "paused"] as const;
+
+const CAPTURING_PHASES = ["starting", "recording"] as const;
+
+export const RECORDER_PHASES = [...HALTED_PHASES, ...CAPTURING_PHASES] as const;
+
+export type HaltedPhase = (typeof HALTED_PHASES)[number];
+
+export type Capture =
+  | { phase: HaltedPhase; problem: CaptureProblem | null }
+  | { phase: (typeof CAPTURING_PHASES)[number]; problem: null };
+
+export type RecorderPhase = (typeof RECORDER_PHASES)[number];
+
+export interface PhaseTraits {
+  isHearing: boolean;
+  isUnderway: boolean;
+}
+
+export const PHASE_TRAITS: Record<RecorderPhase, PhaseTraits> = {
+  idle: { isHearing: false, isUnderway: false },
+  paused: { isHearing: false, isUnderway: true },
+  recording: { isHearing: true, isUnderway: true },
+  starting: { isHearing: false, isUnderway: true },
+};
 
 export const SPEECH_HEARINGS = ["browser", "device"] as const;
 
@@ -23,21 +60,11 @@ export type Hearing = (typeof HEARINGS)[number];
 export type SpeechHearing = (typeof SPEECH_HEARINGS)[number];
 
 export type VoiceProblem =
-  | "interrupted"
-  | "mic-denied"
-  | "mic-missing"
+  | CaptureProblem
   | "route-missing"
   | "route-outdated"
   | "route-unpaired"
-  | "save-failed"
-  | "speech-failed"
-  | "speech-download"
-  | "speech-language"
-  | "speech-network"
-  | "speech-pack"
-  | "speech-silent"
-  | "transcript-failed"
-  | "unsupported";
+  | "save-failed";
 
 export interface VoiceLive {
   elapsedMs: number;
@@ -80,7 +107,7 @@ export interface VoiceActions {
   pause: () => void;
   preview: (images: number) => Promise<VoiceAnalysisPreview>;
   resume: () => void;
-  retrySave: () => void;
+  retrySync: () => void;
   saveKey: (
     provider: TranscriberProvider,
     key: string

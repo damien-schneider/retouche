@@ -7,18 +7,12 @@ import {
   press,
   setUpVoicePage,
   showVoicePage,
+  startRecording,
   voice,
   wait,
 } from "./testing/voice-page";
 
 setUpVoicePage();
-
-async function startRecording(): Promise<void> {
-  showVoicePage();
-  await press(() => {
-    voice().actions.start();
-  });
-}
 
 describe("counting the starts of a recording", () => {
   it("counts each time the developer starts or resumes it", async () => {
@@ -37,10 +31,7 @@ describe("counting the starts of a recording", () => {
 
   it("counts the start while the microphone is still opening", async () => {
     const answer = holdMicrophone();
-    showVoicePage();
-    await press(() => {
-      voice().actions.start();
-    });
+    await startRecording();
     const waiting = voice();
     answer();
     await wait(100);

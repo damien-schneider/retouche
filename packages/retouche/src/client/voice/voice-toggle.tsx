@@ -8,7 +8,7 @@ import { RESUME_NAME, STOP_NAME } from "./view/composer/voice-composer";
 import { BarCaption } from "./view/live/live-caption";
 import { LevelMeter, Timer } from "./view/live/live-values";
 import { isBlocker } from "./view/voice-problem";
-import type { Voice } from "./voice";
+import { PHASE_TRAITS, type RecorderPhase, type Voice } from "./voice";
 
 export const SESSION_NAME = "Voice session";
 const SESSION_HINT = `${SESSION_NAME}: talk through the page as you point at it`;
@@ -19,6 +19,18 @@ interface ToggleProps {
   place: "bar" | "panel";
   voice: Voice;
 }
+
+interface ToggleLook {
+  face: "idle" | "live" | "paused";
+  isBusy: boolean;
+}
+
+const TOGGLE_LOOKS: Record<RecorderPhase, ToggleLook> = {
+  idle: { face: "idle", isBusy: false },
+  paused: { face: "paused", isBusy: false },
+  recording: { face: "live", isBusy: false },
+  starting: { face: "idle", isBusy: true },
+};
 
 interface FaceProps {
   count: number;
@@ -44,15 +56,16 @@ function IdleFace({ count, place, voice }: FaceProps) {
   );
 }
 
+function PausedFace() {
+  return (
+    <>
+      <span aria-hidden="true" className="dt-voice-rec" />
+      <span className="dt-voice-paused">Paused</span>
+    </>
+  );
+}
+
 function LiveFace({ place, voice }: Omit<FaceProps, "count">) {
-  if (voice.phase === "paused") {
-    return (
-      <>
-        <span aria-hidden="true" className="dt-voice-rec" />
-        <span className="dt-voice-paused">Paused</span>
-      </>
-    );
-  }
   return (
     <>
       <span aria-hidden="true" className="dt-voice-rec" />
@@ -65,7 +78,7 @@ function LiveFace({ place, voice }: Omit<FaceProps, "count">) {
 
 function mainLabel(voice: Voice, count: number): string {
   const { phase, problem } = voice;
-  if (phase !== "idle") {
+  if (PHASE_TRAITS[phase].isUnderway) {
     return `${SESSION_NAME}: ${phase}`;
   }
   if (problem !== null && !isBlocker(problem)) {
@@ -83,10 +96,15 @@ function Face({ count, isTab, place, voice }: FaceProps & { isTab: boolean }) {
       </>
     );
   }
-  if (voice.phase === "idle" || voice.phase === "starting") {
+  const { face } = TOGGLE_LOOKS[voice.phase];
+  if (face === "idle") {
     return <IdleFace count={count} place={place} voice={voice} />;
   }
-  return <LiveFace place={place} voice={voice} />;
+  return face === "paused" ? (
+    <PausedFace />
+  ) : (
+    <LiveFace place={place} voice={voice} />
+  );
 }
 
 function MainButton({
@@ -102,7 +120,7 @@ function MainButton({
   const label = mainLabel(voice, count);
   return (
     <button
-      aria-busy={phase === "starting"}
+      aria-busy={TOGGLE_LOOKS[phase].isBusy}
       aria-label={label}
       className="icon-btn dt-voice-main"
       onClick={onOpen}
@@ -122,7 +140,7 @@ function LiveButtons({
   const { actions, phase } = voice;
   return (
     <>
-      {phase === "paused" && (
+      {TOGGLE_LOOKS[phase].face === "paused" && (
         <button
           aria-label={RESUME_NAME}
           className="icon-btn"
@@ -154,8 +172,8 @@ export function VoiceToggle(props: ToggleProps) {
   const { isPlaceShown, onOpen, place, voice } = props;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isTab = place === "panel" && isPlaceShown;
-  const isLive = voice.phase === "recording" || voice.phase === "paused";
-  const canStop = voice.phase !== "idle";
+  const { face } = TOGGLE_LOOKS[voice.phase];
+  const canStop = PHASE_TRAITS[voice.phase].isUnderway;
   const couldStop = useRef(canStop);
 
   useEffect(() => {
@@ -171,7 +189,7 @@ export function VoiceToggle(props: ToggleProps) {
   return (
     <div
       className="dt-voice-toggle"
-      data-live={isLive && !isTab}
+      data-live={face !== "idle" && !isTab}
       data-phase={voice.phase}
       data-place={place}
     >

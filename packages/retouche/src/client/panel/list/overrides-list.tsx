@@ -19,7 +19,7 @@ import { type BeforeClasses, useBeforeClasses } from "./use-before-classes";
 const SNIPPET_LENGTH = 48;
 
 function snippetOf(node: Element | null): string {
-  const text = node?.textContent?.replaceAll(/\s+/g, " ").trim() ?? "";
+  const text = node?.textContent.replaceAll(/\s+/g, " ").trim() ?? "";
   if (!text) {
     return node ? `<${node.tagName.toLowerCase()}>` : "Not on the page";
   }

@@ -84,7 +84,7 @@ function openList(): HTMLElement {
 function rowOf(list: HTMLElement, name: string): HTMLElement {
   const row = within(list)
     .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(name));
+    .find((item) => item.textContent.includes(name));
   if (!row) {
     throw new Error(`No row for ${name}`);
   }

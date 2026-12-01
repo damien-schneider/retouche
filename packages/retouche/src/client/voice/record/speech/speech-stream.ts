@@ -1,4 +1,4 @@
-import type { VoiceProblem } from "../../voice";
+import type { CaptureProblem } from "../../voice";
 import {
   heardResults,
   phraseClass,
@@ -31,13 +31,13 @@ const SPEECH_PROBLEMS = new Map(
     "language-not-supported": "speech-language",
     "not-allowed": "mic-denied",
     "service-not-allowed": "speech-failed",
-  } satisfies Record<string, VoiceProblem>)
+  } satisfies Record<string, CaptureProblem>)
 );
 
 const LOCAL_PROBLEMS = new Map([
   ...SPEECH_PROBLEMS,
   ["service-not-allowed", "speech-pack"],
-] satisfies [string, VoiceProblem][]);
+] satisfies [string, CaptureProblem][]);
 
 export class SpeechStream implements SpeechSource {
   readonly #events: SpeechEvents;
@@ -263,7 +263,7 @@ export class SpeechStream implements SpeechSource {
     }
   }
 
-  #give(problem: VoiceProblem): void {
+  #give(problem: CaptureProblem): void {
     this.stop();
     this.#events.onProblem(problem);
   }

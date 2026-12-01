@@ -38,7 +38,7 @@ export function flashes(): HTMLElement[] {
 }
 
 export function flashOf(name: string): HTMLElement | undefined {
-  return flashes().find((flash) => flash.textContent?.includes(name));
+  return flashes().find((flash) => flash.textContent.includes(name));
 }
 
 export function flashAt(x: number, y: number): HTMLElement | undefined {

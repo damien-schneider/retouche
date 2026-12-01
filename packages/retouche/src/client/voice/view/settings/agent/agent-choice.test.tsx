@@ -298,7 +298,7 @@ describe("an agent that can't list its settings", () => {
     expect(
       screen
         .getAllByRole<HTMLSelectElement>("combobox")
-        .map((select) => select.labels?.[0]?.textContent)
+        .map((select) => select.labels[0]?.textContent)
     ).toStrictEqual([LANGUAGE_NAME, AGENT_NAME, SCREENSHOTS_NAME]);
   });
 });

@@ -4,16 +4,23 @@ import { ElementOutline } from "../../dots/element-outline";
 import { useComponentName } from "../../picker/notes/element-context";
 import { AimLabel } from "../../picker/pick-layer";
 import { useLive } from "../view/live/live-values";
-import type { Voice } from "../voice";
+import { PHASE_TRAITS, type RecorderPhase, type Voice } from "../voice";
 import { useHeldSpace } from "./use-held-space";
 import { RecordWave } from "./wave/record-wave";
 
+const PAGE_WAVES: Record<RecorderPhase, "launched" | "waiting" | null> = {
+  idle: null,
+  paused: null,
+  recording: "launched",
+  starting: "waiting",
+};
 export function VoicePageLayer({ voice }: { voice: Voice }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const pointed = useLive(voice.feed, (live) => live.pointed);
-  const isRecording = voice.phase === "recording";
-  const isHidden = useHeldSpace(isRecording);
-  const shown = isRecording && !isHidden ? pointed : null;
+  const { isHearing } = PHASE_TRAITS[voice.phase];
+  const wave = PAGE_WAVES[voice.phase];
+  const isHidden = useHeldSpace(isHearing);
+  const shown = isHearing && !isHidden ? pointed : null;
   const component = useComponentName(shown);
   return (
     <>
@@ -26,10 +33,9 @@ export function VoicePageLayer({ voice }: { voice: Voice }) {
           tone="override"
         />
       </div>
-      {(isRecording || voice.phase === "starting") &&
-        voice.recordStarts > 0 && (
-          <RecordWave isLaunched={isRecording} key={voice.recordStarts} />
-        )}
+      {wave !== null && voice.recordStarts > 0 && (
+        <RecordWave isLaunched={wave === "launched"} key={voice.recordStarts} />
+      )}
     </>
   );
 }

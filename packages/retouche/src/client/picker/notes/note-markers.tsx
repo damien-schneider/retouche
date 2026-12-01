@@ -94,16 +94,20 @@ function measure(notes: Note[], origin: DOMRect): MarkerAnchor[] {
   return placed;
 }
 
+function sameAnchor(anchor: MarkerAnchor, other: MarkerAnchor | undefined) {
+  return (
+    other !== undefined &&
+    anchor.id === other.id &&
+    anchor.isClipped === other.isClipped &&
+    Math.round(anchor.x) === Math.round(other.x) &&
+    Math.round(anchor.y) === Math.round(other.y)
+  );
+}
+
 function sameAnchors(a: MarkerAnchor[], b: MarkerAnchor[]): boolean {
   return (
     a.length === b.length &&
-    a.every(
-      (anchor, index) =>
-        anchor.id === b[index]?.id &&
-        anchor.isClipped === b[index]?.isClipped &&
-        Math.round(anchor.x) === Math.round(b[index]?.x ?? Number.NaN) &&
-        Math.round(anchor.y) === Math.round(b[index]?.y ?? Number.NaN)
-    )
+    a.every((anchor, index) => sameAnchor(anchor, b[index]))
   );
 }
 

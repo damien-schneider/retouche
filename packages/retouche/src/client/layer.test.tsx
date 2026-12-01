@@ -335,7 +335,7 @@ describe("resolving an override where it is written", () => {
     const copied = writeText.mock.calls.map(([prompt]) => prompt);
     expect(new Set(copied).size).toBe(3);
     expect(copied.every((prompt) => prompt.includes("text-lg"))).toBeTruthy();
-    expect(copied[2]).toContain(entry.textContent?.trim());
+    expect(copied[2]).toContain(entry.textContent.trim());
   });
 });
 

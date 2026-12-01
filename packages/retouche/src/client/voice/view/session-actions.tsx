@@ -4,7 +4,7 @@ import { CopyButton } from "../feedback/feedback-card";
 import type { ReviewCopy } from "../feedback/use-review-copy";
 import { isHandled } from "../follow/follow-status";
 import type { FollowView } from "../follow/use-follow";
-import type { Voice } from "../voice";
+import { PHASE_TRAITS, type Voice } from "../voice";
 
 export const COPY_ALL_NAME = "Copy all";
 export const COPY_LEFT_NAME = "Copy what's left";
@@ -22,7 +22,7 @@ export function CopyFeedback({
   voice: Voice;
 }) {
   const { phase, session } = voice;
-  if (session === null || phase !== "idle") {
+  if (session === null || PHASE_TRAITS[phase].isUnderway) {
     return null;
   }
   const undoAsked = new Set(session.undoAsked);

@@ -88,7 +88,7 @@ export function isBlocker(problem: VoiceProblem): boolean {
 function retryOf(remedy: Remedy, voice: Voice): () => void {
   const { actions, session } = voice;
   if (remedy === "save") {
-    return actions.retrySave;
+    return actions.retrySync;
   }
   return session ? actions.resume : actions.start;
 }

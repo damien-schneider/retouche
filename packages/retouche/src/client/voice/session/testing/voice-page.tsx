@@ -122,6 +122,13 @@ export async function press(action: () => void): Promise<void> {
   await wait(20);
 }
 
+export async function startRecording(): Promise<void> {
+  showVoicePage();
+  await press(() => {
+    voice().actions.start();
+  });
+}
+
 export function upgradeButton(): HTMLElement {
   return screen.getByRole("button");
 }

@@ -16,6 +16,7 @@ import {
   VoiceController,
   type VoiceSettings,
 } from "./session/voice-controller";
+import type { SyncState } from "./session/voice-store";
 import { transcriberKeyActions } from "./transcriber-keys";
 import { useListening } from "./use-listening";
 import {
@@ -66,6 +67,12 @@ const ROUTE_PROBLEMS: Partial<Record<DevRouteState["kind"], VoiceProblem>> = {
   missing: "route-missing",
   outdated: "route-outdated",
   unpaired: "route-unpaired",
+};
+
+const SYNC_PROBLEMS: Record<SyncState, VoiceProblem | null> = {
+  saved: null,
+  unloaded: "save-failed",
+  unsaved: "save-failed",
 };
 
 function blockerOf(
@@ -230,9 +237,9 @@ export function useVoice(options: {
     catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
     feed: controller.recorder.feed,
     follow: route.kind === "ready" ? route.status.follow : null,
-    phase: state.phase,
+    phase: state.capture.phase,
     preferences,
-    problem: blocker ?? state.problem,
+    problem: blocker ?? state.capture.problem ?? SYNC_PROBLEMS[state.sync],
     recordStarts: state.recordStarts,
     run: controller.run,
     session: state.session,

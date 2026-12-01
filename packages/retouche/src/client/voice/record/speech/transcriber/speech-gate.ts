@@ -22,18 +22,12 @@ const POLL_MS = 50;
 const MAX_SPAN_MS = 60_000;
 
 export class SpeechGate {
-  readonly #stream: MediaStream;
   readonly #level: () => number;
   readonly #events: GateEvents;
   #span: OpenSpan | null = null;
   #timer = 0;
-  #tracks = new AbortController();
 
-  constructor(
-    source: { level: () => number; stream: MediaStream },
-    events: GateEvents
-  ) {
-    this.#stream = source.stream;
+  constructor(source: { level: () => number }, events: GateEvents) {
     this.#level = source.level;
     this.#events = events;
   }
@@ -44,12 +38,6 @@ export class SpeechGate {
 
   start(): void {
     this.#halt();
-    this.#tracks = new AbortController();
-    for (const track of this.#stream.getTracks()) {
-      track.addEventListener("ended", this.#lose, {
-        signal: this.#tracks.signal,
-      });
-    }
     this.#timer = window.setInterval(this.#poll, POLL_MS);
     this.#poll();
   }
@@ -79,7 +67,6 @@ export class SpeechGate {
 
   #halt(): void {
     window.clearInterval(this.#timer);
-    this.#tracks.abort();
   }
 
   #sample(now: number): void {

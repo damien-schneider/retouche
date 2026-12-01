@@ -101,6 +101,8 @@ export default defineConfig({
       "error",
       { types: { ReturnType: "Name the type instead." } },
     ],
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/prefer-optional-chain": "error",
     "unicorn/import-style": "off",
     "unicorn/prefer-number-coercion": "off",
   },

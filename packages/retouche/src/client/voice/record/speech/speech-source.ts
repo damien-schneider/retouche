@@ -1,4 +1,4 @@
-import type { VoiceProblem } from "../../voice";
+import type { CaptureProblem } from "../../voice";
 import type { InstallOutcome } from "./speech-recognition";
 
 export interface HeardPassage {
@@ -14,7 +14,7 @@ export interface SpeechEvents {
   onFinal: (passage: HeardPassage) => void;
   onInstall: (isInstalling: boolean) => void;
   onInterim: (text: string) => void;
-  onProblem: (problem: VoiceProblem) => void;
+  onProblem: (problem: CaptureProblem) => void;
   onUtterance: () => void;
 }
 

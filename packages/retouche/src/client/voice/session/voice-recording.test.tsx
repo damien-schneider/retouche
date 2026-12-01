@@ -2,13 +2,14 @@ import "../../../instrument";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ENDPOINTS, type ListedAgent } from "../../../protocol";
+import type { ListedAgent } from "../../../protocol";
 import { WIDGET_MARKER } from "../../shell/widget-events";
 import {
   denyMicrophone,
   isAnyoneListening,
   listening,
   speakAt,
+  unplugMicrophone,
 } from "./testing/voice-browser";
 import {
   click,
@@ -19,19 +20,13 @@ import {
   scrollUnder,
   setUpVoicePage,
   showVoicePage,
+  startRecording,
   upgradeButton,
   voice,
   wait,
 } from "./testing/voice-page";
 
 const route = setUpVoicePage();
-
-async function startRecording(): Promise<void> {
-  showVoicePage();
-  await press(() => {
-    voice().actions.start();
-  });
-}
 
 function linkedElements() {
   const session = voice().session;
@@ -55,10 +50,7 @@ async function recordWhileTheServerIsDown(): Promise<void> {
 describe("before recording", () => {
   it("explains that this browser cannot transcribe and refuses to start", async () => {
     vi.stubGlobal("SpeechRecognition", null);
-    showVoicePage();
-    await press(() => {
-      voice().actions.start();
-    });
+    await startRecording();
 
     expect(voice()).toMatchObject({ phase: "idle", problem: "unsupported" });
   });
@@ -123,6 +115,30 @@ describe("the agents on offer", () => {
   });
 });
 
+describe("saving to History", () => {
+  it("saves nothing until something is said", async () => {
+    await startRecording();
+    await hover(upgradeButton());
+    await click(upgradeButton());
+    await wait(1000);
+    await press(() => {
+      voice().actions.stop();
+    });
+    await wait(100);
+
+    expect(route.server().sessions.size).toBe(0);
+  });
+
+  it("creates the session on the dev server with the first sentence", async () => {
+    await startRecording();
+    listening().conclude("the footer overlaps");
+    await wait(1500);
+
+    expect(route.server().sessions.get("session-1")?.passages).toHaveLength(1);
+    expect(voice().session?.id).toBe("session-1");
+  });
+});
+
 describe("while recording", () => {
   it("meters the mic and runs the clock", async () => {
     await startRecording();
@@ -133,18 +149,6 @@ describe("while recording", () => {
     expect(isAnyoneListening()).toBeTruthy();
     expect(voice().feed.read().level).toBeGreaterThan(0.5);
     expect(voice().feed.read().elapsedMs).toBeGreaterThanOrEqual(1000);
-  });
-
-  it("creates the session on the dev server once the mic is open", async () => {
-    await startRecording();
-    await wait(100);
-
-    const creates = route
-      .server()
-      .calls.filter(({ path }) => path === ENDPOINTS.voiceSession);
-
-    expect(creates).toHaveLength(1);
-    expect(voice().session?.id).toBe("session-1");
   });
 
   it("stops listening and freezes the clock on pause", async () => {
@@ -311,7 +315,14 @@ describe("when something goes wrong", () => {
       phase: "paused",
       problem: "speech-network",
     });
-    expect(voice().session?.id).toBe("session-1");
+  });
+
+  it("pauses and stops listening when the microphone is unplugged", async () => {
+    await startRecording();
+    await press(unplugMicrophone);
+
+    expect(voice()).toMatchObject({ phase: "paused", problem: "mic-missing" });
+    expect(isAnyoneListening()).toBeFalsy();
   });
 
   it("starts afresh instead of showing the review it replaces", async () => {
@@ -409,7 +420,7 @@ describe("when the dev server drops", () => {
     await wait(100);
     route.server().comeBack();
     await press(() => {
-      voice().actions.retrySave();
+      voice().actions.retrySync();
     });
     await wait(100);
 

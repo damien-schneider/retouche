@@ -1,20 +1,22 @@
 import type { VoiceSession } from "../../../protocol";
-import type { RecorderPhase, VoiceAnalysis, VoiceProblem } from "../voice";
+import type { Capture, VoiceAnalysis } from "../voice";
+
+export type SyncState = "saved" | "unloaded" | "unsaved";
 
 export interface VoiceState {
   analysis: VoiceAnalysis;
-  phase: RecorderPhase;
-  problem: VoiceProblem | null;
+  capture: Capture;
   recordStarts: number;
   session: VoiceSession | null;
   shotUrls: ReadonlyMap<string, string>;
+  sync: SyncState;
 }
 
-const SETTLING_PROBLEMS: Partial<Record<VoiceProblem, true>> = {
-  "speech-failed": true,
-  "speech-network": true,
-  "transcript-failed": true,
-};
+export function isCapturing(
+  capture: Capture
+): capture is Extract<Capture, { problem: null }> {
+  return capture.phase === "recording" || capture.phase === "starting";
+}
 
 export class VoiceStore {
   readonly #listeners = new Set<() => void>();
@@ -23,11 +25,11 @@ export class VoiceStore {
   constructor(shotUrls: ReadonlyMap<string, string>) {
     this.#state = {
       analysis: { kind: "idle" },
-      phase: "idle",
-      problem: null,
+      capture: { phase: "idle", problem: null },
       recordStarts: 0,
       session: null,
       shotUrls,
+      sync: "saved",
     };
   }
 
@@ -44,20 +46,6 @@ export class VoiceStore {
     this.#state = { ...this.#state, ...next };
     for (const listener of this.#listeners) {
       listener();
-    }
-  }
-
-  saved(isSaved: boolean): void {
-    const { problem } = this.#state;
-    const next = isSaved ? null : "save-failed";
-    if (problem !== next && (problem === null || problem === "save-failed")) {
-      this.set({ problem: next });
-    }
-  }
-
-  settling(problem: VoiceProblem): void {
-    if (SETTLING_PROBLEMS[problem]) {
-      this.set({ problem });
     }
   }
 }

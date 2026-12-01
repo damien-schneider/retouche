@@ -96,8 +96,7 @@ function textOf(element: Element): string {
   const named =
     element.getAttribute("aria-label") ??
     element.getAttribute("placeholder") ??
-    element.textContent ??
-    "";
+    element.textContent;
   const text = named.replaceAll(WHITESPACE, " ").trim();
   return text.length > TEXT_LENGTH
     ? `${text.slice(0, TEXT_LENGTH - 1).trimEnd()}…`

@@ -62,7 +62,7 @@ export class SessionSync {
   #failed = new Set<string>();
   #dismissing = new Set<string>();
   #flushing: Promise<void> | null = null;
-  #isDirty = false;
+  #requests = 0;
   #pending = new Set<Promise<unknown>>();
   #aborter = new AbortController();
 
@@ -96,7 +96,6 @@ export class SessionSync {
   begin(draft: SessionDraft): void {
     this.reset();
     this.#draft = draft;
-    void this.#ensureId();
   }
 
   reset(): void {
@@ -152,8 +151,8 @@ export class SessionSync {
   }
 
   async flush(): Promise<void> {
+    this.#requests++;
     if (this.#flushing) {
-      this.#isDirty = true;
       await this.#flushing;
       return;
     }
@@ -182,14 +181,12 @@ export class SessionSync {
   }
 
   async retry(): Promise<void> {
-    if ((await this.#ensureId()) !== null) {
-      await this.#resend();
-    }
+    await this.#resend();
   }
 
   async post(request: SessionChange): Promise<VoiceSession | null> {
     const { signal } = this.#aborter;
-    const id = await this.#ensureId();
+    const id = this.#id;
     if (id === null || signal.aborted) {
       return null;
     }
@@ -284,14 +281,19 @@ export class SessionSync {
   }
 
   async #drain(): Promise<void> {
-    let isSaved = true;
+    let posted: number;
     do {
-      this.#isDirty = false;
-      isSaved = await this.#postRecord();
-    } while (this.#isDirty && isSaved);
+      posted = this.#requests;
+    } while ((await this.#postRecord()) && posted !== this.#requests);
   }
 
   async #postRecord(): Promise<boolean> {
+    if (this.#queue.ready.length === 0 && this.#id === null) {
+      return true;
+    }
+    if ((await this.#ensureId()) === null) {
+      return false;
+    }
     const passages = this.#queue.ready;
     const log = this.#events.moments();
     const moments = log.takeChanged(this.#queue.referencedMoments);
@@ -312,7 +314,7 @@ export class SessionSync {
   async #upload(shotId: string): Promise<void> {
     const { signal } = this.#aborter;
     const unsent = this.#unsentShots.get(shotId);
-    const id = await this.#ensureId();
+    const id = this.#id;
     if (!unsent || id === null) {
       return;
     }
@@ -365,6 +367,9 @@ export class SessionSync {
     if (session) {
       this.#id = session.id;
       this.#events.onCreated(session.id);
+      for (const shotId of this.#unsentShots.keys()) {
+        void this.#track(this.#upload(shotId));
+      }
     }
     return session?.id ?? null;
   }

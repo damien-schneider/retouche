@@ -99,7 +99,7 @@ export function PointedChip({ feed }: { feed: VoiceFeed }) {
       </p>
     );
   }
-  const text = (pointed.textContent ?? "")
+  const text = pointed.textContent
     .slice(0, POINTED_TEXT * 2)
     .replaceAll(WHITESPACE, " ")
     .trim()

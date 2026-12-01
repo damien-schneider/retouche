@@ -123,8 +123,7 @@ function isSameContents(transition: Transition, depth: number): boolean {
   }
   const contents = depth < MAX_CONTENTS_DEPTH ? contentsOf(transition) : null;
   return (
-    contents !== null &&
-    contents.inner.every((inner) => isSameContents(inner, depth + 1))
+    contents?.inner.every((inner) => isSameContents(inner, depth + 1)) ?? false
   );
 }
 
@@ -133,8 +132,7 @@ function lookalikeChange({ from, to }: Transition): ValueChange | null {
     return { isSameCode: String(from) === String(to), kind: "new-function" };
   }
   const contents = contentsOf({ from, to });
-  return contents !== null &&
-    contents.inner.every((inner) => isSameContents(inner, 1))
+  return contents?.inner.every((inner) => isSameContents(inner, 1)) === true
     ? { container: contents.container, kind: "same-contents" }
     : null;
 }

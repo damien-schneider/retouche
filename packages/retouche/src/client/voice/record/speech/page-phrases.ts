@@ -22,7 +22,7 @@ const WHITESPACE = /\s+/g;
 
 function labelOf(element: Element): string {
   const named = element.getAttribute("aria-label") ?? element.textContent;
-  return (named ?? "").replaceAll(WHITESPACE, " ").trim();
+  return named.replaceAll(WHITESPACE, " ").trim();
 }
 
 function pagePhrases(components: readonly string[]): string[] {

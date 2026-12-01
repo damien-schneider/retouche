@@ -172,7 +172,7 @@ describe("a lit flash", () => {
     await click("Tap");
 
     const lit = flashes().filter((flash) =>
-      flash.textContent?.includes("Tapper")
+      flash.textContent.includes("Tapper")
     );
     expect(lit).toHaveLength(1);
   });

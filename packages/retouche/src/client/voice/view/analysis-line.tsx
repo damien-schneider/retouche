@@ -5,7 +5,7 @@ import { pendingPassages } from "../../../voice/session-items";
 import { glideIn } from "../../motion/height-glide";
 import { AlertIcon, ChevronDownIcon, RetryIcon } from "../../shell/icons";
 import type { ReviewCopy } from "../feedback/use-review-copy";
-import type { Voice } from "../voice";
+import { PHASE_TRAITS, type Voice } from "../voice";
 import { RunActivityView } from "./run/run-activity";
 import { NextRun } from "./sent/next-run";
 import { RunUsage } from "./sent/run-usage";
@@ -181,7 +181,7 @@ function DoneLine({
   const ref = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const facts = <RunFacts agent={agent} at={at} voice={voice} />;
-  if (voice.phase !== "idle") {
+  if (PHASE_TRAITS[voice.phase].isUnderway) {
     return (
       <div className="dt-voice-analysis" data-state="done">
         {facts}
@@ -271,7 +271,8 @@ function StateLine({
     return <FailedLine failure={failure} voice={voice} />;
   }
   const hasPending = pendingPassages(session).length > 0;
-  if (phase !== "idle" && hasPending && !preferences.isLive) {
+  const { isUnderway } = PHASE_TRAITS[phase];
+  if (isUnderway && hasPending && !preferences.isLive) {
     return <p className="dt-voice-note">Feedback is written when you stop.</p>;
   }
   const { agent, at } = session.analysis;
@@ -282,13 +283,13 @@ function StateLine({
       </DoneLine>
     );
   }
-  return hasPending && phase === "idle" ? <WriteButton voice={voice} /> : null;
+  return hasPending && !isUnderway ? <WriteButton voice={voice} /> : null;
 }
 
 function isRunTucked(voice: Voice): boolean {
   const run = voice.session?.analysis;
   return (
-    voice.phase === "idle" &&
+    !PHASE_TRAITS[voice.phase].isUnderway &&
     voice.analysis.kind !== "running" &&
     failureOf(voice) === null &&
     run !== undefined &&

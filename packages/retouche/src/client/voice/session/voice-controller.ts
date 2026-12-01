@@ -2,10 +2,10 @@ import { recordedMs } from "../../../clock";
 import type { VoiceAgent, VoiceSession } from "../../../protocol";
 import { VoiceRecorder } from "../record/voice-recorder";
 import type {
-  RecorderPhase,
+  CaptureProblem,
+  HaltedPhase,
   VoiceActions,
   VoicePreferences,
-  VoiceProblem,
 } from "../voice";
 import type { RunFeed } from "./sync/analysis-run";
 import { AnalysisRunner } from "./sync/analysis-runner";
@@ -18,7 +18,7 @@ import {
   type StoredSession,
   storeSession,
 } from "./sync/voice-storage";
-import { type VoiceState, VoiceStore } from "./voice-store";
+import { isCapturing, type VoiceState, VoiceStore } from "./voice-store";
 
 export interface VoiceSettings {
   agents: readonly VoiceAgent[];
@@ -46,10 +46,9 @@ export class VoiceController {
   #settings: VoiceSettings;
   #generation = 0;
   #isAutoResume = false;
-  #fallback: RecorderPhase = "idle";
+  #fallback: HaltedPhase = "idle";
   #isRestored = false;
   #isAttached = true;
-  #isUnsaved = false;
   #isLeft = false;
   #stopping: Promise<void> | null = null;
 
@@ -60,7 +59,7 @@ export class VoiceController {
     this.#beat = new RecordingBeat({
       elapsedMs: () => this.recorder.elapsedMs,
       id: () => (this.#isLeft ? null : this.#sync.id),
-      isRecording: () => this.read().phase === "recording",
+      isRecording: () => this.read().capture.phase === "recording",
     });
     this.#analysis = new AnalysisRunner({
       agent: () => {
@@ -90,7 +89,7 @@ export class VoiceController {
   configure(settings: VoiceSettings): void {
     const { language } = settings.preferences;
     this.#settings = settings;
-    if (this.read().phase === "recording") {
+    if (this.read().capture.phase === "recording") {
       this.recorder.setLanguage(language);
     }
   }
@@ -114,9 +113,9 @@ export class VoiceController {
     if (generation !== this.#generation) {
       return outcome;
     }
+    this.#store.set({ sync: outcome === "failed" ? "unloaded" : "saved" });
     if (outcome === "failed") {
       this.#isRestored = false;
-      this.#store.set({ problem: "save-failed" });
     }
     if (outcome === "missing") {
       storeSession(null);
@@ -132,12 +131,12 @@ export class VoiceController {
       elapsedMs: Math.max(stored.elapsedMs, recordedMs(session)),
       shotCount: session.shots.length,
     });
-    this.#store.set({ problem: null, session });
+    this.#store.set({ capture: { phase: "idle", problem: null }, session });
     if (!stored.isRecording) {
       return;
     }
     if (!isFreshBeat(stored.beatAt)) {
-      this.#store.set({ problem: "interrupted" });
+      this.#store.set({ capture: { phase: "idle", problem: "interrupted" } });
       this.#beat.store(false);
       return;
     }
@@ -150,18 +149,19 @@ export class VoiceController {
   }
 
   dispose(): void {
+    const { capture } = this.read();
     this.#generation++;
     this.#isRestored = false;
     this.#isAttached = false;
-    if (this.read().phase === "recording") {
+    if (capture.phase === "recording") {
       this.#beat.store(true);
     }
     this.#beat.stop();
     this.recorder.close();
     this.#analysis.forget();
     this.#shotUrls.clear();
-    if (this.read().phase !== "paused") {
-      this.#store.set({ phase: "idle" });
+    if (isCapturing(capture)) {
+      this.#store.set({ capture: { phase: "idle", problem: null } });
     }
   }
 
@@ -206,18 +206,17 @@ export class VoiceController {
         this.#store.set({ session: this.#sync.session });
       },
       onCreated: () => {
-        this.#beat.store(this.read().phase === "recording");
+        this.#beat.store(this.read().capture.phase === "recording");
       },
       onRecorded: () => {
         const { isLive } = this.#settings.preferences;
-        const isCapturing = this.read().phase !== "idle";
-        if (isLive && isCapturing && this.#isAttached) {
+        const isUnderway = this.read().capture.phase !== "idle";
+        if (isLive && isUnderway && this.#isAttached) {
           this.#analysis.schedule();
         }
       },
       onSaved: (isSaved) => {
-        this.#isUnsaved = !isSaved;
-        this.#store.saved(isSaved);
+        this.#store.set({ sync: isSaved ? "saved" : "unsaved" });
       },
     });
   }
@@ -241,8 +240,8 @@ export class VoiceController {
       resume: () => {
         this.#resume();
       },
-      retrySave: () => {
-        void this.#retrySave();
+      retrySync: () => {
+        void this.#retrySync();
       },
       start: () => {
         this.#start();
@@ -258,8 +257,7 @@ export class VoiceController {
   }
 
   #start(): void {
-    const { phase } = this.read();
-    if (phase === "recording" || phase === "starting") {
+    if (isCapturing(this.read().capture)) {
       return;
     }
     this.#isRestored = true;
@@ -272,21 +270,21 @@ export class VoiceController {
   }
 
   #resume(): void {
-    const { phase } = this.read();
-    const canResume =
-      phase === "paused" || (phase === "idle" && this.read().session !== null);
-    if (canResume) {
+    const { capture, session } = this.read();
+    if (
+      capture.phase === "paused" ||
+      (capture.phase === "idle" && session !== null)
+    ) {
       this.#isAutoResume = false;
-      this.#openFrom(phase, null);
+      this.#openFrom(capture.phase, null);
     }
   }
 
-  #openFrom(fallback: RecorderPhase, draft: SessionDraft | null): void {
+  #openFrom(fallback: HaltedPhase, draft: SessionDraft | null): void {
     this.#fallback = fallback;
     const { recordStarts } = this.read();
     this.#store.set({
-      phase: "starting",
-      problem: this.#isUnsaved ? "save-failed" : null,
+      capture: { phase: "starting", problem: null },
       recordStarts: this.#isAutoResume ? recordStarts : recordStarts + 1,
     });
     void this.#open(draft);
@@ -304,7 +302,10 @@ export class VoiceController {
       this.#restart();
     }
     const problem = await this.recorder.open(this.#settings.preferences);
-    if (generation !== this.#generation || this.read().phase !== "starting") {
+    if (
+      generation !== this.#generation ||
+      this.read().capture.phase !== "starting"
+    ) {
       return;
     }
     if (problem) {
@@ -317,27 +318,30 @@ export class VoiceController {
       this.#sync.resumed();
     }
     this.#fallback = this.#isAutoResume ? "idle" : "paused";
-    this.#store.set({ phase: "recording", session: this.#sync.session });
+    this.#store.set({
+      capture: { phase: "recording", problem: null },
+      session: this.#sync.session,
+    });
     this.#beat.start();
   }
 
   #pause(): void {
-    if (this.read().phase === "recording") {
+    if (this.read().capture.phase === "recording") {
       this.#halt();
-      this.#store.set({ phase: "paused" });
+      this.#store.set({ capture: { phase: "paused", problem: null } });
     }
   }
 
   async #stop(): Promise<void> {
-    const { phase } = this.read();
-    if (phase === "idle") {
+    const { capture } = this.read();
+    if (capture.phase === "idle") {
       return;
     }
     const endedAt = Date.now();
     this.#generation++;
     this.#halt();
-    this.#store.set({ phase: "idle" });
-    if (phase === "starting" && this.#stopping) {
+    this.#store.set({ capture: { phase: "idle", problem: capture.problem } });
+    if (capture.phase === "starting" && this.#stopping) {
       return;
     }
     const stopping = this.#settle(endedAt);
@@ -355,31 +359,40 @@ export class VoiceController {
     this.#analyzeNews();
   }
 
-  async #retrySave(): Promise<void> {
+  async #retrySync(): Promise<void> {
+    if (this.read().sync === "unloaded") {
+      await this.restore();
+      return;
+    }
     const generation = this.#generation;
     await this.#sync.retry();
-    if (generation === this.#generation && this.read().phase === "idle") {
+    if (
+      generation === this.#generation &&
+      this.read().capture.phase === "idle"
+    ) {
       this.#analyzeNews();
     }
   }
 
   #analyzeNews(): void {
-    if (hasNews(this.#sync.session) && !this.#isUnsaved) {
+    if (hasNews(this.#sync.session) && this.read().sync === "saved") {
       this.#analysis.run();
     }
   }
 
-  #fail(problem: VoiceProblem): void {
-    const isCapturing =
-      this.read().phase === "recording" || this.read().phase === "starting";
-    if (!isCapturing || this.#stopping) {
-      this.#store.settling(problem);
+  #fail(problem: CaptureProblem): void {
+    const { capture } = this.read();
+    if (!isCapturing(capture)) {
+      this.#store.set({ capture: { phase: capture.phase, problem } });
       return;
     }
+    this.#generation++;
     this.#halt();
     this.#store.set({
-      phase: this.#fallback,
-      problem: this.#isAutoResume ? "interrupted" : problem,
+      capture: {
+        phase: this.#fallback,
+        problem: this.#isAutoResume ? "interrupted" : problem,
+      },
     });
     this.#isAutoResume = false;
   }
@@ -394,9 +407,9 @@ export class VoiceController {
     this.#reset();
     this.recorder.begin({ elapsedMs: 0, shotCount: 0 });
     this.#store.set({
-      problem: null,
       session: null,
       shotUrls: this.#shotUrls.urls,
+      sync: "saved",
     });
   }
 
@@ -407,6 +420,5 @@ export class VoiceController {
     this.#sync.reset();
     this.#shotUrls.clear();
     this.#isAutoResume = false;
-    this.#isUnsaved = false;
   }
 }

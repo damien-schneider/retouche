@@ -19,6 +19,7 @@ import {
   press,
   setUpVoicePage,
   showVoicePage,
+  startRecording,
   voice,
   wait,
 } from "./testing/voice-page";
@@ -26,10 +27,7 @@ import {
 const route = setUpVoicePage();
 
 async function record(...sentences: string[]): Promise<void> {
-  showVoicePage();
-  await press(() => {
-    voice().actions.start();
-  });
+  await startRecording();
   for (const sentence of sentences) {
     listening().conclude(sentence);
     await wait(1500);
@@ -187,10 +185,7 @@ describe("a run as it streams", () => {
 
 describe("closing the overlay mid-review", () => {
   it("asks no agent once the overlay is gone", async () => {
-    showVoicePage();
-    await press(() => {
-      voice().actions.start();
-    });
+    await startRecording();
     listening().conclude("the card shadow is too strong");
     await wait(1300);
     cleanup();
@@ -201,10 +196,7 @@ describe("closing the overlay mid-review", () => {
   });
 
   it("asks no agent once the overlay is gone while paused", async () => {
-    showVoicePage();
-    await press(() => {
-      voice().actions.start();
-    });
+    await startRecording();
     listening().say("the card shadow is too strong");
     await press(() => {
       voice().actions.pause();
@@ -335,22 +327,41 @@ describe("reloading the page", () => {
 
     expect(voice().shotUrls.get("shot-1")).toStrictEqual(expect.any(String));
   });
+});
 
-  it("says when the review cannot be brought back, then brings it back once the dev server answers", async () => {
-    await record("the footer links are tiny");
-    await stop();
-    route.server().goDown();
-    await reload();
-    const whileDown = voice();
-    route.server().comeBack();
-    fireEvent.focus(window);
-    await wait(100);
+describe("reloading while the dev server is down", () => {
+  it.each([
+    [
+      "the window regains focus",
+      () => {
+        fireEvent.focus(window);
+      },
+    ],
+    [
+      "trying again",
+      () => {
+        voice().actions.retrySync();
+      },
+    ],
+  ])(
+    "says when the review cannot be brought back, then brings it back when %s",
+    async (_, bringBack) => {
+      await record("the footer links are tiny");
+      await stop();
+      route.server().goDown();
+      await reload();
+      const whileDown = voice();
+      route.server().comeBack();
+      await press(bringBack);
+      await wait(100);
 
-    expect(whileDown.problem).not.toBeNull();
-    expect(whileDown.session).toBeNull();
-    expect(voice().problem).toBeNull();
-    expect(voice().session?.passages).toHaveLength(1);
-  });
+      expect(whileDown.problem).not.toBeNull();
+      expect(whileDown.session).toBeNull();
+      expect(voice().problem).toBeNull();
+      expect(voice().session?.passages).toHaveLength(1);
+      expect(route.server().sessions.size).toBe(1);
+    }
+  );
 });
 
 describe("a recording cut short", () => {
@@ -378,10 +389,7 @@ describe("a recording cut short", () => {
 describe("waiting for the microphone", () => {
   it("can be stopped before the microphone answers, and never leaves it open", async () => {
     const answer = holdMicrophone();
-    showVoicePage();
-    await press(() => {
-      voice().actions.start();
-    });
+    await startRecording();
     const waiting = voice().phase;
     await press(() => {
       voice().actions.stop();

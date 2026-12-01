@@ -6,6 +6,7 @@ import { ENDPOINTS } from "../../../protocol";
 import { voiceTranscriptRequestSchema } from "../../../voice/transcription-wire";
 import { breakRecorders } from "./testing/fake-media-recorder";
 import {
+  isMicrophoneOpen,
   sayAloud,
   sayQuietly,
   unplugMicrophone,
@@ -270,6 +271,40 @@ describe("a sentence that fails to transcribe once recording is over", () => {
       await wait(100);
 
       expect(voice()).toMatchObject({ phase, problem: "transcript-failed" });
+    }
+  );
+});
+
+describe("recording again before the last sentence is transcribed", () => {
+  it.each([
+    {
+      end: () => {
+        voice().actions.stop();
+      },
+      phase: "idle",
+    },
+    {
+      end: () => {
+        voice().actions.pause();
+      },
+      phase: "paused",
+    },
+  ])(
+    "reports the lost sentence instead of listening on, leaving the session $phase",
+    async ({ end, phase }) => {
+      const release = route.server().holdTranscriptOf("the logo is blurry");
+      await startListening("transcriber", TRANSCRIBED);
+      await speak("the logo is blurry");
+      route.server().failTranscriptsWith("Too many requests.");
+      await press(end);
+      await press(() => {
+        voice().actions.resume();
+      });
+      release();
+      await wait(100);
+
+      expect(voice()).toMatchObject({ phase, problem: "transcript-failed" });
+      expect(isMicrophoneOpen()).toBeFalsy();
     }
   );
 });

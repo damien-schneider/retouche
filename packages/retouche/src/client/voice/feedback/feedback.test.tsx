@@ -155,7 +155,7 @@ describe("a feedback card", () => {
 
 function rowHolding(element: Element, text: string): Element | null {
   const row = element.parentElement;
-  if (row === null || row.textContent?.includes(text)) {
+  if (row === null || row.textContent.includes(text)) {
     return row;
   }
   return rowHolding(row, text);

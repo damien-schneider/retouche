@@ -5,7 +5,7 @@ import { COMPOSITE_TAGS, isOwnPortal } from "../../fiber/react-fiber";
 function rendersOnlyTheOverlay(fiber: Fiber): boolean {
   for (
     let item = fiber.child;
-    item && item.sibling === null && !isHostFiber(item);
+    item?.sibling === null && !isHostFiber(item);
     item = item.child
   ) {
     if (isOwnPortal(item)) {

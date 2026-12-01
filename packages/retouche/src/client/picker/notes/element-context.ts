@@ -71,7 +71,7 @@ export function componentOf(element: Element): string | null {
 }
 
 function excerptOf(element: Element): string {
-  const text = (element.textContent ?? "").replaceAll(WHITESPACE, " ").trim();
+  const text = element.textContent.replaceAll(WHITESPACE, " ").trim();
   return text.length > EXCERPT_LENGTH
     ? `${text.slice(0, EXCERPT_LENGTH - 1).trimEnd()}…`
     : text;

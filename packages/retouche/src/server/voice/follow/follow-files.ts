@@ -104,9 +104,12 @@ export async function followedSession(
   projectFolder: string
 ): Promise<VoiceSession | null> {
   const newest = await newestSession(projectFolder);
-  if (newest === null || newest.endedAt === null) {
+  if (newest === null) {
+    return null;
+  }
+  if (newest.endedAt === null) {
     return newest;
   }
   const follow = await readFollow(newest.folder);
-  return follow !== null && follow.closedAt === null ? newest : null;
+  return follow?.closedAt === null ? newest : null;
 }

@@ -1,4 +1,4 @@
-import type { VoiceProblem } from "../../voice";
+import type { CaptureProblem } from "../../voice";
 import {
   deviceAvailability,
   type InstallOutcome,
@@ -13,7 +13,7 @@ import { SpeechStream } from "./speech-stream";
 
 const INSTALL_PROBLEMS: Record<
   Exclude<InstallOutcome, "installed">,
-  VoiceProblem
+  CaptureProblem
 > = {
   failed: "speech-pack",
   refused: "speech-download",
