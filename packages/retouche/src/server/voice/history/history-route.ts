@@ -1,15 +1,33 @@
 import {
   type VoiceHistory,
   voiceHistoryRequestSchema,
+  type VoiceSession,
 } from "../../../protocol";
 import { failure, type RouteOutcome } from "../../json-response";
 import { readJson } from "../../request-body";
 import type { SessionStore } from "../session-store";
 import { sessionSummary } from "./session-summary";
 
+const LEFT_AFTER_MS = 60 * 60 * 1000;
+
+function isLeftEmpty(session: VoiceSession, now: number): boolean {
+  const { endedAt, feedback, passages, startedAt } = session;
+  const isOver = endedAt !== null || now - startedAt > LEFT_AFTER_MS;
+  return isOver && passages.length === 0 && feedback.length === 0;
+}
+
 export async function getHistory(store: SessionStore): Promise<VoiceHistory> {
+  const now = Date.now();
   const sessions = await store.list();
-  return { sessions: sessions.map(sessionSummary) };
+  const kept: VoiceSession[] = [];
+  for (const session of sessions) {
+    if (isLeftEmpty(session, now)) {
+      await store.remove(session.id);
+    } else {
+      kept.push(session);
+    }
+  }
+  return { sessions: kept.map(sessionSummary) };
 }
 
 export async function postHistory(

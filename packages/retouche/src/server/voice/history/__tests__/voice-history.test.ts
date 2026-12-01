@@ -66,6 +66,36 @@ async function startedAt(
   return session.id;
 }
 
+async function say(
+  handler: RouteHandler,
+  id: string,
+  text: string
+): Promise<void> {
+  await handler(
+    routeRequest("/voice/session", {
+      id,
+      kind: "record",
+      moments: [],
+      passages: [
+        {
+          endMs: 4200,
+          id: `passage-${id}`,
+          momentIds: [],
+          page: "/pricing",
+          startMs: 1000,
+          text,
+        },
+      ],
+    })
+  );
+}
+
+async function end(handler: RouteHandler, id: string): Promise<void> {
+  await handler(
+    routeRequest("/voice/session", { endedAt: 1, id, kind: "end" })
+  );
+}
+
 function projectFolderOf(folder: string): string {
   return relative(dataFolder, folder).split(sep)[0] ?? "";
 }
@@ -136,23 +166,8 @@ describe("the history of a project's sessions", () => {
     const handler = projectHandler("listed");
     const older = await startedAt(handler, 1_700_000_000_000);
     const newer = await startedAt(handler, 1_700_000_500_000);
-    await handler(
-      routeRequest("/voice/session", {
-        id: newer,
-        kind: "record",
-        moments: [],
-        passages: [
-          {
-            endMs: 4200,
-            id: "p1",
-            momentIds: [],
-            page: "/pricing",
-            startMs: 1000,
-            text: "the price is too small",
-          },
-        ],
-      })
-    );
+    await say(handler, older, "the header is cramped");
+    await say(handler, newer, "the price is too small");
 
     const { sessions } = await history(handler);
 
@@ -164,7 +179,7 @@ describe("the history of a project's sessions", () => {
       recordedMs: 4200,
       startedAt: 1_700_000_500_000,
     });
-    expect(sessions[1]).toMatchObject({ itemCount: 0, recordedMs: 0 });
+    expect(sessions[1]).toMatchObject({ itemCount: 1 });
   });
 
   it("lists no other project's sessions", async () => {
@@ -176,10 +191,38 @@ describe("the history of a project's sessions", () => {
   });
 });
 
+describe("sessions where nothing was said", () => {
+  it("leaves History and the disk once they ended or were left for an hour", async () => {
+    const handler = projectHandler("empty");
+    const ended = await createSession(handler);
+    await end(handler, ended.id);
+    const left = await createSession(handler);
+    const spoken = await createSession(handler);
+    await say(handler, spoken.id, "the footer overlaps");
+    await end(handler, spoken.id);
+
+    const { sessions } = await history(handler);
+
+    expect(sessions.map(({ id }) => id)).toStrictEqual([spoken.id]);
+    expect(existsSync(ended.folder)).toBeFalsy();
+    expect(existsSync(left.folder)).toBeFalsy();
+  });
+
+  it("stays while it may still be recording", async () => {
+    const handler = projectHandler("starting");
+    const id = await startedAt(handler, Date.now());
+
+    const { sessions } = await history(handler);
+
+    expect(sessions.map((session) => session.id)).toStrictEqual([id]);
+  });
+});
+
 describe("deleting from the history", () => {
   it("deletes one session and keeps the others", async () => {
     const handler = projectHandler("deleting");
     const kept = await createSession(handler);
+    await say(handler, kept.id, "the logo is blurry");
     const dropped = await createSession(handler);
 
     const { sessions } = await historyFrom(await remove(handler, dropped.id));
@@ -229,6 +272,7 @@ describe("history route guards", () => {
   it("refuses requests from another site", async () => {
     const handler = projectHandler("guarded");
     const { id } = await createSession(handler);
+    await say(handler, id, "the menu hides the logo");
     const crossSite = { "sec-fetch-site": "cross-site", "x-retouche": "1" };
 
     const read = await handler(new Request(url, { headers: crossSite }));
