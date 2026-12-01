@@ -126,6 +126,21 @@ describe("a button rounder than the card corner it sits in", () => {
       within(fit).getByRole("button", { name: /allow on every button/i })
     ).toBeTruthy();
   });
+
+  it("draws its corner inside the container's, beside the corner that would fit", async () => {
+    render(<CardPage config={watching} />);
+    const panel = await waitFor(overlay);
+    fireEvent.click(openButton(panel));
+    fireEvent.click(await cornerRow(panel));
+
+    const fit = await within(panel).findByRole("region", { name: /corner/i });
+    const drawing = within(fit).getByRole("img");
+    const named = drawing.getAttribute("aria-label") ?? "";
+    for (const length of ["10px", "14px", "2px"]) {
+      expect(named).toContain(length);
+    }
+    expect(drawing.querySelectorAll("path").length).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe("a corner misfit on the page", () => {

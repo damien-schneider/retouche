@@ -12,13 +12,14 @@ import type { SourceRequest } from "../route/dev-route";
 import type { DevRouteState } from "../route/use-dev-route";
 import { CallSiteIcon, ComponentIcon, ConfigIcon } from "../shell/icons";
 import { PromptButton } from "../shell/prompt-button";
+import { CornerDrawing } from "./corner-drawing";
 import {
   type CornerFacts,
   cornerAllowEntryOf,
   cornerAllowPrompt,
   cornerFixPrompt,
 } from "./corner-prompts";
-import { pixels, pixelsOf } from "./corner-text";
+import { placementOf, wantOf } from "./corner-text";
 import { type CornerFinding, cornerFindingOf } from "./measure/measure-corners";
 
 const RADIUS_TOKEN =
@@ -36,31 +37,20 @@ function radiusMarks(element: Element): CodeMarks {
   };
 }
 
-function FitRow({ label, value }: { label: string; value: string }) {
+function FitDrawing({ finding }: { finding: CornerFinding }) {
+  const { misfit } = finding;
   return (
-    <li className="dt-diff-row">
-      <span className="dt-diff-group">{label}</span>
-      <span className="dt-diff-sides">
-        <span className="dt-value">{value}</span>
-      </span>
-    </li>
-  );
-}
-
-function FitNumbers({ finding: { misfit } }: { finding: CornerFinding }) {
-  return (
-    <ul className="dt-diff">
-      <FitRow label="Container corner" value={pixels(misfit.curve)} />
-      <FitRow label="Inset" value={pixelsOf(misfit.inset)} />
-      <FitRow label="This corner" value={pixels(misfit.radius)} />
-      <FitRow label="Fits" value={`${pixelsOf(misfit.wanted)} ±1px`} />
+    <div className="dt-corner-figure">
+      <CornerDrawing
+        misfit={misfit}
+        summary={`${placementOf(finding)}, ${wantOf(finding)}`}
+      />
       {misfit.profile && (
-        <FitRow
-          label="Shape"
-          value={`${misfit.profile.inner} in ${misfit.profile.outer}`}
-        />
+        <p className="dt-diff-note">
+          {misfit.profile.inner} in a {misfit.profile.outer} corner
+        </p>
       )}
-    </ul>
+    </div>
   );
 }
 
@@ -150,7 +140,7 @@ function CornerFitBody({
   return (
     <section aria-label="Corner fit" className="dt-section">
       <h3 className="dt-section-title">Corner</h3>
-      <FitNumbers finding={finding} />
+      <FitDrawing finding={finding} />
       <ol className="dt-trace">
         <CodeStep
           element={finding.element}

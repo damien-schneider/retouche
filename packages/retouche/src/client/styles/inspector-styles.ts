@@ -21,6 +21,21 @@ export const INSPECTOR_STYLES = `
 .dt-diff-side { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .dt-diff-arrow { color: var(--rt-text-faint); }
 .dt-diff-note { color: var(--rt-text-faint); font-size: 12px; line-height: 16px; }
+.dt-corner-figure { display: flex; flex-direction: column; gap: 6px; }
+.dt-corner-figure .dt-diff-note { margin: 0 2px; }
+.dt-corner-drawing {
+  display: block; width: 100%; height: auto; overflow: visible; font-family: var(--rt-font); font-size: 11px;
+  mask-image: linear-gradient(to right, #000 88%, transparent), linear-gradient(to bottom, #000 93%, transparent); mask-composite: intersect;
+}
+.dt-corner-drawing path { fill: none; stroke-linecap: round; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.dt-corner-container { stroke: var(--rt-text-faint); }
+.dt-corner-drawing .dt-corner-fill { fill: color-mix(in srgb, var(--rt-accent) 9%, transparent); stroke: none; }
+.dt-corner-element { stroke: var(--rt-accent); stroke-width: 2; }
+.dt-corner-fits { stroke: var(--rt-text); stroke-dasharray: 3 4; }
+.dt-corner-inset { stroke: var(--rt-text-faint); stroke-width: 1; }
+.dt-corner-labels text { fill: var(--rt-text-muted); }
+.dt-corner-value { fill: var(--rt-text); font-variant-numeric: tabular-nums; font-weight: 550; }
+.dt-corner-label-element .dt-corner-value { fill: var(--rt-accent-ink); }
 .dt-value { color: var(--rt-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; letter-spacing: -.025em; line-height: 16px; overflow-wrap: anywhere; }
 .dt-value[data-change="added"] { color: var(--rt-text); }
 .dt-render-facts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 3px 0; list-style: none; }
