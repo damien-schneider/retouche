@@ -2,7 +2,7 @@
 
 Retouche reports every typography override on the components you list and doesn't grade them. Fix one with a copied prompt, or keep it with the `allow` entry the inspector shows and copies for you.
 
-Tailwind utilities are read by name; any other class, from CSS Modules, plain CSS or CSS-in-JS, by the typography properties the page's stylesheets give it; inline `style` by property. Custom theme tokens need no config: `text-caption` reads as a size because the CSS Tailwind generates for it sets `font-size`.
+Tailwind utilities are read by name; any other class, from CSS Modules, plain CSS or CSS-in-JS, by the typography properties the page's stylesheets give it; inline `style` by property; a prop the config's `props` names, such as `sx` or `fz`, by what it maps to. Custom theme tokens need no config: `text-caption` reads as a size because the CSS Tailwind generates for it sets `font-size`.
 
 ## Dots
 

@@ -6,13 +6,18 @@ import {
   type WatchedGroup,
 } from "./class-groups";
 import { arbitraryProperty, classTokens, parseClassToken } from "./class-token";
-import type { RetoucheConfig } from "./define-config";
+import type { PropReading, RetoucheConfig } from "./define-config";
+import {
+  type CallProps,
+  type CompiledProps,
+  type CompiledReading,
+  inlineStyleFindings,
+  propFindings,
+} from "./props/prop-readings";
+import type { PropFinding, PropTarget } from "./props/style-object";
 import { isCustomProperty, propertyGroupsOf } from "./style-groups";
 
-export type OverrideTarget =
-  | { kind: "class"; token: string }
-  | { kind: "style"; property: string };
-
+export type OverrideTarget = { kind: "class"; token: string } | PropTarget;
 export interface Override {
   groups: WatchedGroup[];
   label: string;
@@ -35,18 +40,15 @@ interface CompiledAllow {
 
 export interface CompiledConfig {
   allow: CompiledAllow[];
+  props: CompiledProps;
 }
 
-export interface CallSiteProps {
-  className?: unknown;
+export interface CallSite {
   component: string;
-  style?: unknown;
+  props: CallProps;
 }
 
 export const classNameSchema = z.string();
-export const styleSchema = z.record(z.string(), z.unknown());
-
-export type StyleDeclarations = z.infer<typeof styleSchema>;
 
 interface ClassedCallSite {
   className: string;
@@ -80,6 +82,32 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
+function compiledReading(reading: PropReading): CompiledReading {
+  return reading === "condition" ||
+    reading === "style" ||
+    Array.isArray(reading)
+    ? reading
+    : [reading];
+}
+
+function compiledProps(config: RetoucheConfig): CompiledProps {
+  const entries = Object.entries(config.props ?? {});
+  return {
+    exact: new Map(
+      entries
+        .filter(([prop]) => !prop.includes("*"))
+        .map(([prop, reading]) => [prop, compiledReading(reading)])
+    ),
+    patterns: entries
+      .filter(([prop]) => prop.includes("*"))
+      .toSorted(([first], [second]) => second.length - first.length)
+      .map(([prop, reading]) => ({
+        pattern: globToRegExp(prop),
+        reading: compiledReading(reading),
+      })),
+  };
+}
+
 export function compileConfig(config: RetoucheConfig): CompiledConfig {
   const allow = (config.allow ?? []).map((entry) => ({
     classes: (entry.classes ?? []).map(globToRegExp),
@@ -87,7 +115,7 @@ export function compileConfig(config: RetoucheConfig): CompiledConfig {
     corners: entry.corners ?? false,
     properties: entry.properties ?? [],
   }));
-  return { allow };
+  return { allow, props: compiledProps(config) };
 }
 
 function declaredGroups(
@@ -207,7 +235,9 @@ function classOverrides(
   return found;
 }
 
-const appliedValueSchema = z.union([z.string().trim().min(1), z.number()]);
+function withoutUtility(finding: PropFinding): Candidate {
+  return { ...finding, utility: null };
+}
 
 function styleGroups(
   property: string,
@@ -219,28 +249,12 @@ function styleGroups(
   return groups.filter(isWatchedGroup);
 }
 
-function styleCandidates(
-  style: StyleDeclarations,
-  sheetGroups: SheetGroups
-): Candidate[] {
-  return Object.entries(style)
-    .filter(([, value]) => appliedValueSchema.safeParse(value).success)
-    .map(([property, value]) => ({
-      groups: styleGroups(property, sheetGroups),
-      label: `${property}: ${String(value)}`,
-      target: { kind: "style", property },
-      utility: null,
-    }));
-}
-
 export function findOverrides(
   config: CompiledConfig,
-  props: CallSiteProps,
+  { component, props }: CallSite,
   sheetGroups: SheetGroups = NO_SHEET_GROUPS
 ): Override[] {
-  const { component } = props;
   const className = classNameSchema.safeParse(props.className);
-  const style = styleSchema.safeParse(props.style);
   const fromClasses = className.success
     ? classOverrides(
         config,
@@ -248,8 +262,14 @@ export function findOverrides(
         sheetGroups
       )
     : [];
-  const fromStyle = style.success
-    ? overridesOf(config, component, styleCandidates(style.data, sheetGroups))
-    : [];
-  return fromStyle.length > 0 ? [...fromClasses, ...fromStyle] : fromClasses;
+  const groupsOf = (property: string) => styleGroups(property, sheetGroups);
+  const fromProps = overridesOf(
+    config,
+    component,
+    [
+      ...inlineStyleFindings(props, groupsOf),
+      ...propFindings({ callProps: props, groupsOf, props: config.props }),
+    ].map(withoutUtility)
+  );
+  return fromProps.length > 0 ? [...fromClasses, ...fromProps] : fromClasses;
 }

@@ -60,8 +60,16 @@ function savedRows(): HTMLElement[] {
   return list ? within(list).getAllByRole("listitem") : [];
 }
 
+function queryHistoryToggle(): HTMLElement | null {
+  return screen.queryByRole("button", { name: new RegExp(HISTORY_NAME, "u") });
+}
+
+function historyToggle(): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(HISTORY_NAME, "u") });
+}
+
 async function openHistory(): Promise<HTMLElement[]> {
-  fireEvent.click(screen.getByText(HISTORY_NAME));
+  fireEvent.click(historyToggle());
   await wait(50);
   return savedRows();
 }
@@ -96,6 +104,7 @@ describe("reopening a past session", () => {
     await showPlace(HEADER);
     await openHistory();
     await openSaying("the header feels heavy");
+    await openHistory();
     fireEvent.click(screen.getByRole("button", { name: NEW_SESSION_NAME }));
     await wait(50);
 
@@ -172,7 +181,7 @@ describe("the history list", () => {
   it("stays out of the start screen until a session is saved", async () => {
     await showPlace();
 
-    expect(screen.queryByText(HISTORY_NAME)).toBeNull();
+    expect(queryHistoryToggle()).toBeNull();
   });
 
   it("lists many sessions, newest first", async () => {
@@ -207,11 +216,11 @@ describe("a history still loading, or left empty", () => {
     route.server().sessions.set(HEADER.id, HEADER);
     render(<VoicePlace />);
 
-    expect(screen.queryByText(HISTORY_NAME)).toBeNull();
+    expect(queryHistoryToggle()).toBeNull();
 
     await wait(50);
 
-    expect(screen.getByText(HISTORY_NAME)).toBeTruthy();
+    expect(historyToggle()).toBeTruthy();
   });
 
   it("says the history is empty once its own files are gone", async () => {

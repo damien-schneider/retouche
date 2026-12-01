@@ -54,20 +54,30 @@ export function createCliBackend({
   command,
 }: CliAgent): AgentBackend {
   return {
-    run: async ({ env, prompt, signal, workdir }) => {
+    run: async ({ env, onStep, prompt, signal, workdir }) => {
       const invocation = await cli.prepare(prompt, workdir);
+      const readSteps = cli.stepReader();
       const result = await runProcess({
         ...invocation,
         command,
         cwd: workdir,
         env: { ...env, ...invocation.env },
+        onLine: (line) => {
+          for (const step of readSteps(line)) {
+            onStep(step);
+          }
+        },
         signal,
       });
       const reply = cli.read(result.stdout);
       if (reply.ok && result.ending === "exited") {
         return reply;
       }
-      return { error: processError(agent, result, reply), ok: false };
+      return {
+        error: processError(agent, result, reply),
+        ok: false,
+        usage: reply.usage,
+      };
     },
   };
 }

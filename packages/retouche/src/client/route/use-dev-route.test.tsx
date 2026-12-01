@@ -17,7 +17,7 @@ function serverAnswers(answer: () => Response): void {
 }
 
 async function routeFound(): Promise<DevRouteState["kind"]> {
-  const { result } = renderHook(() => useDevRoute());
+  const { result } = renderHook(() => useDevRoute(false));
   await waitFor(() => {
     expect(result.current[0].kind).not.toBe("checking");
   });
@@ -114,7 +114,7 @@ describe("pairing with the machine running the dev server", () => {
     await expect(routeFound()).resolves.toBe("ready");
   });
 
-  it("finds no route on another machine, which cannot reach the dev server's loopback", async () => {
+  it("says the page cannot pair where it cannot reach the dev server's loopback", async () => {
     vi.stubGlobal("fetch", async (input: string) => {
       if (input === PAIR_URL) {
         throw new TypeError("Failed to fetch");
@@ -124,7 +124,7 @@ describe("pairing with the machine running the dev server", () => {
       );
     });
 
-    await expect(routeFound()).resolves.toBe("missing");
+    await expect(routeFound()).resolves.toBe("unpaired");
   });
 
   it("pairs again when the dev server restarts with a new token", async () => {
@@ -133,7 +133,7 @@ describe("pairing with the machine running the dev server", () => {
       transcribers: [],
     };
     pairingServer(server);
-    const { result } = renderHook(() => useDevRoute());
+    const { result } = renderHook(() => useDevRoute(true));
     await waitFor(() => {
       expect(result.current[0].kind).toBe("ready");
     });
@@ -161,7 +161,7 @@ describe("checking the dev route again", () => {
         transcribers: [],
       })
     );
-    const { result } = renderHook(() => useDevRoute());
+    const { result } = renderHook(() => useDevRoute(true));
     await waitFor(() => {
       expect(result.current[0].kind).toBe("ready");
     });
@@ -186,7 +186,7 @@ describe("checking the dev route again", () => {
         transcribers,
       })
     );
-    const { result } = renderHook(() => useDevRoute());
+    const { result } = renderHook(() => useDevRoute(true));
     await waitFor(() => {
       expect(result.current[0].kind).toBe("ready");
     });
@@ -213,7 +213,7 @@ describe("a check that fails once the route was found", () => {
             transcribers: [],
           })
     );
-    const { result } = renderHook(() => useDevRoute());
+    const { result } = renderHook(() => useDevRoute(false));
     await waitFor(() => {
       expect(result.current[0].kind).toBe("ready");
     });

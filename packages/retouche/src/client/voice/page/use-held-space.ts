@@ -2,21 +2,30 @@ import { useEffect, useState } from "react";
 
 import { isTextField } from "../../picker/aim/keyboard";
 
-function isSelectField(
-  target: EventTarget | null | undefined
-): target is HTMLSelectElement {
-  return target instanceof HTMLSelectElement;
+const TYPED_INPUTS = new Set([
+  "email",
+  "number",
+  "password",
+  "search",
+  "tel",
+  "text",
+  "url",
+]);
+
+function takesSpace(target: EventTarget | null | undefined): boolean {
+  if (target instanceof HTMLInputElement) {
+    return TYPED_INPUTS.has(target.type);
+  }
+  return target instanceof HTMLSelectElement || isTextField(target);
 }
 
 function typesSpace(event: KeyboardEvent): boolean {
-  const target = event.composedPath()[0];
   return (
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
     event.isComposing ||
-    isTextField(target) ||
-    isSelectField(target)
+    takesSpace(event.composedPath()[0])
   );
 }
 

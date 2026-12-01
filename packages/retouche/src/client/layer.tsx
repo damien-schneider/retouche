@@ -85,7 +85,12 @@ function LayerTools({ place, state, voice }: LayerToolsProps) {
           <PickToggle isPicking={picker.isPicking} onToggle={picker.toggle} />
         </>
       )}
-      <VoiceToggle onOpen={navigation.openVoice} place={place} voice={voice} />
+      <VoiceToggle
+        isPlaceShown={navigation.isVoice}
+        onOpen={navigation.openVoice}
+        place={place}
+        voice={voice}
+      />
     </>
   );
 }
@@ -318,7 +323,7 @@ export interface LayerProps {
 export default function Layer(props: LayerProps) {
   const layerConfig = useLayerConfig(props);
   const state = useLayerState(layerConfig, props.rememberDotVisibility);
-  const [route, refreshRoute] = useDevRoute();
+  const [route, refreshRoute] = useDevRoute(props.voice === true);
   const voice = useVoice({
     components: state.picker.components,
     isOffered: props.voice === true,

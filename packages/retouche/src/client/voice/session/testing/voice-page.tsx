@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import {
+  type CatalogAgent,
   type ListedAgent,
   type ListedTranscriber,
   STATUS_MARKER,
@@ -29,10 +30,22 @@ function VoiceProbe({ first }: { first: DevRouteState }) {
     isOffered: true,
     isShown: true,
     refreshRoute: async () => {
-      setRoute(await probeDevRoute());
+      setRoute(await probeDevRoute(true));
     },
     route,
   });
+  useEffect(() => {
+    const probe = async () => {
+      setRoute(await probeDevRoute(true));
+    };
+    const onFocus = () => {
+      void probe();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
   useEffect(() => {
     shown = voice;
   });
@@ -58,14 +71,22 @@ export const TRANSCRIBER: ListedTranscriber = {
 
 export function readyRoute(
   agents: ListedAgent[] = [
-    { id: "claude", kind: "command", name: "Claude Code", state: "ready" },
+    {
+      id: "claude",
+      hasSettings: false,
+      kind: "command",
+      name: "Claude Code",
+      state: "ready",
+    },
   ],
-  transcribers: ListedTranscriber[] = []
+  transcribers: ListedTranscriber[] = [],
+  catalog: CatalogAgent[] = []
 ): DevRouteState {
   return {
     kind: "ready",
     status: {
       agents,
+      catalog,
       editor: "vscode",
       follow: null,
       marker: STATUS_MARKER,
@@ -115,6 +136,15 @@ function pointAt(element: Element): void {
 export async function moveOver(element: Element): Promise<void> {
   pointAt(element);
   fireEvent.pointerMove(element, { clientX: 40, clientY: 30 });
+  await wait(20);
+}
+
+export async function scrollUnder(
+  element: Element,
+  scrolled: Node = document
+): Promise<void> {
+  pointAt(element);
+  fireEvent.scroll(scrolled);
   await wait(20);
 }
 

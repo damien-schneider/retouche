@@ -2,6 +2,8 @@ import "../../../instrument";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ENDPOINTS } from "../../../protocol";
+import { voiceTranscriptRequestSchema } from "../../../voice/transcription-wire";
 import { breakRecorders } from "./testing/fake-media-recorder";
 import {
   sayAloud,
@@ -9,7 +11,13 @@ import {
   unplugMicrophone,
   speakAt,
 } from "./testing/voice-browser";
-import { passages, speak, startListening } from "./testing/voice-listening";
+import {
+  chooseHearing,
+  clickStart,
+  passages,
+  speak,
+  startListening,
+} from "./testing/voice-listening";
 import {
   hover,
   press,
@@ -64,6 +72,21 @@ describe("through the configured transcriber", () => {
     ]);
     const [first, second] = voice().session?.passages ?? [];
     expect(first?.startMs).toBeLessThan(second?.startMs ?? 0);
+  });
+
+  it("tells the transcriber the language the developer chose", async () => {
+    await chooseHearing("transcriber", TRANSCRIBED);
+    await press(() => {
+      voice().actions.setPreferences({ language: "fr-FR" });
+    });
+    await clickStart();
+    await speak("le logo est flou");
+
+    const sent = route
+      .server()
+      .calls.filter(({ path }) => path === ENDPOINTS.voiceTranscript)
+      .map(({ body }) => voiceTranscriptRequestSchema.parse(body).language);
+    expect(sent).toStrictEqual(["fr"]);
   });
 });
 
@@ -182,4 +205,71 @@ describe("when the transcriber cannot hear", () => {
 
     expect(voice().problem).toBe("mic-missing");
   });
+});
+
+describe("moving on while the last sentence is still being transcribed", () => {
+  it.each([
+    {
+      moveOn: () => {
+        voice().actions.newSession();
+      },
+      what: "a new session begins",
+    },
+    {
+      moveOn: () => {
+        voice().actions.start();
+      },
+      what: "the next recording starts",
+    },
+  ])(
+    "keeps the sentence, the end and the feedback when $what",
+    async ({ moveOn }) => {
+      const release = route.server().holdTranscriptOf("the logo is blurry");
+      await startListening("transcriber", TRANSCRIBED);
+      await speak("the logo is blurry");
+      await press(() => {
+        voice().actions.stop();
+      });
+      await press(moveOn);
+      release();
+      await wait(100);
+
+      const ended = route.server().sessions.get("session-1");
+      expect(ended?.passages.map(({ text }) => text)).toStrictEqual([
+        "the logo is blurry",
+      ]);
+      expect(ended?.endedAt).toStrictEqual(expect.any(Number));
+      expect(ended?.feedback).toHaveLength(1);
+    }
+  );
+});
+
+describe("a sentence that fails to transcribe once recording is over", () => {
+  it.each([
+    {
+      end: () => {
+        voice().actions.pause();
+      },
+      phase: "paused",
+    },
+    {
+      end: () => {
+        voice().actions.stop();
+      },
+      phase: "idle",
+    },
+  ])(
+    "is still reported, leaving the session $phase",
+    async ({ end, phase }) => {
+      const release = route.server().holdTranscriptOf("the logo is blurry");
+      await startListening("transcriber", TRANSCRIBED);
+      await speak("the logo is blurry");
+      route.server().failTranscriptsWith("Too many requests.");
+      await press(end);
+      release();
+      await wait(100);
+
+      expect(voice()).toMatchObject({ phase, problem: "transcript-failed" });
+    }
+  );
 });

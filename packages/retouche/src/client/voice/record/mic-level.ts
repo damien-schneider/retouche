@@ -15,6 +15,7 @@ const RANGE_DB = 50;
 const ATTACK = 0.6;
 const RELEASE = 0.08;
 const FFT_SIZE = 1024;
+const FRAME_MS = 1000 / 60;
 
 const MIC_PROBLEMS = new Map(
   Object.entries({
@@ -47,6 +48,7 @@ function meterOf(stream: MediaStream): MicMeter {
   const waking = context.resume();
   const samples = new Float32Array(analyser.fftSize);
   let level = 0;
+  let readAt = Date.now();
   return {
     close: () => {
       stopTracks(stream);
@@ -55,7 +57,11 @@ function meterOf(stream: MediaStream): MicMeter {
     read: () => {
       analyser.getFloatTimeDomainData(samples);
       const target = loudness(samples);
-      level += (target - level) * (target > level ? ATTACK : RELEASE);
+      const now = Date.now();
+      const rate = target > level ? ATTACK : RELEASE;
+      level +=
+        (target - level) * (1 - (1 - rate) ** ((now - readAt) / FRAME_MS));
+      readAt = now;
       return level;
     },
     stream,

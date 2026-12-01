@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { REQUEST_HEADER, ROUTE_BASE } from "../../protocol";
-import { type BunRouteHandler, retoucheRoutes } from "../bun";
+import { type BunRouteHandler, retoucheRoutes } from "../adapters/bun";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-bun-"));

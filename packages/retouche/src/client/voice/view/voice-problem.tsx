@@ -39,6 +39,10 @@ const HINTS: Record<VoiceProblem, { remedy: Remedy; text: ReactNode }> = {
     remedy: "blocked",
     text: ROUTE_FIXES.outdated,
   },
+  "route-unpaired": {
+    remedy: "blocked",
+    text: ROUTE_FIXES.unpaired,
+  },
   "save-failed": {
     remedy: "save",
     text: "The recording couldn’t reach the dev server.",

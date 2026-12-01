@@ -22,6 +22,7 @@ export interface ProcessCall {
   command: string;
   cwd: string;
   env: RouteEnv;
+  onLine?: (line: string) => void;
   signal: AbortSignal;
   stdin: string;
 }
@@ -85,6 +86,30 @@ function createStopper(child: ChildProcessWithoutNullStreams): ProcessStopper {
   };
 }
 
+interface LineSplitter {
+  flush: () => void;
+  push: (chunk: string) => void;
+}
+
+function splitLines(onLine: (line: string) => void): LineSplitter {
+  let partial = "";
+  return {
+    flush: () => {
+      if (partial !== "") {
+        onLine(partial);
+      }
+      partial = "";
+    },
+    push: (chunk) => {
+      const lines = (partial + chunk).split("\n");
+      partial = lines.pop() ?? "";
+      for (const line of lines) {
+        onLine(line);
+      }
+    },
+  };
+}
+
 export async function runProcess(call: ProcessCall): Promise<ProcessResult> {
   const { promise, resolve } = deferred<ProcessResult>();
   const child = spawn(call.command, call.args, {
@@ -96,6 +121,7 @@ export async function runProcess(call: ProcessCall): Promise<ProcessResult> {
   let stderr = "";
   let startError: string | null = null;
   const stopper = createStopper(child);
+  const lines = splitLines(call.onLine ?? (() => {}));
   const timer = setTimeout(() => {
     stopper.stop("timeout");
   }, AGENT_TIMEOUT_MS);
@@ -105,11 +131,13 @@ export async function runProcess(call: ProcessCall): Promise<ProcessResult> {
   call.signal.addEventListener("abort", onAbort, { once: true });
   child.stdout.setEncoding("utf-8").on("data", (chunk: string) => {
     stdout += chunk;
+    lines.push(chunk);
   });
   child.stderr.setEncoding("utf-8").on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-STDERR_TAIL_BYTES);
   });
   const finish = (code: number | null): void => {
+    lines.flush();
     clearTimeout(timer);
     stopper.clear();
     call.signal.removeEventListener("abort", onAbort);

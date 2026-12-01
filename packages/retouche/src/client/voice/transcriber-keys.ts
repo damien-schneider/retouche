@@ -1,9 +1,8 @@
+import { ENDPOINTS, type TranscriberProvider } from "../../protocol";
 import {
-  ENDPOINTS,
-  type TranscriberProvider,
   type VoiceKeyRequest,
   voiceKeyAnswerSchema,
-} from "../../protocol";
+} from "../../voice/transcription-wire";
 import { callDevRoute, DevRouteError } from "../route/dev-route";
 import type { RefreshRoute } from "../route/use-dev-route";
 import type { VoiceActions, VoicePreferences } from "./voice";

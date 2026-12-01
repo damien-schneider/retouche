@@ -28,6 +28,8 @@ const ITEM_TOOLS = {
   undo: { icon: <RetryIcon />, label: UNDO_NAME },
 } as const;
 
+const COPY_FACES = { copied: "Copied", failed: "Copy failed" } as const;
+
 export function CopyButton({
   copier,
   label,
@@ -37,33 +39,37 @@ export function CopyButton({
   copier: ReviewCopy;
   label: string;
   request: Omit<CopyRequest, "anchor">;
-  variant?: "link";
+  variant?: "icon" | "link";
 }) {
   const state = copier.stateOf(request.key);
-  const shows = (face: "copied" | "failed" | null) =>
-    face === (state === "working" ? null : state);
+  const face = state === "working" ? null : state;
+  const isIcon = variant === "icon";
+  const words = (text: string) => (isIcon ? null : text);
+  const name = face === null ? label : COPY_FACES[face];
   return (
     <button
       aria-busy={state === "working"}
+      aria-label={isIcon ? name : undefined}
       className="dt-copy dt-voice-copy"
       data-variant={variant}
       disabled={state === "working"}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         void copier.copy({ ...request, anchor: event.currentTarget });
       }}
+      title={isIcon ? label : undefined}
       type="button"
     >
-      <span aria-hidden={!shows(null)}>
+      <span aria-hidden={face !== null}>
         <CopyIcon />
-        {label}
+        {words(label)}
       </span>
-      <span aria-hidden={!shows("failed")} data-failed="true">
+      <span aria-hidden={face !== "failed"} data-failed="true">
         <AlertIcon />
-        Copy failed
+        {words(COPY_FACES.failed)}
       </span>
-      <span aria-hidden={!shows("copied")}>
+      <span aria-hidden={face !== "copied"}>
         <CheckIcon />
-        Copied
+        {words(COPY_FACES.copied)}
       </span>
     </button>
   );
@@ -161,6 +167,7 @@ function CardTools(props: Omit<CardProps, "isUnderstanding" | "showsPage">) {
           items: [item],
           key: item.id,
         }}
+        variant="icon"
       />
       {editor && site && <SiteEditorLink editor={editor} site={site} />}
       <ItemTool {...props} />
@@ -196,13 +203,13 @@ export function FeedbackCard(props: CardProps) {
           <q>{item.quote}</q>
         </blockquote>
       )}
+      {isFeedback && item.moment && (
+        <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
+      )}
       <footer>
         <CardMeta item={item} showsPage={showsPage} />
         <CardTools {...props} />
       </footer>
-      {isFeedback && item.moment && (
-        <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
-      )}
     </article>
   );
 }

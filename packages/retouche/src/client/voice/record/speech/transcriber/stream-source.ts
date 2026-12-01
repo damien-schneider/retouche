@@ -1,4 +1,5 @@
-import { ENDPOINTS, voiceStreamSchema } from "../../../../../protocol";
+import { ENDPOINTS } from "../../../../../protocol";
+import { voiceStreamSchema } from "../../../../../voice/transcription-wire";
 import { callDevRoute } from "../../../../route/dev-route";
 import {
   LEAD_MS,

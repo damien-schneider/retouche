@@ -15,6 +15,11 @@ import {
 
 const STDIO_DRAIN_MS = 1000;
 
+export type AcpLaunch = AcpAgentConfig & {
+  env?: Readonly<Record<string, string>>;
+  signInCommand?: string;
+};
+
 export type AgentExit =
   | { kind: "exited"; lastLine: string }
   | { kind: "unstarted"; reason: string };
@@ -23,6 +28,15 @@ export interface AgentProcess {
   exit: Promise<AgentExit>;
   stop: () => Promise<void>;
   stream: Stream;
+}
+
+export function exitMessage(name: string, exit: AgentExit): string {
+  if (exit.kind === "unstarted") {
+    return `${name} could not start: ${exit.reason}`;
+  }
+  return exit.lastLine === ""
+    ? `${name} stopped before answering.`
+    : `${name} stopped: ${exit.lastLine}`;
 }
 
 function webReadable(output: Readable): ReadableStream<Uint8Array> {
@@ -82,12 +96,12 @@ function watchExit(child: ChildProcessWithoutNullStreams): ExitWatch {
 }
 
 export function startAgentProcess(
-  config: AcpAgentConfig,
-  call: BackendCall
+  launch: AcpLaunch,
+  call: Pick<BackendCall, "env" | "workdir">
 ): AgentProcess {
-  const child = spawn(config.command, config.args, {
+  const child = spawn(launch.command, launch.args, {
     cwd: call.workdir,
-    env: agentEnv(call.env),
+    env: { ...agentEnv(call.env), ...launch.env },
     stdio: ["pipe", "pipe", "pipe"],
   });
   const { ended, exit } = watchExit(child);

@@ -7,6 +7,7 @@ export const REQUEST_HEADER = "x-retouche";
 export const ENDPOINTS = {
   source: "/source",
   status: "/status",
+  voiceAgent: "/voice/agent",
   voiceAnalysis: "/voice/analysis",
   voiceFigure: "/voice/figure",
   voiceFollow: "/voice/follow",
@@ -29,6 +30,8 @@ export const EDITORS = [
 export type EditorId = (typeof EDITORS)[number];
 
 export const STATUS_MARKER = "retouche";
+
+export const STATUS_VOICE_PARAM = "voice";
 
 export const BUILT_IN_AGENTS = [
   { id: "claude", name: "Claude Code" },
@@ -54,11 +57,25 @@ export const AGENT_STATES = ["ready", "signed-out", "unchecked"] as const;
 export type AgentState = (typeof AGENT_STATES)[number];
 
 const listedAgentSchema = voiceAgentSchema.extend({
+  hasSettings: z.boolean().default(false),
   kind: z.enum(["command", "endpoint"]),
   state: z.enum(AGENT_STATES),
 });
 
 export type ListedAgent = z.infer<typeof listedAgentSchema>;
+
+const builtInAgentIdSchema = z.enum(BUILT_IN_AGENTS.map(({ id }) => id));
+
+const catalogAgentSchema = z.object({
+  adapterFor: builtInAgentIdSchema.nullable(),
+  description: z.string(),
+  id: voiceIdSchema,
+  install: z.string().nullable(),
+  name: z.string().min(1),
+  url: z.string().nullable(),
+});
+
+export type CatalogAgent = z.infer<typeof catalogAgentSchema>;
 
 export const TRANSCRIBER_PROVIDERS = ["groq", "mistral", "openai"] as const;
 
@@ -74,9 +91,9 @@ export const STREAMED_TRANSCRIBERS: readonly string[] = [
   "mistral",
 ] satisfies TranscriberProvider[];
 
-const transcriberProviderSchema = z.enum(TRANSCRIBER_PROVIDERS);
+export const transcriberProviderSchema = z.enum(TRANSCRIBER_PROVIDERS);
 
-const listedTranscriberSchema = z.discriminatedUnion("source", [
+export const listedTranscriberSchema = z.discriminatedUnion("source", [
   z.object({
     id: voiceIdSchema,
     name: z.string().min(1),
@@ -110,6 +127,7 @@ export type FollowSetup = z.infer<typeof followSetupSchema>;
 
 export const statusSchema = routeMarkerSchema.extend({
   agents: z.array(listedAgentSchema).default([]),
+  catalog: z.array(catalogAgentSchema).default([]),
   editor: z.enum(EDITORS),
   follow: followSetupSchema.nullable().default(null),
   transcribers: z.array(listedTranscriberSchema).default([]),
@@ -160,7 +178,7 @@ const voiceMomentSchema = z.object({
 
 export type VoiceMoment = z.infer<typeof voiceMomentSchema>;
 
-const wordTimesSchema = z.array(z.number().nonnegative()).max(2000);
+export const wordTimesSchema = z.array(z.number().nonnegative()).max(2000);
 
 const voicePassageSchema = z.object({
   endMs: z.number().nonnegative(),
@@ -200,11 +218,34 @@ const voiceFeedbackSchema = z.object({
 
 export type VoiceFeedback = z.infer<typeof voiceFeedbackSchema>;
 
+const tokenCountSchema = z.number().int().nonnegative().nullable();
+
+const voiceUsageSchema = z.object({
+  cachedTokens: tokenCountSchema,
+  costUsd: z.number().nonnegative().nullable(),
+  inputTokens: tokenCountSchema,
+  outputTokens: tokenCountSchema,
+});
+
+export type VoiceUsage = z.infer<typeof voiceUsageSchema>;
+
+const voiceAnalysisRunSchema = z.object({
+  agent: voiceAgentSchema,
+  at: z.number(),
+  images: z.number().int().nonnegative(),
+  model: z.string().nullable().default(null),
+  passages: z.number().int().nonnegative(),
+  usage: voiceUsageSchema.nullable(),
+});
+
+export type VoiceAnalysisRun = z.infer<typeof voiceAnalysisRunSchema>;
+
 const voiceAnalysisSchema = z.object({
   agent: voiceAgentSchema.nullable(),
   at: z.number().nullable(),
   error: z.string().nullable(),
   passageCount: z.number().int().nonnegative(),
+  runs: z.array(voiceAnalysisRunSchema).default([]),
 });
 
 export const voiceSessionSchema = z.object({
@@ -290,75 +331,34 @@ export const voiceFigureUploadSchema = z.object({
 
 export type VoiceFigureUpload = z.infer<typeof voiceFigureUploadSchema>;
 
+export const VOICE_MAX_IMAGES = 8;
+
+const imageCountSchema = z.coerce.number().int().min(0).max(VOICE_MAX_IMAGES);
+
 export const voiceAnalysisRequestSchema = z.object({
   agent: voiceIdSchema,
+  images: imageCountSchema,
   session: voiceIdSchema,
+  settings: z.record(z.string().min(1), z.string().min(1)).default({}),
 });
 
 export type VoiceAnalysisRequest = z.infer<typeof voiceAnalysisRequestSchema>;
 
-export const voiceTranscriptRequestSchema = z.object({
-  audio: z.string().startsWith("data:audio/"),
-  transcriber: voiceIdSchema,
+export const voiceAnalysisQuerySchema = z.object({
+  images: imageCountSchema,
+  session: voiceIdSchema,
 });
 
-export type VoiceTranscriptRequest = z.infer<
-  typeof voiceTranscriptRequestSchema
->;
-
-export const voiceTranscriptSchema = z.object({
-  text: z.string(),
-  wordOffsetMs: wordTimesSchema.optional(),
+export const voiceAnalysisPreviewSchema = z.object({
+  images: z.array(voiceIdSchema),
+  material: z.string(),
+  moments: z.number().int().nonnegative(),
+  passages: z.number().int().nonnegative(),
+  system: z.string(),
+  textTokens: z.number().int().nonnegative(),
 });
 
-export type VoiceTranscript = z.infer<typeof voiceTranscriptSchema>;
-
-const pcmSchema = z.base64().max(2_000_000);
-
-export const PHRASE_MAX_LENGTH = 100;
-
-export const voiceStreamRequestSchema = z.discriminatedUnion("action", [
-  z.object({
-    action: z.literal("open"),
-    audio: pcmSchema,
-    language: z.string().max(35),
-    phrases: z.array(z.string().max(PHRASE_MAX_LENGTH)).max(100),
-    sampleRate: z.number().int().min(8000).max(96_000),
-    transcriber: voiceIdSchema,
-  }),
-  z.object({
-    action: z.literal("append"),
-    audio: pcmSchema,
-    stream: voiceIdSchema,
-  }),
-  z.object({
-    action: z.literal("end"),
-    audio: pcmSchema,
-    stream: voiceIdSchema,
-  }),
-]);
-
-export type VoiceStreamRequest = z.infer<typeof voiceStreamRequestSchema>;
-
-export const voiceStreamSchema = z.object({
-  stream: voiceIdSchema,
-  text: z.string(),
-});
-
-export type VoiceStream = z.infer<typeof voiceStreamSchema>;
-
-export const voiceKeyRequestSchema = z.object({
-  key: z.string().trim().min(1).nullable(),
-  provider: transcriberProviderSchema,
-});
-
-export type VoiceKeyRequest = z.infer<typeof voiceKeyRequestSchema>;
-
-export const voiceKeyAnswerSchema = z.object({
-  transcribers: z.array(listedTranscriberSchema),
-});
-
-export type VoiceKeyAnswer = z.infer<typeof voiceKeyAnswerSchema>;
+export type VoiceAnalysisPreview = z.infer<typeof voiceAnalysisPreviewSchema>;
 
 const lineRangeSchema = z.object({
   end: z.number().int(),

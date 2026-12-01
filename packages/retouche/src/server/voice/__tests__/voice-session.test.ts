@@ -20,6 +20,7 @@ import {
   routeRequest,
   sandboxEnv,
   sessionFrom,
+  VOICE_STATUS,
   writeFakeAgent,
 } from "./voice-fixture";
 
@@ -186,8 +187,8 @@ describe("voice route guards", () => {
   });
 
   it("answers 405 for methods an endpoint does not take", async () => {
-    const analysis = await handler(routeRequest("/voice/analysis"));
-    expect(analysis.status).toBe(405);
+    const figure = await handler(routeRequest("/voice/figure"));
+    expect(figure.status).toBe(405);
     const put = await handler(
       new Request(routeRequest("/voice/session"), { body: "{}", method: "PUT" })
     );
@@ -218,7 +219,7 @@ async function agentsListed(
       ...extraEnv,
     }
   );
-  const response = await withAgents(routeRequest("/status"));
+  const response = await withAgents(routeRequest(VOICE_STATUS));
   return statusSchema.parse(await response.json()).agents;
 }
 

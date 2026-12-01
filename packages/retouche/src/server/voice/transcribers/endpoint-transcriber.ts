@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { VoiceTranscript } from "../../../protocol";
 import { spokenWords } from "../../../voice/spoken-timeline";
+import type { VoiceTranscript } from "../../../voice/transcription-wire";
 import { callEndpoint, type EndpointKey } from "../endpoint/endpoint-call";
 import type { EndpointConfig } from "../voice-options";
 import type { AudioClip } from "./audio-data-url";
@@ -10,6 +10,7 @@ export interface TranscriberCall {
   audio: AudioClip;
   config: EndpointConfig;
   key: EndpointKey | null;
+  language: string | undefined;
   signal: AbortSignal;
   timesWords: boolean;
 }
@@ -55,7 +56,7 @@ function alignedOffsets(text: string, timed: readonly TimedWord[]): number[] {
 }
 
 function transcriptForm(call: TranscriberCall): FormData {
-  const { audio, config, timesWords } = call;
+  const { audio, config, language, timesWords } = call;
   const form = new FormData();
   form.append(
     "file",
@@ -63,6 +64,9 @@ function transcriptForm(call: TranscriberCall): FormData {
     `recording.${audio.extension}`
   );
   form.append("model", config.model);
+  if (language !== undefined) {
+    form.append("language", language);
+  }
   if (timesWords) {
     form.append("response_format", "verbose_json");
     form.append("timestamp_granularities[]", "word");

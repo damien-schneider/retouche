@@ -32,6 +32,7 @@ const READY: DevRouteState = {
   kind: "ready",
   status: {
     agents: [],
+    catalog: [],
     editor: "vscode",
     follow: null,
     marker: STATUS_MARKER,

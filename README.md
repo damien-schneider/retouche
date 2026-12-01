@@ -51,14 +51,14 @@ bun run --silent prompt | pbcopy
 
 ## What it does
 
-- **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, CSS-in-JS or inline `style`. `mt-4` and `w-full` stay silent.
+- **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, CSS-in-JS, inline `style`, or props such as `sx` and `fz` that the config names. `mt-4` and `w-full` stay silent.
 - **Nested corners.** A button in a card's corner whose radius isn't the card's radius minus the gap between them gets flagged, with the radius that would fit.
 - **Measured diffs.** `text-5xl 48px → text-6xl 60px`, read from the browser. Hold to compare previews the page without the override.
 - **Code trace.** From the call site to the component's source, with a prompt for your agent at each step: use an existing variant, add one, or allow the override.
 - **Picker and notes.** Aim at any element, write a note, and copy every note to your agent as markdown.
 - **Render highlights.** Outlines each component as it renders, counts its renders and says what changed.
 - **Voice sessions (experimental, off by default).** Talk while pointing at the page, and an agent turns it into feedback cards with annotated screenshots. Your coding agent can apply each card while you keep talking. Turn it on with `<Retouche config={config} voice />`.
-- **Dev only.** Production builds render nothing and install nothing.
+- **Dev only.** Production builds render nothing and install nothing. In development the overlay shows on `localhost`, `*.localhost` and `127.0.0.1`; on any other dev hostname, pass `anyHost`: `<Retouche config={config} anyHost />`.
 
 Retouche reports and doesn't judge. Every override on a listed component is shown the same way; you decide whether it's wanted.
 

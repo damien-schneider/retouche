@@ -42,7 +42,7 @@ type RouteFix = keyof typeof ROUTE_FIXES;
 function isWithoutRoute(
   route: DevRouteState
 ): route is Extract<DevRouteState, { kind: RouteFix }> {
-  return route.kind === "missing" || route.kind === "outdated";
+  return route.kind !== "ready" && route.kind !== "checking";
 }
 
 function isMapped(site: SiteState): boolean {
@@ -98,9 +98,12 @@ function callSiteStep(options: TraceOptions): TraceStep {
   const marks: CodeMarks = {
     change: isHolding ? "removed" : "added",
     scope: "element",
-    tokens: (facts?.instance.overrides ?? []).map(({ target }) =>
-      target.kind === "class" ? target.token : target.property
-    ),
+    tokens: (facts?.instance.overrides ?? []).map(({ target }) => {
+      if (target.kind === "class") {
+        return target.token;
+      }
+      return target.kind === "prop" ? target.prop : target.property;
+    }),
   };
   return {
     action: facts && {

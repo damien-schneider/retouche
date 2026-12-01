@@ -1,12 +1,14 @@
 import type { VoiceAgent, VoiceSession } from "../../../../protocol";
+import type { VoiceRunStep } from "../../../../voice/analysis-wire";
 import { DevRouteError } from "../../../route/dev-route";
 import type { VoiceAnalysis } from "../../voice";
+import { RunActivityStore } from "./analysis-run";
 
 export interface AnalysisHost {
   agent: () => VoiceAgent | null;
   analyze: (
     agent: VoiceAgent,
-    signal: AbortSignal
+    onStep: (step: VoiceRunStep) => void
   ) => Promise<VoiceSession | null>;
   hasNews: () => boolean;
   onState: (analysis: VoiceAnalysis) => void;
@@ -19,8 +21,9 @@ function unreachableFor(agent: VoiceAgent): string {
 }
 
 export class AnalysisRunner {
+  readonly activity = new RunActivityStore();
   readonly #host: AnalysisHost;
-  #running: AbortController | null = null;
+  #running: symbol | null = null;
   #isQueued = false;
   #isPaused = false;
   #timer = 0;
@@ -53,22 +56,27 @@ export class AnalysisRunner {
     void this.#start(agent);
   }
 
-  cancel(): void {
+  forget(): void {
     window.clearTimeout(this.#timer);
     this.#isPaused = false;
     this.#isQueued = false;
-    this.#running?.abort();
     this.#running = null;
     this.#host.onState({ kind: "idle" });
+    this.activity.end();
   }
 
   async #start(agent: VoiceAgent): Promise<void> {
-    const running = new AbortController();
+    const running = Symbol("analysis");
     this.#running = running;
     this.#host.onState({ agent, kind: "running" });
+    this.activity.begin(agent);
     let outcome: VoiceAnalysis;
     try {
-      const session = await this.#host.analyze(agent, running.signal);
+      const session = await this.#host.analyze(agent, (step) => {
+        if (this.#running === running) {
+          this.activity.step(step);
+        }
+      });
       const error = session?.analysis.error ?? null;
       outcome =
         error === null ? { kind: "idle" } : { agent, error, kind: "failed" };
@@ -76,7 +84,7 @@ export class AnalysisRunner {
       const told = error instanceof DevRouteError ? error.message : "";
       outcome = { agent, error: told || unreachableFor(agent), kind: "failed" };
     }
-    if (running.signal.aborted) {
+    if (this.#running !== running) {
       return;
     }
     this.#running = null;
@@ -88,5 +96,6 @@ export class AnalysisRunner {
       return;
     }
     this.#host.onState(outcome);
+    this.activity.end();
   }
 }

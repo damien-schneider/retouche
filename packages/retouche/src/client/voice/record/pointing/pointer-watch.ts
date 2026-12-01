@@ -29,11 +29,13 @@ export class PointerWatch {
 
   start(): void {
     window.addEventListener("pointermove", this.#move, LISTENING);
+    window.addEventListener("scroll", this.#scroll, LISTENING);
     window.addEventListener("click", this.#click, LISTENING);
   }
 
   stop(): void {
     window.removeEventListener("pointermove", this.#move, LISTENING);
+    window.removeEventListener("scroll", this.#scroll, LISTENING);
     window.removeEventListener("click", this.#click, LISTENING);
     cancelAnimationFrame(this.#frame);
     window.clearTimeout(this.#dwell);
@@ -47,6 +49,12 @@ export class PointerWatch {
     }
     this.#pointer = { x: event.clientX, y: event.clientY };
     this.#frame ||= requestAnimationFrame(this.#aim);
+  };
+
+  readonly #scroll = (event: Event): void => {
+    if (this.#pointer && !startsInWidget(event)) {
+      this.#frame ||= requestAnimationFrame(this.#aim);
+    }
   };
 
   readonly #aim = (): void => {

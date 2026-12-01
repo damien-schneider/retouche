@@ -4,7 +4,7 @@ Talk while pointing at the page, and an agent turns what you said into feedback 
 
 Each card says what to change, quotes you, names the component and its call site, and shows the screenshot with the element outlined and an arrow on it. Copy all hands the session to any coding agent as markdown, with what to do with it and each screenshot saved as a file it can open. Every session is saved on your computer, outside the project.
 
-The writer is your own Claude Code, Codex or Mastra Code, or any ACP agent or OpenAI-compatible model you add. Retouche runs it in the background, so there is nothing to launch or keep open.
+The writer is your own Claude Code, Codex or Mastra Code, any agent from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) installed on your computer, or any ACP agent or OpenAI-compatible model you add. Retouche runs it in the background, so there is nothing to launch or keep open.
 
 Voice sessions are experimental and off by default. Turn them on with the `voice` prop: `<Retouche config={config} voice />`.
 
@@ -16,7 +16,7 @@ Session, on the bar or in the panel's head, opens the voice place without record
 - **Language.**
 - **Listening.** Browser, On this device where Chrome offers it, then each speech-to-text key the dev server holds. A lone way is named rather than offered, and where the audio goes sits behind its `i`. While there is no key, Add a speech-to-text key opens a form for a Groq, Mistral or OpenAI key right there.
 - **Feedback.** While I talk or When I stop.
-- **Written by.** A dropdown of every agent found or added, which flags only the ones not signed in. Where the chosen one runs and what it gets sit behind its `i`; when it is signed out, the command that signs it in sits right under it.
+- **Written by.** A dropdown of every agent found or added, which flags only the ones not signed in. Where the chosen one runs and what it gets sit behind its `i`; when it is signed out, the command that signs it in sits right under it. An agent run through ACP adds its own choices under it, as it lists them: its model, and its reasoning effort and speed where it has them. Claude Code and Codex get them once their ACP adapter is installed, and the line under them gives the command. Below, Agents you can install lists the registry's agents that aren't installed, each with what it is and how to install it; one shows up in the dropdown once installed.
 - **Start recording**, centered, with what keeps it from starting right under it.
 
 Each `i` opens its tip on hover, focus or tap, and `Esc` closes it.
@@ -63,7 +63,8 @@ Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq,
 | --- | --- |
 | Record, then copy what you said and the screenshots for any agent | Nothing beyond the dev route |
 | Have Claude Code, Codex or Mastra Code write the feedback | Install it and sign in once from a terminal; Retouche finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
-| Have another agent write it | An `acp` entry in `voice.agents` |
+| Choose the model, reasoning effort or speed of Claude Code or Codex | Install its ACP adapter: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp` |
+| Have another agent write it | Install one from Agents you can install; Retouche finds it. Or an `acp` entry in `voice.agents` for one the registry doesn't list |
 | Have a model write it through its API, or a local one | An `endpoint` entry in `voice.agents` |
 | Listen on this device | Nothing: Chrome offers it per language and downloads it once |
 | Listen through a speech-to-text API, in any browser | Add a Groq, Mistral or OpenAI key from the start screen, or set `GROQ_API_KEY`, `MISTRAL_API_KEY` or `OPENAI_API_KEY` in the dev server's environment or the app's `.env.local`; `voice.transcriber` for any other OpenAI-compatible API |
@@ -126,7 +127,7 @@ On Next.js, pass the same options to the route: `export const { GET, POST } = cr
 | --- | --- |
 | `voice.agents` | Writers offered next to the built-in ones, in this order. Each `name` is shown in the panel and must differ from the others and from the built-in agents |
 | `kind: "acp"` | Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) on stdio, started with `command` and `args`: `copilot --acp`, `gemini --acp`, `opencode acp` and others. It is listed when `command` is found. It runs in a temporary folder, gets no file system or terminal from Retouche, and of the permissions it asks for, only reading and searching files are granted; what it does without asking is up to the agent |
-| `mode` | Optional, ACP only: the id of one of the agent's session modes to switch to before the run, such as a read-only or faster mode. A mode the agent does not offer fails the run with the ones it does |
+| `mode` | Optional, ACP only: the id of one of the agent's session modes to switch to before the run. A mode the agent does not offer fails the run with the ones it does. Without it, the agent is switched to its mode named read-only, plan or ask when it has one |
 | `kind: "endpoint"` | Any OpenAI-compatible Chat Completions API: Mastra Gateway, OpenRouter, OpenAI, Ollama or LM Studio. `baseUrl` is the part before `/chat/completions`; the model needs image input and structured output |
 | `apiKeyEnv` | The environment variable holding the key, sent as a Bearer token. An agent or transcriber whose variable is empty is not offered. Leave it out for a local server |
 | `voice.transcriber` | An OpenAI-compatible `/audio/transcriptions` API. Each sentence is sent as one short clip; the audio is never written to disk |
@@ -165,13 +166,17 @@ There is one folder per project (its folder name and a short hash of its path) a
 
 ### The agent run
 
-The dev route runs the agent itself, in the background, on your existing login and subscription. None can edit a file:
+The dev route runs the agent itself, in the background, on your existing login and subscription. None is asked to edit a file:
 
-- `claude -p` on Sonnet with no tools;
-- `codex exec` in a read-only sandbox;
-- `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off.
+- Claude Code and Codex through their ACP adapter when it is installed, switched to their read-only or plan mode; otherwise `claude -p` on Sonnet with no tools, and `codex exec` in a read-only sandbox;
+- `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off;
+- any other ACP agent in its read-only, plan or ask mode when it has one.
 
-It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH` and `RETOUCHE_MASTRACODE_PATH` point it at one elsewhere. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
+Of the permissions an ACP agent asks for, only reading and searching files are granted; what it does without asking is up to the agent. The model, effort and speed you chose are set before each run; a choice the agent no longer offers is skipped.
+
+It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH` and `RETOUCHE_MASTRACODE_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
+
+Retouche finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `RETOUCHE_ACP_REGISTRY` points it at another URL, or `off` turns it off.
 
 Each run rewrites the whole list, keeps the ids of the cards it keeps, and leaves out the ones you dismissed. While I talk runs the agent 1.5 s after each new sentence, one run at a time.
 

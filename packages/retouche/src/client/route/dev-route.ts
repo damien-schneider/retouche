@@ -10,14 +10,17 @@ import {
   routeMarkerSchema,
   type SourceFile,
   sourceFileSchema,
+  STATUS_VOICE_PARAM,
   statusSchema,
   unpairedBodySchema,
 } from "../../protocol";
+import { PairingBlockedError } from "./pairing-blocked-error";
 
 export type RouteProbe =
   | { kind: "missing" }
   | { kind: "outdated" }
-  | { kind: "ready"; status: RouteStatus };
+  | { kind: "ready"; status: RouteStatus }
+  | { kind: "unpaired" };
 
 const MISSING: RouteProbe = { kind: "missing" };
 
@@ -48,11 +51,18 @@ interface DevRouteRequest {
 let pairing: Promise<string> | null = null;
 
 async function pairWith(port: number, signal: AbortSignal | null) {
-  const response = await fetch(`http://127.0.0.1:${port}/`, {
-    cache: "no-store",
-    signal,
-  });
-  return pairTokenSchema.parse(await response.json()).token;
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/`, {
+      cache: "no-store",
+      signal,
+    });
+    return pairTokenSchema.parse(await response.json()).token;
+  } catch (error) {
+    if (signal?.aborted === true) {
+      throw error;
+    }
+    throw new PairingBlockedError(port, error);
+  }
 }
 
 async function sendDevRoute(
@@ -127,11 +137,52 @@ export async function fetchDevRouteBlob(
   return await response.blob();
 }
 
-export async function probeDevRoute(): Promise<RouteProbe> {
+interface LineStream<Schema extends z.ZodType> {
+  onLine: (line: z.infer<Schema>) => void;
+  schema: Schema;
+}
+
+function readLines<Schema extends z.ZodType>(
+  pending: string,
+  stream: LineStream<Schema>
+): string {
+  const lines = pending.split("\n");
+  const rest = lines.pop() ?? "";
+  for (const line of lines) {
+    if (line.trim() !== "") {
+      stream.onLine(stream.schema.parse(JSON.parse(line)));
+    }
+  }
+  return rest;
+}
+
+export async function streamDevRoute<Schema extends z.ZodType>(
+  options: DevRouteRequest & LineStream<Schema>
+): Promise<void> {
+  const response = await requestDevRoute(options);
+  if (response.body === null) {
+    return;
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      readLines(`${pending}\n`, options);
+      return;
+    }
+    pending = readLines(pending + value, options);
+  }
+}
+
+export async function probeDevRoute(isVoiceOn: boolean): Promise<RouteProbe> {
   try {
     const body = await callDevRoute({
       endpoint: ENDPOINTS.status,
       schema: z.unknown(),
+      ...(isVoiceOn && {
+        search: new URLSearchParams({ [STATUS_VOICE_PARAM]: "1" }),
+      }),
     });
     const status = statusSchema.safeParse(body);
     if (status.success) {
@@ -140,8 +191,10 @@ export async function probeDevRoute(): Promise<RouteProbe> {
     return routeMarkerSchema.safeParse(body).success
       ? { kind: "outdated" }
       : MISSING;
-  } catch {
-    return MISSING;
+  } catch (error) {
+    return error instanceof PairingBlockedError
+      ? { kind: "unpaired" }
+      : MISSING;
   }
 }
 

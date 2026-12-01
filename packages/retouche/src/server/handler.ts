@@ -3,6 +3,7 @@ import {
   ROUTE_BASE,
   type RouteStatus,
   STATUS_MARKER,
+  STATUS_VOICE_PARAM,
 } from "../protocol";
 import { unpairedBody } from "./guard/pair-listener";
 import {
@@ -58,6 +59,31 @@ function readInteger(value: string | null, minimum: number): number | null {
   return Number.isInteger(parsed) && parsed >= minimum ? parsed : null;
 }
 
+async function statusOf(
+  context: RouteContext,
+  request: Request
+): Promise<RouteStatus> {
+  const { editor } = context.settings;
+  if (!new URL(request.url).searchParams.has(STATUS_VOICE_PARAM)) {
+    return {
+      agents: [],
+      catalog: [],
+      editor,
+      follow: null,
+      marker: STATUS_MARKER,
+      transcribers: [],
+    };
+  }
+  return {
+    agents: await context.voice.agents(),
+    catalog: await context.voice.catalog(),
+    editor,
+    follow: context.voice.follow(),
+    marker: STATUS_MARKER,
+    transcribers: await context.voice.transcribers(),
+  };
+}
+
 function coreRoutes(
   context: RouteContext
 ): Record<Exclude<Endpoint, VoiceEndpoint>, EndpointRoutes> {
@@ -78,14 +104,7 @@ function coreRoutes(
       },
     },
     [ENDPOINTS.status]: {
-      GET: async () =>
-        jsonResponse({
-          agents: await context.voice.agents(),
-          editor: context.settings.editor,
-          follow: context.voice.follow(),
-          marker: STATUS_MARKER,
-          transcribers: await context.voice.transcribers(),
-        } satisfies RouteStatus),
+      GET: async (request) => jsonResponse(await statusOf(context, request)),
     },
   };
 }
@@ -149,13 +168,15 @@ export function createRouteHandler(
   return async (request) => {
     const rejection =
       rejectUntrustedHost(request, settings.allowedHosts) ??
-      rejectUntrustedCaller(request, settings.allowedHosts) ??
-      (await rejectUnpaired(request, settings.allowedHosts));
+      rejectUntrustedCaller(request, settings.allowedHosts);
     if (rejection) {
       return rejection;
     }
     try {
-      return await routeRequest(request, routes);
+      return (
+        (await rejectUnpaired(request, settings.allowedHosts)) ??
+        (await routeRequest(request, routes))
+      );
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return errorResponse(`Retouche route failed: ${reason}`, 500);

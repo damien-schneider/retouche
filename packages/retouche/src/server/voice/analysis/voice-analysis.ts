@@ -1,9 +1,10 @@
 import type {
-  VoiceAgent,
+  VoiceAnalysisPreview,
   VoiceAnalysisRequest,
-  VoiceFeedback,
+  VoiceAnalysisRun,
   VoiceSession,
 } from "../../../protocol";
+import type { VoiceRunStep } from "../../../voice/analysis-wire";
 import { failure, type RouteOutcome } from "../../json-response";
 import type { RouteEnv } from "../../options";
 import { CANCELLED } from "../agents/agent-backend";
@@ -15,7 +16,9 @@ import type { SessionStore } from "../session-store";
 import {
   agentFeedbackSchema,
   FEEDBACK_SCHEMA_JSON,
+  type FeedbackChanges,
   mapFeedback,
+  mergeFeedback,
 } from "./analysis-output";
 import { ANALYSIS_SYSTEM, buildMaterial } from "./analysis-prompt";
 
@@ -27,18 +30,24 @@ export interface AnalyzerContext {
 
 export type Analyzer = (
   request: VoiceAnalysisRequest,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onStep: (step: VoiceRunStep) => void
 ) => Promise<RouteOutcome<VoiceSession>>;
+
+const CHARS_PER_TOKEN = 4;
 
 interface AnalysisRun {
   agent: RegisteredAgent;
+  images: number;
+  onStep: (step: VoiceRunStep) => void;
+  settings: VoiceAnalysisRequest["settings"];
   signal: AbortSignal;
 }
 
 interface RunResult {
-  agent: VoiceAgent;
-  outcome: { error: string } | { feedback: VoiceFeedback[] };
+  outcome: { error: string } | { changes: FeedbackChanges };
   passageCount: number;
+  run: VoiceAnalysisRun;
 }
 
 async function shotFiles(
@@ -54,31 +63,32 @@ async function shotFiles(
   return files;
 }
 
-function applyRun(current: VoiceSession, run: RunResult): VoiceSession {
-  const { agent, outcome } = run;
+function applyRun(current: VoiceSession, result: RunResult): VoiceSession {
+  const { outcome, run } = result;
+  const runs = [...current.analysis.runs, run];
   if ("error" in outcome) {
     return {
       ...current,
-      analysis: { ...current.analysis, agent, error: outcome.error },
+      analysis: {
+        ...current.analysis,
+        agent: run.agent,
+        error: outcome.error,
+        runs,
+      },
     };
   }
-  const dismissed = new Set(current.dismissed.map(({ id }) => id));
-  const latest = new Map(current.feedback.map((item) => [item.id, item]));
-  const feedback = outcome.feedback
-    .filter(({ id }) => !dismissed.has(id))
-    .map((item) => {
-      const figure = latest.get(item.id);
-      return figure?.momentId === item.momentId
-        ? { ...item, figure: figure.figure }
-        : item;
-    });
   const analysis = {
-    agent,
-    at: Date.now(),
+    agent: run.agent,
+    at: run.at,
     error: null,
-    passageCount: run.passageCount,
+    passageCount: result.passageCount,
+    runs,
   };
-  return { ...current, analysis, feedback };
+  return {
+    ...current,
+    analysis,
+    feedback: mergeFeedback(current, outcome.changes),
+  };
 }
 
 async function analyzeSession(
@@ -86,10 +96,17 @@ async function analyzeSession(
   run: AnalysisRun,
   env: RouteEnv
 ): Promise<RunResult | null> {
-  const material = buildMaterial(session, await shotFiles(session));
+  const material = buildMaterial(session, await shotFiles(session), run.images);
+  let model: string | null = null;
   const reply = await runAgent({
     agent: run.agent,
     env,
+    onStep: (step) => {
+      if (step.kind === "model") {
+        model = step.model;
+      }
+      run.onStep(step);
+    },
     output: agentFeedbackSchema,
     prompt: {
       images: material.images,
@@ -97,18 +114,42 @@ async function analyzeSession(
       schemaJson: FEEDBACK_SCHEMA_JSON,
       system: ANALYSIS_SYSTEM,
     },
+    settings: run.settings,
     signal: run.signal,
   });
   if (!reply.ok && reply.error === CANCELLED) {
     return null;
   }
-  const outcome = reply.ok
-    ? { feedback: mapFeedback(reply.value, { material, session }) }
-    : { error: reply.error };
   return {
-    agent: run.agent.agent,
-    outcome,
+    outcome: reply.ok
+      ? { changes: mapFeedback(reply.value, { material, session }) }
+      : { error: reply.error },
     passageCount: session.passages.length,
+    run: {
+      agent: run.agent.agent,
+      at: Date.now(),
+      images: material.images.length,
+      model,
+      passages: material.passages,
+      usage: reply.usage,
+    },
+  };
+}
+
+export async function previewAnalysis(
+  session: VoiceSession,
+  images: number
+): Promise<VoiceAnalysisPreview> {
+  const material = buildMaterial(session, await shotFiles(session), images);
+  return {
+    images: material.shotIds,
+    material: material.text,
+    moments: material.moments,
+    passages: material.passages,
+    system: ANALYSIS_SYSTEM,
+    textTokens: Math.ceil(
+      (ANALYSIS_SYSTEM.length + material.text.length) / CHARS_PER_TOKEN
+    ),
   };
 }
 
@@ -129,7 +170,10 @@ export function createAnalyzer(context: AnalyzerContext): Analyzer {
     if (!session) {
       return failure(`No voice session ${id}.`, 404);
     }
-    const result = await analyzeSession(session, run, context.env);
+    const result =
+      session.passages.length === 0
+        ? null
+        : await analyzeSession(session, run, context.env);
     if (result === null) {
       return { ok: true, value: session };
     }
@@ -138,7 +182,7 @@ export function createAnalyzer(context: AnalyzerContext): Analyzer {
       value: applyRun(current, result),
     }));
   };
-  return async (request, signal) => {
+  return async (request, signal, onStep) => {
     const available = await context.agents.available();
     const agent = available.find((entry) => entry.agent.id === request.agent);
     if (!agent) {
@@ -146,7 +190,14 @@ export function createAnalyzer(context: AnalyzerContext): Analyzer {
     }
     return await serialize(
       request.session,
-      async () => await analyze(request.session, { agent, signal })
+      async () =>
+        await analyze(request.session, {
+          agent,
+          images: request.images,
+          onStep,
+          settings: request.settings,
+          signal,
+        })
     );
   };
 }

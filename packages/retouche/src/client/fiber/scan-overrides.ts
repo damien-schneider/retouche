@@ -1,7 +1,6 @@
 import { type Fiber, isFiber } from "bippy";
 
 import {
-  type CallSiteProps,
   type CompiledConfig,
   findOverrides,
   type Override,
@@ -31,15 +30,12 @@ export type InstanceOrigin =
   | { fiber: Fiber; kind: "client" }
   | { info: ComponentInfo; kind: "server" };
 
-export type TypographyProps = Omit<CallSiteProps, "component">;
-
 export interface OverrideInstance {
   component: string;
   id: number;
   node: Element | null;
   origin: InstanceOrigin;
   overrides: Override[];
-  props: TypographyProps;
   revision: string;
   site: string;
 }
@@ -87,13 +83,9 @@ function clientInstance(fiber: Fiber, context: ScanContext): Scanned | null {
   if (context.components.includes(ownerName(creatorOf(fiber)) ?? "")) {
     return null;
   }
-  const props = {
-    className: fiber.memoizedProps.className,
-    style: fiber.memoizedProps.style,
-  };
   const overrides = findOverrides(
     context.config,
-    { ...props, component },
+    { component, props: fiber.memoizedProps },
     context.sheetGroups
   );
   if (overrides.length === 0) {
@@ -105,7 +97,6 @@ function clientInstance(fiber: Fiber, context: ScanContext): Scanned | null {
     node: firstHostNode(fiber),
     origin: { fiber, kind: "client" },
     overrides,
-    props,
     revision: hotRevision(fiber),
     site: creationFrame(fiber),
   };
@@ -130,10 +121,9 @@ function serverInstance(
   ) {
     return null;
   }
-  const props = { className: info.props.className, style: info.props.style };
   const overrides = findOverrides(
     context.config,
-    { ...props, component },
+    { component, props: info.props },
     context.sheetGroups
   );
   if (overrides.length === 0) {
@@ -145,7 +135,6 @@ function serverInstance(
     node: hostFiber.stateNode,
     origin: { info, kind: "server" },
     overrides,
-    props,
     revision: "server",
     site: creationFrame(info),
   };

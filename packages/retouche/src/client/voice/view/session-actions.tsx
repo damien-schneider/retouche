@@ -12,7 +12,7 @@ export const COPY_LEFT_NAME = "Copy what's left";
 export const RECORD_MORE_NAME = "Record more";
 export const NEW_SESSION_NAME = "New session";
 
-export function SessionActions({
+export function CopyFeedback({
   copier,
   follow,
   items,
@@ -32,30 +32,31 @@ export function SessionActions({
     ({ id, kind }) =>
       kind !== "feedback" || !isHandled(follow.cards[id], undoAsked.has(id))
   );
+  if (left.length === 0) {
+    return null;
+  }
   return (
-    <div className="dt-voice-actions">
-      {left.length > 0 && (
-        <CopyButton
-          copier={copier}
-          label={left.length < items.length ? COPY_LEFT_NAME : COPY_ALL_NAME}
-          request={{
-            format: (copied) => sessionMarkdown(session, copied),
-            items: left,
-            key: session.id,
-          }}
-        />
-      )}
-      <button className="dt-btn" onClick={voice.actions.resume} type="button">
-        <MicIcon />
-        <span>{RECORD_MORE_NAME}</span>
-      </button>
-      <button
-        className="dt-btn dt-voice-new"
-        onClick={voice.actions.newSession}
-        type="button"
-      >
-        <span>{NEW_SESSION_NAME}</span>
-      </button>
-    </div>
+    <CopyButton
+      copier={copier}
+      label={left.length < items.length ? COPY_LEFT_NAME : COPY_ALL_NAME}
+      request={{
+        format: (copied) => sessionMarkdown(session, copied),
+        items: left,
+        key: session.id,
+      }}
+    />
+  );
+}
+
+export function RecordMore({ voice }: { voice: Voice }) {
+  return (
+    <button
+      className="dt-btn dt-voice-more"
+      onClick={voice.actions.resume}
+      type="button"
+    >
+      <MicIcon />
+      <span>{RECORD_MORE_NAME}</span>
+    </button>
   );
 }

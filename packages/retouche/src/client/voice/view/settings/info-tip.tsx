@@ -9,7 +9,7 @@ interface InfoTipProps {
   side?: "end" | "start";
 }
 
-function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
+export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.stopPropagation();

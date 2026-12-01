@@ -14,6 +14,7 @@ export const SESSION_NAME = "Voice session";
 const SESSION_HINT = `${SESSION_NAME}: talk through the page as you point at it`;
 
 interface ToggleProps {
+  isPlaceShown: boolean;
   onOpen: () => void;
   place: "bar" | "panel";
   voice: Voice;
@@ -73,16 +74,32 @@ function mainLabel(voice: Voice, count: number): string {
   return count > 0 ? `${SESSION_NAME}: ${count}` : SESSION_NAME;
 }
 
+function Face({ count, isTab, place, voice }: FaceProps & { isTab: boolean }) {
+  if (isTab) {
+    return (
+      <>
+        <MicIcon />
+        <span className="dt-voice-label">Session</span>
+      </>
+    );
+  }
+  if (voice.phase === "idle" || voice.phase === "starting") {
+    return <IdleFace count={count} place={place} voice={voice} />;
+  }
+  return <LiveFace place={place} voice={voice} />;
+}
+
 function MainButton({
   buttonRef,
+  isPlaceShown,
   onOpen,
   place,
   voice,
 }: ToggleProps & { buttonRef: RefObject<HTMLButtonElement | null> }) {
   const { phase, session } = voice;
-  const count = session ? reviewItems(session).length : 0;
+  const isTab = place === "panel" && isPlaceShown;
+  const count = session && !isTab ? reviewItems(session).length : 0;
   const label = mainLabel(voice, count);
-  const isQuiet = phase === "idle" || phase === "starting";
   return (
     <button
       aria-busy={phase === "starting"}
@@ -93,16 +110,15 @@ function MainButton({
       title={label === SESSION_NAME ? SESSION_HINT : label}
       type="button"
     >
-      {isQuiet ? (
-        <IdleFace count={count} place={place} voice={voice} />
-      ) : (
-        <LiveFace place={place} voice={voice} />
-      )}
+      <Face count={count} isTab={isTab} place={place} voice={voice} />
     </button>
   );
 }
 
-function LiveButtons({ onOpen, voice }: Omit<ToggleProps, "place">) {
+function LiveButtons({
+  onOpen,
+  voice,
+}: Omit<ToggleProps, "isPlaceShown" | "place">) {
   const { actions, phase } = voice;
   return (
     <>
@@ -134,17 +150,20 @@ function LiveButtons({ onOpen, voice }: Omit<ToggleProps, "place">) {
   );
 }
 
-export function VoiceToggle({ onOpen, place, voice }: ToggleProps) {
+export function VoiceToggle(props: ToggleProps) {
+  const { isPlaceShown, onOpen, place, voice } = props;
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const isTab = place === "panel" && isPlaceShown;
   const isLive = voice.phase === "recording" || voice.phase === "paused";
-  const wasLive = useRef(isLive);
+  const canStop = voice.phase !== "idle";
+  const couldStop = useRef(canStop);
 
   useEffect(() => {
-    if (wasLive.current && !isLive) {
+    if (couldStop.current && !canStop) {
       claimLostFocus(buttonRef.current);
     }
-    wasLive.current = isLive;
-  }, [isLive]);
+    couldStop.current = canStop;
+  }, [canStop]);
 
   if (!voice.isOffered) {
     return null;
@@ -152,17 +171,12 @@ export function VoiceToggle({ onOpen, place, voice }: ToggleProps) {
   return (
     <div
       className="dt-voice-toggle"
-      data-live={isLive}
+      data-live={isLive && !isTab}
       data-phase={voice.phase}
       data-place={place}
     >
-      <MainButton
-        buttonRef={buttonRef}
-        onOpen={onOpen}
-        place={place}
-        voice={voice}
-      />
-      {isLive && <LiveButtons onOpen={onOpen} voice={voice} />}
+      <MainButton buttonRef={buttonRef} {...props} />
+      {canStop && !isTab && <LiveButtons onOpen={onOpen} voice={voice} />}
     </div>
   );
 }

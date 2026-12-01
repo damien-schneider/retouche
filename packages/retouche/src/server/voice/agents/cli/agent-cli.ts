@@ -1,3 +1,7 @@
+import { z } from "zod";
+
+import type { VoiceUsage } from "../../../../protocol";
+import type { VoiceRunStep } from "../../../../voice/analysis-wire";
 import type { RouteEnv } from "../../../options";
 import type { AgentPrompt } from "../agent-backend";
 
@@ -8,18 +12,45 @@ export interface AgentInvocation {
 }
 
 export type AgentReply =
-  | { ok: true; output: unknown }
-  | { error: string | null; ok: false };
+  | { ok: true; output: unknown; usage: VoiceUsage | null }
+  | { error: string | null; ok: false; usage: VoiceUsage | null };
 
 export interface SignInCheck {
   args: string[];
   keyEnv: string | null;
 }
 
+export type StepReader = (line: string) => VoiceRunStep[];
+
 export interface AgentCli {
   prepare: (prompt: AgentPrompt, workdir: string) => Promise<AgentInvocation>;
   read: (stdout: string) => AgentReply;
   signIn: SignInCheck | null;
+  stepReader: () => StepReader;
+}
+
+const TITLE_MAX = 80;
+
+const DETAIL_KEYS = ["file_path", "path", "pattern", "query", "url"] as const;
+
+export const toolInputSchema = z.object({
+  command: z.string().optional(),
+  file_path: z.string().optional(),
+  path: z.string().optional(),
+  pattern: z.string().optional(),
+  query: z.string().optional(),
+  url: z.string().optional(),
+});
+
+export type ToolInput = z.infer<typeof toolInputSchema>;
+
+export function parseLine<T>(line: string, schema: z.ZodType<T>): T | null {
+  try {
+    const parsed = schema.safeParse(JSON.parse(line));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 export function jsonLines(text: string): unknown[] {
@@ -36,11 +67,33 @@ export function jsonLines(text: string): unknown[] {
   });
 }
 
-export function parseJson(text: string): AgentReply {
+export function parseJson(text: string, usage: VoiceUsage | null): AgentReply {
   try {
     const output: unknown = JSON.parse(text);
-    return { ok: true, output };
+    return { ok: true, output, usage };
   } catch {
-    return { error: null, ok: false };
+    return { error: null, ok: false, usage };
   }
+}
+
+export function textSteps(
+  kind: "answer" | "thinking",
+  text: string
+): VoiceRunStep[] {
+  return text === "" ? [] : [{ kind, text }];
+}
+
+export function shortTitle(text: string): string {
+  const [first = ""] = text.trim().split("\n");
+  return first.length > TITLE_MAX ? `${first.slice(0, TITLE_MAX - 1)}…` : first;
+}
+
+export function toolTitle(name: string, fields: ToolInput): string {
+  if (fields.command !== undefined && fields.command.trim() !== "") {
+    return shortTitle(fields.command);
+  }
+  const detail = DETAIL_KEYS.map((key) => fields[key]).find(
+    (value) => value !== undefined && value.trim() !== ""
+  );
+  return detail === undefined ? name : shortTitle(`${name} ${detail}`);
 }

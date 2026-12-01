@@ -1,7 +1,9 @@
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { FollowSetup } from "../../../protocol";
 import { followCommand, shellFollowPrompt } from "../../../voice/follow-prompt";
+import { glideIn } from "../../motion/height-glide";
+import { ChevronDownIcon } from "../../shell/icons";
 import { CopyButton } from "../feedback/feedback-card";
 import type { ReviewCopy } from "../feedback/use-review-copy";
 import { InfoTip } from "../view/settings/info-tip";
@@ -21,12 +23,37 @@ interface FollowTexts {
   prompt: string;
 }
 
-function PreviewText({ label, text }: { label: string; text: string }) {
+function followTexts(setup: FollowSetup): FollowTexts {
+  return {
+    mcp: followCommand(setup, "mcp"),
+    prompt: shellFollowPrompt(followCommand(setup, "next")),
+  };
+}
+
+export function PreviewText({
+  copy,
+  label,
+  text,
+}: {
+  copy?: { copier: ReviewCopy; label: string };
+  label: string;
+  text: string;
+}) {
   const id = useId();
   return (
     <figure className="dt-voice-follow-text">
       <figcaption id={id}>{label}</figcaption>
-      <pre aria-labelledby={id}>{text}</pre>
+      <div className="dt-voice-follow-pre">
+        <pre aria-labelledby={id}>{text}</pre>
+        {copy && (
+          <CopyButton
+            copier={copy.copier}
+            label={copy.label}
+            request={{ format: () => text, items: [], key: copy.label }}
+            variant="icon"
+          />
+        )}
+      </div>
     </figure>
   );
 }
@@ -59,6 +86,17 @@ function FollowCopies({
   );
 }
 
+function FollowTitle({ tipId, titleId }: { tipId: string; titleId: string }) {
+  return (
+    <span className="dt-voice-choice-head">
+      <span id={titleId}>{FOLLOW_GROUP_NAME}</span>
+      <InfoTip about={FOLLOW_GROUP_NAME} id={tipId}>
+        Hands each card to your coding agent while you talk.
+      </InfoTip>
+    </span>
+  );
+}
+
 function FollowOffer({
   copier,
   setup,
@@ -68,31 +106,42 @@ function FollowOffer({
 }) {
   const titleId = useId();
   const tipId = useId();
-  const texts = {
-    mcp: followCommand(setup, "mcp"),
-    prompt: shellFollowPrompt(followCommand(setup, "next")),
-  };
+  const previewId = useId();
+  const [isPreviewed, setIsPreviewed] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const texts = followTexts(setup);
   return (
     <div
       aria-describedby={tipId}
       aria-labelledby={titleId}
       className="dt-voice-follow"
+      ref={ref}
       role="group"
     >
+      <FollowTitle tipId={tipId} titleId={titleId} />
       <div className="dt-voice-follow-offer">
-        <span className="dt-voice-choice-head dt-voice-follow-title">
-          <span id={titleId}>{FOLLOW_GROUP_NAME}</span>
-          <InfoTip about={FOLLOW_GROUP_NAME} id={tipId}>
-            Hands each card to your coding agent while you talk.
-          </InfoTip>
-        </span>
         <FollowCopies copier={copier} texts={texts} />
+        <button
+          aria-controls={previewId}
+          aria-expanded={isPreviewed}
+          className="dt-voice-link dt-voice-fold-toggle"
+          onClick={() => {
+            glideIn(ref, () => {
+              setIsPreviewed(!isPreviewed);
+            });
+          }}
+          type="button"
+        >
+          <span>{PREVIEW_NAME}</span>
+          <ChevronDownIcon />
+        </button>
       </div>
-      <details className="dt-voice-transcript dt-voice-follow-preview">
-        <summary>{PREVIEW_NAME}</summary>
-        <PreviewText label={PROMPT_PREVIEW_NAME} text={texts.prompt} />
-        <PreviewText label={MCP_PREVIEW_NAME} text={texts.mcp} />
-      </details>
+      {isPreviewed && (
+        <div className="dt-voice-follow-preview" id={previewId}>
+          <PreviewText label={PROMPT_PREVIEW_NAME} text={texts.prompt} />
+          <PreviewText label={MCP_PREVIEW_NAME} text={texts.mcp} />
+        </div>
+      )}
     </div>
   );
 }

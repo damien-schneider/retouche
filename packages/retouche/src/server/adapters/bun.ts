@@ -1,10 +1,10 @@
-import { ROUTE_BASE } from "../protocol";
-import { isLoopbackAddress } from "./guard/request-guard";
-import { createProcessRouteHandler } from "./handler";
-import { errorResponse } from "./json-response";
-import type { ServerOptions } from "./options";
+import { isLoopbackAddress } from "../../host/loopback-host";
+import { ROUTE_BASE } from "../../protocol";
+import { createProcessRouteHandler } from "../handler";
+import { errorResponse } from "../json-response";
+import type { ServerOptions } from "../options";
 
-export type { ServerOptions } from "./options";
+export type { ServerOptions } from "../options";
 
 export interface BunServer {
   readonly development: boolean;

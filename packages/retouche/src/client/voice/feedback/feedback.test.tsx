@@ -23,7 +23,8 @@ import {
 } from "../view/voice-fixture";
 import { VoiceView } from "../voice-view";
 import { COPY_NAME, DISMISS_NAME } from "./feedback-card";
-import { ZOOM_NAME } from "./figure/feedback-figure";
+import { FULL_SCREEN_NAME } from "./figure/feedback-figure";
+import { CLOSE_SHOT_NAME, SHOT_NAME } from "./figure/shot-viewer";
 
 afterEach(() => {
   cleanup();
@@ -38,6 +39,7 @@ const reviewed = voiceSession({
     at: 1,
     error: null,
     passageCount: 1,
+    runs: [],
   },
   feedback: [
     voiceFeedback("f1", {
@@ -206,17 +208,43 @@ describe("the screenshot", () => {
     expect(actions.loadShot).toHaveBeenCalledWith("h1");
   });
 
-  it("zooms out to the whole screen and back", () => {
+  it("opens the whole screenshot full screen, and closes it again", async () => {
     const { voice } = fakeVoice({
       session: reviewed,
       shotUrls: new Map([["h1", "blob:shot"]]),
     });
     render(<VoiceView editor={null} voice={voice} />);
-    const figure = screen.getByRole("button", { name: ZOOM_NAME });
 
-    expect(figure.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(figure);
-    expect(figure.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("dialog", { name: SHOT_NAME })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: FULL_SCREEN_NAME }));
+    const viewer = screen.getByRole("dialog", { name: SHOT_NAME });
+    expect(viewer.querySelector("img")?.getAttribute("src")).toBe("blob:shot");
+
+    fireEvent.click(
+      within(viewer).getByRole("button", { name: CLOSE_SHOT_NAME })
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: SHOT_NAME })).toBeNull();
+    });
+  });
+
+  it("closes the full-screen screenshot with Escape", async () => {
+    const { voice } = fakeVoice({
+      session: reviewed,
+      shotUrls: new Map([["h1", "blob:shot"]]),
+    });
+    render(<VoiceView editor={null} voice={voice} />);
+    fireEvent.click(screen.getByRole("button", { name: FULL_SCREEN_NAME }));
+
+    fireEvent(
+      screen.getByRole("dialog", { name: SHOT_NAME }),
+      new Event("cancel", { cancelable: true })
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: SHOT_NAME })).toBeNull();
+    });
   });
 });
 

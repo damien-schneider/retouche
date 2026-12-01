@@ -226,6 +226,23 @@ export function TrashIcon() {
   );
 }
 
+export function HistoryIcon() {
+  return (
+    <Svg>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.75V8.5h3.75" />
+      <path d="M12 8v4.25l2.75 1.75" />
+    </Svg>
+  );
+}
+
+export function PlusIcon() {
+  return (
+    <Svg>
+      <path d="M12 5.5v13M5.5 12h13" />
+    </Svg>
+  );
+}
+
 export function ArrowUpIcon() {
   return (
     <Svg>

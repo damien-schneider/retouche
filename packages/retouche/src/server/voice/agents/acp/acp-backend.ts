@@ -1,11 +1,7 @@
-import {
-  type ClientConnection,
-  methods,
-  RequestError,
-} from "@agentclientprotocol/sdk";
+import { type ClientConnection, methods } from "@agentclientprotocol/sdk";
+import { z } from "zod";
 
 import { deferred } from "../../../deferred";
-import type { AcpAgentConfig } from "../../voice-options";
 import {
   AGENT_TIMEOUT_MS,
   type AgentBackend,
@@ -17,10 +13,20 @@ import {
 } from "../agent-backend";
 import { jsonAnswer } from "../text-answer";
 import { connectAgent } from "./acp-permission";
-import { type AgentExit, startAgentProcess } from "./acp-process";
+import {
+  type AcpLaunch,
+  type AgentExit,
+  exitMessage,
+  startAgentProcess,
+} from "./acp-process";
 import { type StopReason, takeTurn, type TurnOutcome } from "./acp-turn";
 
 const AUTH_REQUIRED = -32_000;
+
+const caughtSchema = z.object({
+  code: z.number().optional(),
+  message: z.string(),
+});
 
 const CANCEL_GRACE_MS = 2000;
 
@@ -39,7 +45,7 @@ interface Deadline {
 }
 
 interface Running {
-  config: AcpAgentConfig;
+  config: AcpLaunch;
   connection: ClientConnection;
   exited: Promise<BackendReply>;
   sessionId: string | null;
@@ -47,7 +53,7 @@ interface Running {
 }
 
 function failure(error: string): BackendReply {
-  return { error, ok: false };
+  return { error, ok: false, usage: null };
 }
 
 function deadline(signal: AbortSignal): Deadline {
@@ -71,22 +77,31 @@ function deadline(signal: AbortSignal): Deadline {
   };
 }
 
-async function exitReply(
-  config: AcpAgentConfig,
-  exiting: Promise<AgentExit>
-): Promise<BackendReply> {
-  const exit = await exiting;
-  if (exit.kind === "unstarted") {
-    return failure(`${config.name} could not start: ${exit.reason}`);
-  }
-  return failure(
-    exit.lastLine === ""
-      ? `${config.name} stopped before answering.`
-      : `${config.name} stopped: ${exit.lastLine}`
-  );
+export interface AcpFailure {
+  message: string;
+  signedOut: boolean;
 }
 
-function turnReply(config: AcpAgentConfig, turn: TurnOutcome): BackendReply {
+export function acpFailure(config: AcpLaunch, cause: unknown): AcpFailure {
+  const caught = caughtSchema.safeParse(cause);
+  if (caught.success && caught.data.code === AUTH_REQUIRED) {
+    return {
+      message: notSignedIn(config.name, config.signInCommand ?? config.command),
+      signedOut: true,
+    };
+  }
+  const reason = caught.success ? caught.data.message : String(cause);
+  return { message: `${config.name} failed: ${reason}`, signedOut: false };
+}
+
+async function exitReply(
+  config: AcpLaunch,
+  exiting: Promise<AgentExit>
+): Promise<BackendReply> {
+  return failure(exitMessage(config.name, await exiting));
+}
+
+function turnReply(config: AcpLaunch, turn: TurnOutcome): BackendReply {
   if (turn.kind === "unknown-mode") {
     const offered =
       turn.available.length === 0 ? "none" : turn.available.join(", ");
@@ -95,8 +110,12 @@ function turnReply(config: AcpAgentConfig, turn: TurnOutcome): BackendReply {
     );
   }
   return turn.stopReason === "end_turn"
-    ? jsonAnswer(turn.text)
-    : failure(`${config.name} ${STOP_PHRASES[turn.stopReason]}.`);
+    ? jsonAnswer(turn.text, turn.usage)
+    : {
+        error: `${config.name} ${STOP_PHRASES[turn.stopReason]}.`,
+        ok: false,
+        usage: turn.usage,
+      };
 }
 
 async function answered(running: Running): Promise<BackendReply> {
@@ -107,11 +126,7 @@ async function answered(running: Running): Promise<BackendReply> {
     if (running.connection.signal.aborted) {
       return await running.exited;
     }
-    if (error instanceof RequestError && error.code === AUTH_REQUIRED) {
-      return failure(notSignedIn(config.name, config.command));
-    }
-    const reason = error instanceof Error ? error.message : String(error);
-    return failure(`${config.name} failed: ${reason}`);
+    return failure(acpFailure(config, error).message);
   }
 }
 
@@ -129,14 +144,14 @@ async function cancelTurn(running: Running): Promise<void> {
   clearTimeout(timer);
 }
 
-function stopReply(config: AcpAgentConfig, stop: Stop): BackendReply {
+function stopReply(config: AcpLaunch, stop: Stop): BackendReply {
   return stop === "aborted"
     ? failure(CANCELLED)
     : failure(tookTooLong(config.name));
 }
 
 async function runAcp(
-  config: AcpAgentConfig,
+  config: AcpLaunch,
   call: BackendCall
 ): Promise<BackendReply> {
   const agentProcess = startAgentProcess(config, call);
@@ -153,7 +168,9 @@ async function runAcp(
       onSession: (sessionId) => {
         running.sessionId = sessionId;
       },
+      onStep: call.onStep,
       prompt: call.prompt,
+      settings: call.settings,
       workdir: call.workdir,
     }),
   };
@@ -175,6 +192,6 @@ async function runAcp(
   }
 }
 
-export function createAcpBackend(config: AcpAgentConfig): AgentBackend {
+export function createAcpBackend(config: AcpLaunch): AgentBackend {
   return { run: async (call) => await runAcp(config, call) };
 }

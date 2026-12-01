@@ -2,13 +2,17 @@ import type {
   ErrorBody,
   RouteStatus,
   SourceFile,
+  VoiceAnalysisPreview,
   VoiceHistory,
-  VoiceKeyAnswer,
   VoiceSession,
+} from "../protocol";
+import type { AgentSettings } from "../voice/analysis-wire";
+import type { VoiceFollow } from "../voice/follow-cards";
+import type {
+  VoiceKeyAnswer,
   VoiceStream,
   VoiceTranscript,
-} from "../protocol";
-import type { VoiceFollow } from "../voice/follow-cards";
+} from "../voice/transcription-wire";
 
 export type RouteOutcome<T> =
   | { ok: true; value: T }
@@ -20,9 +24,11 @@ const SAFE_HEADERS = {
 };
 
 type RouteBody =
+  | AgentSettings
   | ErrorBody
   | RouteStatus
   | SourceFile
+  | VoiceAnalysisPreview
   | VoiceFollow
   | VoiceHistory
   | VoiceKeyAnswer
@@ -49,6 +55,14 @@ export function imageResponse(
   });
 }
 
+export function linesResponse(body: ReadableStream<Uint8Array>): Response {
+  return new Response(body, {
+    headers: {
+      ...SAFE_HEADERS,
+      "content-type": "application/x-ndjson; charset=utf-8",
+    },
+  });
+}
 export function errorResponse(error: string, status: number): Response {
   const body: ErrorBody = { error };
   return jsonResponse(body, status);

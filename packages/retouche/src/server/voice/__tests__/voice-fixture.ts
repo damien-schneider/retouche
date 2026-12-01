@@ -5,28 +5,39 @@ import { expect } from "vitest";
 import { z } from "zod";
 
 import {
+  ENDPOINTS,
   errorBodySchema,
   REQUEST_HEADER,
   ROUTE_BASE,
+  STATUS_VOICE_PARAM,
   voiceSessionSchema,
 } from "../../../protocol";
 import type {
-  VoiceAnalysisRequest,
+  BuiltInAgentId,
   VoiceFigureUpload,
   VoiceHistoryRequest,
   VoiceMoment,
   VoiceSession,
   VoiceSessionRequest,
-  VoiceKeyRequest,
   VoiceShotUpload,
+  voiceAnalysisRequestSchema,
+} from "../../../protocol";
+import {
+  type VoiceAnalysisLine,
+  voiceAnalysisLineSchema,
+} from "../../../voice/analysis-wire";
+import type {
+  VoiceKeyRequest,
   VoiceStreamRequest,
   VoiceTranscriptRequest,
-} from "../../../protocol";
+} from "../../../voice/transcription-wire";
 import { PAIR_TOKEN } from "../../__tests__/route-pairing";
-import type { RouteHandler } from "../../handler";
-import type { AgentFeedback } from "../analysis/analysis-output";
+import { createRouteHandler, type RouteHandler } from "../../handler";
+import type { AgentAnswer } from "../analysis/analysis-output";
 
 const ORIGIN = "http://localhost:3000";
+
+export const VOICE_STATUS = `${ENDPOINTS.status}?${STATUS_VOICE_PARAM}=1`;
 
 export const JPEG_BYTES = Buffer.from([
   0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9,
@@ -41,7 +52,7 @@ export function dataUrl(type: string, bytes: Buffer): string {
 }
 
 type VoiceBody =
-  | VoiceAnalysisRequest
+  | z.input<typeof voiceAnalysisRequestSchema>
   | VoiceFigureUpload
   | VoiceHistoryRequest
   | VoiceSessionRequest
@@ -53,6 +64,7 @@ type VoiceBody =
 export function sandboxEnv(folder: string) {
   const missing = join(folder, "missing-agent");
   return {
+    RETOUCHE_ACP_REGISTRY: "off",
     RETOUCHE_CLAUDE_PATH: missing,
     RETOUCHE_CODEX_PATH: missing,
     RETOUCHE_MASTRACODE_PATH: missing,
@@ -84,6 +96,38 @@ export async function sessionFrom(response: Response): Promise<VoiceSession> {
 export async function errorFrom(response: Response): Promise<string> {
   expect(response.status).toBeGreaterThanOrEqual(400);
   return errorBodySchema.parse(await response.json()).error;
+}
+
+async function lastAnalysisLine(
+  response: Response
+): Promise<VoiceAnalysisLine> {
+  expect(response.status).toBe(200);
+  const text = await response.text();
+  const lines = text.trim().split("\n");
+  const last: unknown = JSON.parse(lines.at(-1) ?? "");
+  return voiceAnalysisLineSchema.parse(last);
+}
+
+export async function analyzedSession(
+  response: Response
+): Promise<VoiceSession> {
+  const line = await lastAnalysisLine(response);
+  if (line.kind !== "done") {
+    throw new Error(`The analysis ended with ${JSON.stringify(line)}`);
+  }
+  return line.session;
+}
+
+export async function refusalFrom(
+  response: Response,
+  status: number
+): Promise<string> {
+  const line = await lastAnalysisLine(response);
+  if (line.kind !== "failed") {
+    throw new Error(`The analysis ended with ${JSON.stringify(line)}`);
+  }
+  expect(line.status).toBe(status);
+  return line.error;
 }
 
 export async function createSession(
@@ -123,7 +167,7 @@ const moment: VoiceMoment = {
   shotId: "s1",
 };
 
-type AgentItem = AgentFeedback["items"][number];
+type AgentItem = AgentAnswer["items"][number];
 
 export function feedbackItem(fields: Partial<AgentItem>): AgentItem {
   return {
@@ -223,7 +267,38 @@ process.stdin.on("end", () => {
   };
 }
 
-export function claudeReply(output: AgentFeedback): FakeReply {
+const AGENT_PATHS: Record<BuiltInAgentId, string> = {
+  claude: "RETOUCHE_CLAUDE_PATH",
+  codex: "RETOUCHE_CODEX_PATH",
+  mastracode: "RETOUCHE_MASTRACODE_PATH",
+};
+
+let agentCount = 0;
+
+export interface AgentHandler {
+  fake: FakeAgent;
+  handler: RouteHandler;
+}
+
+export function agentHandler(
+  folder: string,
+  agent: BuiltInAgentId,
+  reply: FakeReply
+): AgentHandler {
+  agentCount += 1;
+  const fake = writeFakeAgent(folder, `${agent}-${agentCount}`, reply);
+  const handler = createRouteHandler(
+    { root: folder },
+    {
+      ...sandboxEnv(folder),
+      PATH: process.env.PATH ?? "",
+      [AGENT_PATHS[agent]]: fake.path,
+    }
+  );
+  return { fake, handler };
+}
+
+export function claudeReply(output: AgentAnswer): FakeReply {
   return {
     stdout: [
       JSON.stringify({ subtype: "init", type: "system" }),
@@ -238,7 +313,7 @@ export function claudeReply(output: AgentFeedback): FakeReply {
   };
 }
 
-export function codexReply(output: AgentFeedback): FakeReply {
+export function codexReply(output: AgentAnswer): FakeReply {
   return {
     stdout: [
       JSON.stringify({ thread_id: "t", type: "thread.started" }),
@@ -265,6 +340,7 @@ export function mastracodeReply(text: string): FakeReply {
         threadId: "t",
         toolCalls: [],
         toolResults: [],
+        type: "result",
       }),
     ],
   };

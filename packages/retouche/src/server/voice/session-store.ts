@@ -51,7 +51,13 @@ function blankSession(
   return {
     ...fields,
     ...place,
-    analysis: { agent: null, at: null, error: null, passageCount: 0 },
+    analysis: {
+      agent: null,
+      at: null,
+      error: null,
+      passageCount: 0,
+      runs: [],
+    },
     dismissed: [],
     endedAt: null,
     feedback: [],

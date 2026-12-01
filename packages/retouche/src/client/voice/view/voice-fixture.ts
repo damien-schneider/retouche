@@ -1,12 +1,17 @@
 import { type Mock, vi } from "vitest";
 
-import type {
-  VoiceFeedback,
-  VoiceMoment,
-  VoicePassage,
-  VoiceSession,
-  VoiceStoredShot,
+import {
+  type ListedAgent,
+  VOICE_MAX_IMAGES,
+  type VoiceAnalysisPreview,
+  type VoiceAnalysisRun,
+  type VoiceFeedback,
+  type VoiceMoment,
+  type VoicePassage,
+  type VoiceSession,
+  type VoiceStoredShot,
 } from "../../../protocol";
+import type { RunActivity, RunFeed } from "../session/sync/analysis-run";
 import type { Voice, VoiceActions, VoiceFeed, VoiceLive } from "../voice";
 
 export type FakeActions = {
@@ -16,34 +21,45 @@ export type FakeActions = {
 export interface FakeVoice {
   actions: FakeActions;
   live: (next: Partial<VoiceLive>) => void;
+  running: (activity: RunActivity | null) => void;
   voice: Voice;
 }
 
-function fakeFeed() {
+function fakeStore<Value>(first: Value) {
   const listeners = new Set<() => void>();
-  let current: VoiceLive = {
+  let current = first;
+  return {
+    feed: {
+      read: () => current,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    },
+    set: (next: Value) => {
+      current = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+  };
+}
+
+function fakeFeed() {
+  const store = fakeStore<VoiceLive>({
     elapsedMs: 0,
     interim: "",
     isInstalling: false,
     isSpeaking: false,
     level: 0,
     pointed: null,
-  };
+  });
   return {
-    feed: {
-      read: () => current,
-      subscribe: (listener) => {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    } satisfies VoiceFeed,
+    feed: store.feed satisfies VoiceFeed,
     live: (next: Partial<VoiceLive>) => {
-      current = { ...current, ...next };
-      for (const listener of listeners) {
-        listener();
-      }
+      store.set({ ...store.feed.read(), ...next });
     },
   };
 }
@@ -59,6 +75,7 @@ function fakeActions(): FakeActions {
       .fn<VoiceActions["openSession"]>()
       .mockResolvedValue("found"),
     pause: vi.fn<VoiceActions["pause"]>(),
+    preview: vi.fn<VoiceActions["preview"]>().mockResolvedValue(voicePreview()),
     resume: vi.fn<VoiceActions["resume"]>(),
     retrySave: vi.fn<VoiceActions["retrySave"]>(),
     saveKey: vi.fn<VoiceActions["saveKey"]>().mockResolvedValue(null),
@@ -70,21 +87,40 @@ function fakeActions(): FakeActions {
   };
 }
 
+function fakeAgents(): ListedAgent[] {
+  return [
+    {
+      hasSettings: false,
+      id: "claude",
+      kind: "command",
+      name: "Claude Code",
+      state: "ready",
+    },
+    {
+      hasSettings: false,
+      id: "codex",
+      kind: "command",
+      name: "Codex",
+      state: "ready",
+    },
+  ];
+}
+
 export function fakeVoice(
   overrides: Partial<Omit<Voice, "actions" | "feed">> = {}
 ): FakeVoice {
   const actions = fakeActions();
   const { feed, live } = fakeFeed();
+  const run = fakeStore<RunActivity | null>(null);
   return {
     actions,
     live,
+    running: run.set,
     voice: {
       actions,
-      agents: [
-        { id: "claude", kind: "command", name: "Claude Code", state: "ready" },
-        { id: "codex", kind: "command", name: "Codex", state: "ready" },
-      ],
+      agents: fakeAgents(),
       analysis: { kind: "idle" },
+      catalog: [],
       canAddKey: false,
       feed,
       follow: null,
@@ -93,12 +129,15 @@ export function fakeVoice(
       phase: "idle",
       preferences: {
         agent: "claude",
+        agentSettings: {},
         hearing: "browser",
+        images: VOICE_MAX_IMAGES,
         isLive: false,
         language: "en-US",
         transcriber: null,
       },
       problem: null,
+      run: run.feed satisfies RunFeed,
       session: null,
       shotUrls: new Map(),
       transcribers: [],
@@ -111,7 +150,13 @@ export function voiceSession(
   overrides: Partial<VoiceSession> = {}
 ): VoiceSession {
   return {
-    analysis: { agent: null, at: null, error: null, passageCount: 0 },
+    analysis: {
+      agent: null,
+      at: null,
+      error: null,
+      passageCount: 0,
+      runs: [],
+    },
     dismissed: [],
     endedAt: null,
     feedback: [],
@@ -198,6 +243,34 @@ export function voiceFeedback(
     passageIds: [],
     quote: `Quote ${id}`,
     title: `Title ${id}`,
+    ...overrides,
+  };
+}
+
+export function voiceRun(
+  overrides: Partial<VoiceAnalysisRun> = {}
+): VoiceAnalysisRun {
+  return {
+    agent: { id: "claude", name: "Claude Code" },
+    at: Date.UTC(2025, 0, 1, 9, 5),
+    images: 0,
+    model: null,
+    passages: 1,
+    usage: null,
+    ...overrides,
+  };
+}
+
+export function voicePreview(
+  overrides: Partial<VoiceAnalysisPreview> = {}
+): VoiceAnalysisPreview {
+  return {
+    images: [],
+    material: "",
+    moments: 0,
+    passages: 0,
+    system: "",
+    textTokens: 0,
     ...overrides,
   };
 }

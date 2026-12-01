@@ -11,7 +11,6 @@ export interface CapturedScreen {
 const TIMEOUT_MS = 10_000;
 const MAX_WIDTH = 2400;
 const JPEG_QUALITY = 0.85;
-const MAX_PIXEL_RATIO = 2;
 
 function pageBackground(): string {
   for (const element of [document.documentElement, document.body]) {
@@ -27,7 +26,7 @@ function snapOptions(): SnapdomOptions {
   return {
     backgroundColor: pageBackground(),
     clip: "viewport",
-    dpr: Math.min(Math.max(devicePixelRatio || 1, 1), MAX_PIXEL_RATIO),
+    dpr: 1,
     embedFonts: true,
     exclude: [`[${WIDGET_MARKER}]`],
     fast: true,

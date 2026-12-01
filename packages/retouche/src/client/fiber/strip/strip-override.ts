@@ -7,11 +7,10 @@ import {
 import { flushSync } from "react-dom";
 
 import { WATCHED_GROUPS, type WatchedGroup } from "../../../rules/class-groups";
-import { classTokens } from "../../../rules/class-token";
-import { classNameSchema, styleSchema } from "../../../rules/find-overrides";
 import { renderUnrecorded } from "../../renders/record/render-recorder";
 import { firstHostNode, isProps } from "../react-fiber";
-import type { OverrideInstance, TypographyProps } from "../scan-overrides";
+import type { OverrideInstance } from "../scan-overrides";
+import { type PropsSwap, swapProps } from "./stripped-props";
 
 export const COMPUTED_PROPERTY: Record<WatchedGroup, string> = {
   "font-family": "font-family",
@@ -57,48 +56,15 @@ export function canStripOverride(instance: OverrideInstance): boolean {
   return clientFiber(instance) !== null && propsRenderer() !== null;
 }
 
-function removedTargets(instance: OverrideInstance) {
-  const tokens: string[] = [];
-  const properties: string[] = [];
-  for (const { target } of instance.overrides) {
-    if (target.kind === "class") {
-      tokens.push(target.token);
-    } else {
-      properties.push(target.property);
-    }
-  }
-  return { properties, tokens };
-}
-
-function propsSwap(instance: OverrideInstance, fiber: Fiber) {
-  const removed = removedTargets(instance);
+function propsSwap(instance: OverrideInstance, fiber: Fiber): PropsSwap {
   const latest = getLatestFiber(fiber).memoizedProps;
   // React detaches an unmounted fiber with null props, whatever bippy's type says.
-  const props: Props = isProps(latest) ? latest : {};
-  const className = classNameSchema.safeParse(props.className);
-  const style = styleSchema.safeParse(props.style);
-  const original: TypographyProps = {};
-  const stripped: TypographyProps = {};
-  if (className.success && removed.tokens.length > 0) {
-    original.className = className.data;
-    stripped.className = classTokens(className.data)
-      .filter((token) => !removed.tokens.includes(token))
-      .join(" ");
-  }
-  if (style.success && removed.properties.length > 0) {
-    original.style = props.style;
-    stripped.style = Object.fromEntries(
-      Object.entries(style.data).filter(
-        ([key]) => !removed.properties.includes(key)
-      )
-    );
-  }
-  return { original, stripped };
+  return swapProps(isProps(latest) ? latest : {}, instance.overrides);
 }
 
 interface PropsPatch {
   fiber: Fiber;
-  props: TypographyProps;
+  props: Props;
 }
 
 // Each overrideProps call copies memoizedProps: two calls in one flush drop the first.

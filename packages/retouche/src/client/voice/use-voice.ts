@@ -1,7 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import type { VoiceAgent } from "../../protocol";
+import {
+  type CatalogAgent,
+  VOICE_MAX_IMAGES,
+  type VoiceAgent,
+} from "../../protocol";
 import type { DevRouteState, RefreshRoute } from "../route/use-dev-route";
 import {
   type StoredPreference,
@@ -23,11 +27,14 @@ import {
 
 const DEFAULT_LANGUAGE = "en-US";
 const NO_AGENTS: VoiceAgent[] = [];
+const NO_CATALOG: CatalogAgent[] = [];
 
 const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
   fallback: {
     agent: null,
+    agentSettings: {},
     hearing: "browser",
+    images: VOICE_MAX_IMAGES,
     isLive: true,
     language:
       typeof navigator === "undefined"
@@ -39,7 +46,16 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
   kind: "local",
   schema: z.object({
     agent: z.string().nullable(),
+    agentSettings: z
+      .record(z.string(), z.record(z.string().min(1), z.string().min(1)))
+      .default({}),
     hearing: z.enum(HEARINGS).default("browser"),
+    images: z
+      .number()
+      .int()
+      .min(0)
+      .max(VOICE_MAX_IMAGES)
+      .default(VOICE_MAX_IMAGES),
     isLive: z.boolean(),
     language: z.string().min(1),
     transcriber: z.string().nullable().default(null),
@@ -49,6 +65,7 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
 const ROUTE_PROBLEMS: Partial<Record<DevRouteState["kind"], VoiceProblem>> = {
   missing: "route-missing",
   outdated: "route-outdated",
+  unpaired: "route-unpaired",
 };
 
 function blockerOf(
@@ -81,37 +98,62 @@ function useVoicePreferences(route: DevRouteState, isShown: boolean) {
   };
 }
 
-function useControllerLifecycle(
+function useControllerConfigured(
   controller: VoiceController,
-  settings: VoiceSettings,
-  isRouteReady: boolean
+  settings: VoiceSettings
 ): void {
   const { agents, components } = settings;
-  const { agent, hearing, isLive, language, transcriber } =
-    settings.preferences;
+  const {
+    agent,
+    agentSettings,
+    hearing,
+    images,
+    isLive,
+    language,
+    transcriber,
+  } = settings.preferences;
 
   useEffect(() => {
     controller.configure({
       agents,
       components,
-      preferences: { agent, hearing, isLive, language, transcriber },
+      preferences: {
+        agent,
+        agentSettings,
+        hearing,
+        images,
+        isLive,
+        language,
+        transcriber,
+      },
     });
   }, [
     agent,
+    agentSettings,
     agents,
     components,
     controller,
     hearing,
+    images,
     isLive,
     language,
     transcriber,
   ]);
+}
 
+function useControllerLifecycle(
+  controller: VoiceController,
+  settings: VoiceSettings,
+  route: DevRouteState
+): void {
+  useControllerConfigured(controller, settings);
+
+  const readyStatus = route.kind === "ready" ? route.status : null;
   useEffect(() => {
-    if (isRouteReady) {
+    if (readyStatus) {
       void controller.restore();
     }
-  }, [controller, isRouteReady]);
+  }, [controller, readyStatus]);
 
   useEffect(() => {
     controller.attach();
@@ -162,7 +204,7 @@ export function useVoice(options: {
   const settings = { agents: agents ?? NO_AGENTS, components, preferences };
   const { controller, sessionActions, state } = useVoiceController(settings);
   const blocker = blockerOf(isSupported, route);
-  useControllerLifecycle(controller, settings, route.kind === "ready");
+  useControllerLifecycle(controller, settings, route);
   const unlessBlocked = (action: () => void) => () => {
     if (blocker === null) {
       action();
@@ -185,11 +227,13 @@ export function useVoice(options: {
     isOffered,
     agents,
     analysis: state.analysis,
+    catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
     feed: controller.recorder.feed,
     follow: route.kind === "ready" ? route.status.follow : null,
     phase: state.phase,
     preferences,
     problem: blocker ?? state.problem,
+    run: controller.run,
     session: state.session,
     shotUrls: state.shotUrls,
   };

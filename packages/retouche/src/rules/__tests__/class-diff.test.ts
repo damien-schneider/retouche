@@ -7,7 +7,10 @@ import {
   NO_SHEET_GROUPS,
 } from "../find-overrides";
 
-const compiled = compileConfig({ components: ["Button"] });
+const compiled = compileConfig({
+  components: ["Button"],
+  props: { "_*": "condition", fz: "font-size", sx: "style" },
+});
 
 const sheetGroups = NO_SHEET_GROUPS;
 
@@ -23,8 +26,8 @@ const BUTTON_CLASSES = [
 describe("what a class override replaces", () => {
   it("pairs each override with the component class it beats", () => {
     const overrides = findOverrides(compiled, {
-      className: "font-bold md:text-xl text-lg",
       component: "Button",
+      props: { className: "font-bold md:text-xl text-lg" },
     });
     expect(
       propertyChanges({
@@ -56,8 +59,8 @@ describe("what a class override replaces", () => {
 
   it("shows nothing replaced when the component sets no such class", () => {
     const overrides = findOverrides(compiled, {
-      className: "font-bold",
       component: "Button",
+      props: { className: "font-bold" },
     });
     expect(
       propertyChanges({ componentClasses: ["px-4"], overrides, sheetGroups })
@@ -76,7 +79,7 @@ describe("what a stylesheet class override replaces", () => {
     };
     const overrides = findOverrides(
       compiled,
-      { className: "promo_title", component: "Button" },
+      { component: "Button", props: { className: "promo_title" } },
       styled
     );
     expect(
@@ -98,7 +101,7 @@ describe("what a stylesheet class override replaces", () => {
     };
     const overrides = findOverrides(
       compiled,
-      { className: "text-caption", component: "Button" },
+      { component: "Button", props: { className: "text-caption" } },
       scale
     );
     expect(
@@ -115,7 +118,7 @@ describe("what an inline style override replaces", () => {
   it("beats every class of its property", () => {
     const overrides = findOverrides(compiled, {
       component: "Button",
-      style: { fontSize: 18 },
+      props: { style: { fontSize: 18 } },
     });
     expect(
       propertyChanges({
@@ -131,6 +134,49 @@ describe("what an inline style override replaces", () => {
         removed: ["text-sm", "md:text-base"],
       },
     ]);
+  });
+
+  it("applies at rest when set through a prop, and not when set under a selector", () => {
+    const overrides = findOverrides(compiled, {
+      component: "Button",
+      props: { fz: "lg", sx: { "&:hover": { fontSize: 20 } } },
+    });
+    expect(
+      propertyChanges({
+        componentClasses: BUTTON_CLASSES,
+        overrides,
+        sheetGroups,
+      })
+    ).toStrictEqual([
+      {
+        added: ['fz="lg"'],
+        appliesAtRest: true,
+        group: "font-size",
+        removed: ["text-sm", "md:text-base"],
+      },
+      {
+        added: ["&:hover { fontSize: 20 }"],
+        appliesAtRest: false,
+        group: "font-size",
+        removed: [],
+      },
+    ]);
+  });
+});
+
+describe("an override set through a prop named after a condition", () => {
+  it("does not apply at rest", () => {
+    const overrides = findOverrides(compiled, {
+      component: "Button",
+      props: { _hover: { fontSize: 20 } },
+    });
+    expect(
+      propertyChanges({
+        componentClasses: BUTTON_CLASSES,
+        overrides,
+        sheetGroups,
+      })
+    ).toMatchObject([{ appliesAtRest: false, group: "font-size" }]);
   });
 });
 

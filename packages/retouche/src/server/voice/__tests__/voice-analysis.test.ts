@@ -5,25 +5,29 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import type {
-  BuiltInAgentId,
-  VoiceFigureUpload,
-  VoiceSession,
-} from "../../../protocol";
-import { createRouteHandler, type RouteHandler } from "../../handler";
-import { createRoute } from "../../next";
 import {
+  type BuiltInAgentId,
+  VOICE_MAX_IMAGES,
+  type VoiceFigureUpload,
+  type VoiceSession,
+} from "../../../protocol";
+import { createRoute } from "../../adapters/next";
+import type { RouteHandler } from "../../handler";
+import {
+  type AgentHandler,
+  agentHandler,
+  analyzedSession,
   claudeReply,
   codexReply,
   dataUrl,
   errorFrom,
-  type FakeAgent,
   type FakeReply,
   feedbackItem as item,
   JPEG_BYTES,
   mastracodeReply,
   PNG_BYTES,
   recordedSession,
+  refusalFrom,
   routeRequest,
   sessionFrom,
   sandboxEnv,
@@ -36,31 +40,8 @@ afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
 });
 
-const OVERRIDES: Record<BuiltInAgentId, string> = {
-  claude: "RETOUCHE_CLAUDE_PATH",
-  codex: "RETOUCHE_CODEX_PATH",
-  mastracode: "RETOUCHE_MASTRACODE_PATH",
-};
-
-let agentCount = 0;
-
-interface AgentHandler {
-  fake: FakeAgent;
-  handler: RouteHandler;
-}
-
 function handlerWith(agent: BuiltInAgentId, reply: FakeReply): AgentHandler {
-  agentCount += 1;
-  const fake = writeFakeAgent(sandbox, `${agent}-${agentCount}`, reply);
-  const handler = createRouteHandler(
-    { root: sandbox },
-    {
-      ...sandboxEnv(sandbox),
-      PATH: process.env.PATH ?? "",
-      [OVERRIDES[agent]]: fake.path,
-    }
-  );
-  return { fake, handler };
+  return agentHandler(sandbox, agent, reply);
 }
 
 async function analyze(
@@ -68,8 +49,14 @@ async function analyze(
   session: string,
   agent: string
 ): Promise<VoiceSession> {
-  return await sessionFrom(
-    await handler(routeRequest("/voice/analysis", { agent, session }))
+  return await analyzedSession(
+    await handler(
+      routeRequest("/voice/analysis", {
+        agent,
+        images: VOICE_MAX_IMAGES,
+        session,
+      })
+    )
   );
 }
 
@@ -140,9 +127,9 @@ describe("voice analysis with mastra code", () => {
       stdout: [
         JSON.stringify({
           error: { message: "Model quota exhausted", name: "Error" },
-          exitCode: 1,
           status: "error",
           text: "",
+          type: "result",
         }),
       ],
     });
@@ -320,20 +307,26 @@ describe("voice analysis refusals", () => {
     const { handler } = handlerWith("claude", claudeReply({ items: [] }));
     const { id } = await recordedSession(handler);
     const response = await handler(
-      routeRequest("/voice/analysis", { agent: "codex", session: id })
+      routeRequest("/voice/analysis", {
+        agent: "codex",
+        images: VOICE_MAX_IMAGES,
+        session: id,
+      })
     );
-    expect(response.status).toBe(400);
-    await expect(errorFrom(response)).resolves.toContain("Codex");
+    await expect(refusalFrom(response, 400)).resolves.toContain("Codex");
   });
 
   it("refuses an agent nobody set up, naming it", async () => {
     const { handler } = handlerWith("claude", claudeReply({ items: [] }));
     const { id } = await recordedSession(handler);
     const response = await handler(
-      routeRequest("/voice/analysis", { agent: "gemini", session: id })
+      routeRequest("/voice/analysis", {
+        agent: "gemini",
+        images: VOICE_MAX_IMAGES,
+        session: id,
+      })
     );
-    expect(response.status).toBe(400);
-    await expect(errorFrom(response)).resolves.toContain("gemini");
+    await expect(refusalFrom(response, 400)).resolves.toContain("gemini");
   });
 });
 

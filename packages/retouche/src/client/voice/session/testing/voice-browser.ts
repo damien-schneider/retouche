@@ -12,12 +12,18 @@ interface HeardLine {
   text: string;
 }
 
+interface FakeTrack extends EventTarget {
+  isLive: boolean;
+  stop: () => void;
+}
+
 const microphone = {
   isActivated: false,
   isDenied: false,
   loudness: 0,
+  prompt: Promise.resolve(null),
   said: new Array<string>(),
-  tracks: new Array<EventTarget>(),
+  tracks: new Array<FakeTrack>(),
 };
 const recognitions: FakeRecognition[] = [];
 const installs: (() => void)[] = [];
@@ -175,6 +181,18 @@ export function denyMicrophone(): void {
   microphone.isDenied = true;
 }
 
+export function holdMicrophone(): () => void {
+  const prompt = Promise.withResolvers<null>();
+  microphone.prompt = prompt.promise;
+  return () => {
+    prompt.resolve(null);
+  };
+}
+
+export function isMicrophoneOpen(): boolean {
+  return microphone.tracks.some(({ isLive }) => isLive);
+}
+
 function fakeWorkletNode() {
   return {
     port: Object.assign(new EventTarget(), {
@@ -209,11 +227,16 @@ function fakeAudioContext() {
 }
 
 async function getUserMedia() {
-  await Promise.resolve();
+  await microphone.prompt;
   if (microphone.isDenied) {
     throw new DOMException("Permission denied", "NotAllowedError");
   }
-  const track = Object.assign(new EventTarget(), { stop: () => null });
+  const track: FakeTrack = Object.assign(new EventTarget(), {
+    isLive: true,
+    stop: () => {
+      track.isLive = false;
+    },
+  });
   microphone.tracks.push(track);
   return { getTracks: () => [track] };
 }
@@ -222,6 +245,7 @@ export function fakeVoiceBrowser(): void {
   microphone.isDenied = false;
   microphone.isActivated = false;
   microphone.loudness = 0;
+  microphone.prompt = Promise.resolve(null);
   microphone.tracks = [];
   microphone.said = [];
   recognitions.length = 0;

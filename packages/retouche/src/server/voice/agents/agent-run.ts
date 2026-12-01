@@ -4,21 +4,29 @@ import { join } from "node:path";
 
 import type { z } from "zod";
 
+import type { VoiceUsage } from "../../../protocol";
+import type { VoiceRunStep } from "../../../voice/analysis-wire";
 import type { RouteEnv } from "../../options";
-import { type AgentPrompt, unreadableAnswer } from "./agent-backend";
+import {
+  type AgentPrompt,
+  type ChosenSettings,
+  unreadableAnswer,
+} from "./agent-backend";
 import type { RegisteredAgent } from "./agent-registry";
 
 export interface AgentCall<T> {
   agent: RegisteredAgent;
   env: RouteEnv;
+  onStep: (step: VoiceRunStep) => void;
   output: z.ZodType<T>;
   prompt: AgentPrompt;
+  settings: ChosenSettings;
   signal: AbortSignal;
 }
 
 export type AgentOutcome<T> =
-  | { ok: true; value: T }
-  | { error: string; ok: false };
+  | { ok: true; usage: VoiceUsage | null; value: T }
+  | { error: string; ok: false; usage: VoiceUsage | null };
 
 export async function runAgent<T>(
   call: AgentCall<T>
@@ -27,7 +35,9 @@ export async function runAgent<T>(
   try {
     const reply = await call.agent.backend.run({
       env: call.env,
+      onStep: call.onStep,
       prompt: call.prompt,
+      settings: call.settings,
       signal: call.signal,
       workdir,
     });
@@ -35,9 +45,10 @@ export async function runAgent<T>(
       return reply;
     }
     const parsed = call.output.safeParse(reply.output);
+    const { usage } = reply;
     return parsed.success
-      ? { ok: true, value: parsed.data }
-      : { error: unreadableAnswer(call.agent.agent.name), ok: false };
+      ? { ok: true, usage, value: parsed.data }
+      : { error: unreadableAnswer(call.agent.agent.name), ok: false, usage };
   } finally {
     await rm(workdir, { force: true, recursive: true });
   }

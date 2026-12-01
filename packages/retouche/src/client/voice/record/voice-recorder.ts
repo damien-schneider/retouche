@@ -154,7 +154,7 @@ export class VoiceRecorder {
     this.#speech = SOURCES[opening.hearing]({
       events: this.#speechEvents,
       install,
-      level: () => this.feed.read().level,
+      level: () => this.#meter?.read() ?? 0,
       phrases: this.#phrases,
       stream: mic.meter.stream,
       transcriber: opening.transcriber,

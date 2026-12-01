@@ -28,6 +28,24 @@ function giveEachTestAFreshPageLoad() {
   internals.recentlyCreatedOwnerStacks = 0;
 }
 
+function showModal(this: HTMLDialogElement): void {
+  this.open = true;
+}
+
+function closeDialog(this: HTMLDialogElement): void {
+  if (this.open) {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  }
+}
+
+if (
+  "HTMLDialogElement" in globalThis &&
+  !("showModal" in HTMLDialogElement.prototype)
+) {
+  Object.assign(HTMLDialogElement.prototype, { close: closeDialog, showModal });
+}
+
 beforeEach(() => {
   stubSystemTheme("light");
   giveEachTestAFreshPageLoad();

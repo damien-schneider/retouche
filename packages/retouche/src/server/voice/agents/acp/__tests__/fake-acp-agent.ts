@@ -9,15 +9,20 @@ export const FAKE_AGENT_NAME = "Fake Agent";
 
 export type FakeFlag =
   | "--auth"
+  | "--config-options"
   | "--crash"
   | "--hang"
   | "--ignore-term"
   | "--image-prompts"
   | "--only-allow"
+  | "--model"
   | "--modes"
   | "--permission"
   | "--refuse"
-  | "--straggler";
+  | "--straggler"
+  | "--tool-calls"
+  | "--usage"
+  | "--write-modes";
 
 const SCRIPT = String.raw`
 const fs = require("node:fs");
@@ -31,7 +36,8 @@ const chunk = (text) => update({ sessionUpdate: "agent_message_chunk", content: 
 let promptId = null;
 let nextId = 100;
 const waiting = new Map();
-const finish = (stopReason) => send({ id: promptId, result: { stopReason } });
+const usage = { inputTokens: 1200, outputTokens: 300, cachedReadTokens: 800, totalTokens: 1500 };
+const finish = (stopReason) => send({ id: promptId, result: has("--usage") ? { stopReason, usage } : { stopReason } });
 const ask = (method, params) => {
   let resolve;
   const promise = new Promise((settle) => { resolve = settle; });
@@ -40,13 +46,28 @@ const ask = (method, params) => {
   send({ id, method, params });
   return promise;
 };
+function runTools() {
+  update({ sessionUpdate: "tool_call", toolCallId: "read-1", title: "Read src/app.tsx", kind: "read", status: "pending" });
+  update({ sessionUpdate: "tool_call_update", toolCallId: "read-1", status: "in_progress" });
+  update({ sessionUpdate: "tool_call_update", toolCallId: "read-1", content: [] });
+  update({ sessionUpdate: "tool_call_update", toolCallId: "read-1", status: "completed" });
+  update({ sessionUpdate: "tool_call", toolCallId: "grep-1", title: "rg Obs", kind: "search", status: "in_progress" });
+  update({ sessionUpdate: "tool_call_update", toolCallId: "grep-1", status: "failed" });
+}
 function answer() {
+  if (has("--tool-calls")) {
+    runTools();
+  }
   update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "I think {not this}" } });
   update({ sessionUpdate: "plan", entries: [{ content: "{plan}", priority: "high", status: "pending" }] });
   const reply = process.env.FAKE_ACP_REPLY ?? "";
   const middle = Math.floor(reply.length / 2);
   chunk("Here it is: " + reply.slice(0, middle));
   chunk(reply.slice(middle) + " Done.");
+  if (has("--usage")) {
+    update({ sessionUpdate: "usage_update", used: 48000, size: 200000, cost: { amount: 0.004, currency: "USD" } });
+    update({ sessionUpdate: "usage_update", used: 52000, size: 200000, cost: { amount: 0.0123, currency: "USD" } });
+  }
   finish(has("--refuse") ? "refusal" : "end_turn");
 }
 const permissionOptions = has("--only-allow")
@@ -84,6 +105,21 @@ async function prompt() {
   }
   answer();
 }
+const state = { mode: "code", model: "fake-small", effort: "medium" };
+const select = (id, name, category, options) => ({ id, name, category, type: "select", currentValue: state[id], options });
+const configOptions = () => [
+  select("mode", "Mode", "mode", [{ value: "code", name: "Code" }, { value: "read-only", name: "Read only" }]),
+  select("model", "Model", "model", [
+    { group: "fast", name: "Fast", options: [{ value: "fake-small", name: "Fake Small", description: "Quick answers" }] },
+    { group: "smart", name: "Smart", options: [{ value: "fake-large", name: "Fake Large" }] },
+  ]),
+  select("effort", "Effort", "thought_level", [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" }]),
+  { id: "web", name: "Web search", type: "boolean", currentValue: false },
+];
+const modesOf = () => has("--write-modes")
+  ? { currentModeId: "code", availableModes: [{ id: "code", name: "Code" }, { id: "architect", name: "Architect" }] }
+  : { currentModeId: "build", availableModes: [{ id: "build", name: "Build" }, { id: "ask", name: "Ask" }] };
+const models = { currentModelId: "fake-model-1", availableModels: [{ modelId: "fake-model-1", name: "Fake" }, { modelId: "fake-model-2", name: "Fake Large" }] };
 const handlers = {
   initialize: (message) => send({ id: message.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: has("--image-prompts") } }, authMethods: [] } }),
   "session/new": (message) => {
@@ -91,10 +127,15 @@ const handlers = {
       send({ id: message.id, error: { code: -32000, message: "Authentication required" } });
       return;
     }
-    const modes = { currentModeId: "build", availableModes: [{ id: "build", name: "Build" }, { id: "ask", name: "Ask" }] };
-    send({ id: message.id, result: has("--modes") ? { sessionId: "s1", modes } : { sessionId: "s1" } });
+    const legacy = { ...((has("--modes") || has("--write-modes")) && { modes: modesOf() }), ...(has("--model") && { models }) };
+    send({ id: message.id, result: { sessionId: "s1", ...legacy, ...(has("--config-options") && { configOptions: configOptions() }) } });
   },
   "session/set_mode": (message) => send({ id: message.id, result: {} }),
+  "session/set_model": (message) => send({ id: message.id, result: {} }),
+  "session/set_config_option": (message) => {
+    state[message.params.configId] = message.params.value;
+    send({ id: message.id, result: { configOptions: configOptions() } });
+  },
   "session/prompt": (message) => { promptId = message.id; void prompt(); },
   "session/cancel": () => finish("cancelled"),
 };

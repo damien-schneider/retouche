@@ -59,11 +59,11 @@ function stringList(values: string[]): string {
   return `[${values.map((value) => JSON.stringify(value)).join(", ")}]`;
 }
 
-function styleProperties(instance: OverrideInstance): string[] {
+function propertiesBeyondClasses(instance: OverrideInstance): string[] {
   return [
     ...new Set(
       instance.overrides.flatMap(({ groups, target }) =>
-        target.kind === "style" ? groups : []
+        target.kind === "class" ? [] : groups
       )
     ),
   ];
@@ -73,7 +73,7 @@ export function allowEntryOf(instance: OverrideInstance): string {
   const classes = instance.overrides.flatMap(({ target }) =>
     target.kind === "class" ? [parseClassToken(target.token).utility] : []
   );
-  const properties = styleProperties(instance);
+  const properties = propertiesBeyondClasses(instance);
   const fields = [
     `component: ${JSON.stringify(instance.component)}`,
     classes.length > 0 ? `classes: ${stringList([...new Set(classes)])}` : "",
@@ -87,10 +87,10 @@ export function allowEntryOf(instance: OverrideInstance): string {
 }
 
 function allowScope(instance: OverrideInstance): string {
-  const properties = styleProperties(instance);
+  const properties = propertiesBeyondClasses(instance);
   const scope = `The entry applies to every <${instance.component}>, not only this call site.`;
   return properties.length > 0
-    ? `${scope} Its \`properties\` let through every ${properties.join(", ")} override on <${instance.component}>, by class or inline style.`
+    ? `${scope} Its \`properties\` let through every ${properties.join(", ")} override on <${instance.component}>, by class, style or prop.`
     : scope;
 }
 
@@ -99,7 +99,7 @@ export function existingVariantPrompt(facts: OverrideFacts): string {
   return [
     ...factLines(facts),
     "",
-    `This override is not wanted. Remove the overriding className/style tokens from the call site and reach the design through a variant or prop <${component}> already has. If none fits, stop and say which comes closest. Leave <${component}> and retouche.config.ts unchanged.`,
+    `This override is not wanted. Remove the overriding classes, styles or props listed above from the call site and reach the design through a variant or prop <${component}> already has. If none fits, stop and say which comes closest. Leave <${component}> and retouche.config.ts unchanged.`,
   ].join("\n");
 }
 
@@ -108,7 +108,7 @@ export function newVariantPrompt(facts: OverrideFacts): string {
   return [
     ...factLines(facts),
     "",
-    `<${component}> has no variant for this design yet. Add one to <${component}> that carries the overriding styles, named for its role rather than its values. Then use it at the call site in place of the overriding className/style tokens. Leave retouche.config.ts unchanged.`,
+    `<${component}> has no variant for this design yet. Add one to <${component}> that carries the overriding styles, named for its role rather than its values. Then use it at the call site in place of the overriding classes, styles or props listed above. Leave retouche.config.ts unchanged.`,
   ].join("\n");
 }
 

@@ -1,7 +1,7 @@
-import { createProcessRouteHandler, type RouteHandler } from "./handler";
-import type { ServerOptions } from "./options";
+import { createProcessRouteHandler, type RouteHandler } from "../handler";
+import type { ServerOptions } from "../options";
 
-export type { ServerOptions } from "./options";
+export type { ServerOptions } from "../options";
 
 export interface NextRoute {
   GET: RouteHandler;

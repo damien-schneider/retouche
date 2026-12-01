@@ -9,12 +9,12 @@ import {
 
 import { z } from "zod";
 
+import { isLoopbackHostname } from "../../host/loopback-host";
 import {
   type PairToken,
   REQUEST_HEADER,
   type UnpairedBody,
 } from "../../protocol";
-import { isLoopbackHostname } from "./request-guard";
 
 interface Pairing {
   port: number;
@@ -81,24 +81,28 @@ function answerPair(
     .end(JSON.stringify(body));
 }
 
-async function listen(allowedHosts: ReadonlySet<string>): Promise<Pairing> {
+async function listen(listener: PairListener): Promise<Pairing> {
   const token = randomBytes(32).toString("base64url");
   const server = createServer((request, response) => {
     answerPair(
-      { allowedHosts, port: portOf(server), token },
+      { allowedHosts: listener.allowedHosts, port: portOf(server), token },
       request,
       response
     );
   });
   server.listen(0, LISTEN_HOST);
   await once(server, "listening");
+  server.on("error", () => {
+    listener.pairing = null;
+    server.close();
+  });
   server.unref();
   return { port: portOf(server), token };
 }
 
 async function startListening(listener: PairListener): Promise<Pairing> {
   try {
-    return await listen(listener.allowedHosts);
+    return await listen(listener);
   } catch (error) {
     listener.pairing = null;
     throw error;

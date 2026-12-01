@@ -1,0 +1,307 @@
+import { once } from "node:events";
+// @vitest-environment node
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import {
+  type CatalogAgent,
+  ENDPOINTS,
+  type RouteStatus,
+  statusSchema,
+} from "../../../../../protocol";
+import { agentSettingsSchema } from "../../../../../voice/analysis-wire";
+import { createRouteHandler, type RouteHandler } from "../../../../handler";
+import { routeRequest, VOICE_STATUS } from "../../../__tests__/voice-fixture";
+import { fakeAcpAgent } from "../../acp/__tests__/fake-acp-agent";
+
+const sandbox = mkdtempSync(join(tmpdir(), "retouche-registry-"));
+const fake = fakeAcpAgent(sandbox, ["--config-options"]);
+const PLATFORMS = [
+  "darwin-aarch64",
+  "darwin-x86_64",
+  "linux-aarch64",
+  "linux-x86_64",
+  "windows-x86_64",
+];
+
+function everywhere(cmd: string) {
+  return Object.fromEntries(
+    PLATFORMS.map((platform) => [
+      platform,
+      { archive: "https://example.com/agent.tar.gz", cmd },
+    ])
+  );
+}
+
+const BINNY = {
+  description: "Ships as a binary",
+  distribution: { binary: everywhere("./binny") },
+  id: "binny",
+  name: "Binny",
+  version: "1.0.0",
+  website: "https://binny.example",
+};
+
+const REGISTRY = {
+  agents: [
+    {
+      description: "Claude through ACP",
+      distribution: {
+        binary: everywhere("./claude-agent-acp"),
+        npx: { package: "@agentclientprotocol/claude-agent-acp@0.1.0" },
+      },
+      id: "claude-acp",
+      name: "Claude Agent",
+    },
+    {
+      description: "Codex through ACP",
+      distribution: {
+        npx: { package: "@agentclientprotocol/codex-acp@2.0.0" },
+      },
+      id: "codex-acp",
+      name: "Codex CLI",
+    },
+    {
+      description: "Watches the code",
+      distribution: { npx: { args: ["--acp"], package: "lookout-cli@1.0.0" } },
+      id: "lookout",
+      name: "Lookout",
+      repository: "https://github.com/example/lookout",
+    },
+    {
+      description: "Edits the code",
+      distribution: { npx: { package: "@fake-org/zed-agent@2.0.0" } },
+      id: "zed-agent",
+      name: "Zed Agent",
+      website: "ftp://zed.example",
+    },
+    BINNY,
+    {
+      description: "Python only",
+      distribution: { uvx: { package: "snake-acp" } },
+      id: "snake",
+      name: "Snake",
+    },
+    { id: "broken" },
+  ],
+  version: "1.0.0",
+};
+
+let hits = 0;
+const server = createServer((_request, response) => {
+  hits += 1;
+  response.setHeader("content-type", "application/json");
+  response.end(JSON.stringify(REGISTRY));
+});
+let registryUrl = "";
+
+beforeAll(async () => {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = z.object({ port: z.number() }).parse(server.address());
+  registryUrl = `http://127.0.0.1:${port}/registry.json`;
+});
+
+afterAll(() => {
+  server.close();
+  rmSync(sandbox, { force: true, recursive: true });
+});
+
+interface Machine {
+  bin: string;
+  data: string;
+  env: Record<string, string>;
+}
+
+function machine(registry?: string): Machine {
+  const folder = mkdtempSync(join(sandbox, "machine-"));
+  const bin = join(folder, "bin");
+  mkdirSync(bin);
+  const missing = join(folder, "missing-agent");
+  const data = join(folder, "data");
+  return {
+    bin,
+    data,
+    env: {
+      HOME: join(folder, "home"),
+      PATH: bin,
+      RETOUCHE_ACP_REGISTRY: registry ?? registryUrl,
+      RETOUCHE_CODEX_PATH: missing,
+      RETOUCHE_MASTRACODE_PATH: missing,
+      XDG_DATA_HOME: data,
+    },
+  };
+}
+
+function writeAgentScript(path: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const launch = [process.execPath, ...fake.config.args]
+    .map((arg) => `'${arg}'`)
+    .join(" ");
+  writeFileSync(path, `#!/bin/sh\nexec ${launch} "$@"\n`, { mode: 0o755 });
+}
+
+function installPackage(
+  { bin }: Machine,
+  { command, packageName }: { command: string; packageName: string }
+): void {
+  const target = join(bin, "..", "lib", "node_modules", packageName, "bin.sh");
+  writeAgentScript(target);
+  symlinkSync(target, join(bin, command));
+}
+
+function handlerOn({ env }: Machine): RouteHandler {
+  return createRouteHandler({ root: sandbox }, env);
+}
+
+async function statusOf(handler: RouteHandler): Promise<RouteStatus> {
+  const response = await handler(routeRequest(VOICE_STATUS));
+  return statusSchema.parse(await response.json());
+}
+
+async function catalogOnceFetched(
+  handler: RouteHandler
+): Promise<CatalogAgent[]> {
+  return await vi.waitFor(
+    async () => {
+      const { catalog } = await statusOf(handler);
+      expect(catalog).not.toStrictEqual([]);
+      return catalog;
+    },
+    { timeout: 5000 }
+  );
+}
+
+async function settingsOf(handler: RouteHandler, agent: string) {
+  const response = await handler(
+    routeRequest(`${ENDPOINTS.voiceAgent}?agent=${agent}`)
+  );
+  return agentSettingsSchema.parse(await response.json());
+}
+
+describe("registry agents not installed here", () => {
+  it("lists the agents not installed here, with how to install them", async () => {
+    const here = machine();
+    writeAgentScript(join(here.bin, "zed-agent"));
+    installPackage(here, { command: "lookout", packageName: "lookout-cli" });
+
+    const catalog = await catalogOnceFetched(handlerOn(here));
+
+    expect(catalog).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          adapterFor: null,
+          id: "zed-agent",
+          install: "npm install -g @fake-org/zed-agent",
+          url: null,
+        }),
+        expect.objectContaining({
+          id: "binny",
+          install: null,
+          url: "https://binny.example",
+        }),
+        expect.objectContaining({ adapterFor: "claude", id: "claude-acp" }),
+        expect.objectContaining({ adapterFor: "codex", id: "codex-acp" }),
+      ])
+    );
+    const listed = catalog.map(({ id }) => id);
+    for (const absent of ["lookout", "snake", "broken"]) {
+      expect(listed).not.toContain(absent);
+    }
+  });
+});
+
+describe("registry agents installed here", () => {
+  it("runs an installed registry agent, with the settings it offers", async () => {
+    const here = machine();
+    installPackage(here, { command: "lookout", packageName: "lookout-cli" });
+    const handler = handlerOn(here);
+
+    await catalogOnceFetched(handler);
+    const { agents } = await statusOf(handler);
+
+    expect(agents).toContainEqual(
+      expect.objectContaining({
+        hasSettings: true,
+        id: "lookout",
+        name: "Lookout",
+      })
+    );
+    const settings = await settingsOf(handler, "lookout");
+    expect(settings).toMatchObject({
+      kind: "ready",
+      settings: [{ category: "model" }, { category: "thought_level" }],
+    });
+  });
+
+  it("runs Claude Code through its ACP adapter once the adapter is installed", async () => {
+    const here = machine();
+    installPackage(here, {
+      command: "claude-agent-acp",
+      packageName: join("@agentclientprotocol", "claude-agent-acp"),
+    });
+    const handler = handlerOn(here);
+
+    const catalog = await catalogOnceFetched(handler);
+    const { agents } = await statusOf(handler);
+
+    expect(agents).toContainEqual(
+      expect.objectContaining({ hasSettings: true, id: "claude" })
+    );
+    expect(agents.map(({ id }) => id)).not.toContain("claude-acp");
+    expect(catalog.map(({ id }) => id)).not.toContain("claude-acp");
+    const settings = await settingsOf(handler, "claude");
+    expect(settings).toMatchObject({
+      kind: "ready",
+      settings: [{ category: "model" }, { category: "thought_level" }],
+    });
+  });
+});
+
+describe("the registry kept between runs", () => {
+  it("asks the registry at most once a day, keeping what it got", async () => {
+    const here = machine();
+    const before = hits;
+    await catalogOnceFetched(handlerOn(here));
+    await catalogOnceFetched(handlerOn(here));
+
+    expect(hits).toBe(before + 1);
+  });
+
+  it("keeps the last registry it got while offline", async () => {
+    const here = machine("http://127.0.0.1:9/registry.json");
+    const cache = join(here.data, "retouche", "acp-registry.json");
+    mkdirSync(dirname(cache), { recursive: true });
+    writeFileSync(
+      cache,
+      JSON.stringify({ fetchedAt: 0, registry: { agents: [BINNY] } })
+    );
+
+    const catalog = await catalogOnceFetched(handlerOn(here));
+
+    expect(catalog.map(({ id }) => id)).toStrictEqual(["binny"]);
+  });
+
+  it("lists nothing from the registry when turned off", async () => {
+    const here = machine("off");
+    const before = hits;
+
+    const { catalog } = await statusOf(handlerOn(here));
+
+    expect(catalog).toStrictEqual([]);
+    expect(hits).toBe(before);
+    expect(existsSync(join(here.data, "retouche"))).toBeFalsy();
+  });
+});
