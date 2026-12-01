@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { REQUEST_HEADER, ROUTE_BASE, statusSchema } from "../../protocol";
-import { retouche } from "../vite";
+import { retouche } from "../adapters/vite";
 import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
 

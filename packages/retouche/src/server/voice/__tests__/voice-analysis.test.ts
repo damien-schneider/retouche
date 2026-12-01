@@ -11,8 +11,8 @@ import {
   type VoiceFigureUpload,
   type VoiceSession,
 } from "../../../protocol";
+import { createRoute } from "../../adapters/next";
 import type { RouteHandler } from "../../handler";
-import { createRoute } from "../../next";
 import {
   type AgentHandler,
   agentHandler,

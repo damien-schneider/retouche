@@ -16,8 +16,8 @@ import {
 } from "vitest";
 
 import { REQUEST_HEADER, ROUTE_BASE } from "../../protocol";
+import { createRoute } from "../adapters/next";
 import { createRouteHandler } from "../handler";
-import { createRoute } from "../next";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const ORIGIN = "http://localhost:3000";

@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { deferred } from "./deferred";
-import { errorResponse } from "./json-response";
-import { BODY_LIMIT_ERROR, MAX_BODY_BYTES } from "./request-body";
+import { deferred } from "../deferred";
+import { errorResponse } from "../json-response";
+import { BODY_LIMIT_ERROR, MAX_BODY_BYTES } from "../request-body";
 
 type NodeRequest = IncomingMessage & { originalUrl?: string | undefined };
 

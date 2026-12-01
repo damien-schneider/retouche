@@ -2,14 +2,14 @@ import type { ServerResponse } from "node:http";
 
 import { type Connect, loadEnv, type Plugin } from "vite";
 
-import { isLoopbackAddress } from "../host/loopback-host";
-import { ROUTE_BASE } from "../protocol";
-import { createRouteHandler, type RouteHandler } from "./handler";
-import { errorResponse } from "./json-response";
+import { isLoopbackAddress } from "../../host/loopback-host";
+import { ROUTE_BASE } from "../../protocol";
+import { createRouteHandler, type RouteHandler } from "../handler";
+import { errorResponse } from "../json-response";
+import { appEnvs, type ServerOptions } from "../options";
 import { sendWebResponse, toWebRequest } from "./node-http";
-import { appEnvs, type ServerOptions } from "./options";
 
-export type { ServerOptions } from "./options";
+export type { ServerOptions } from "../options";
 
 interface Exchange {
   next: Connect.NextFunction;
