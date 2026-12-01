@@ -6,11 +6,11 @@ import { AimLabel } from "../../picker/pick-layer";
 import { useLive } from "../view/live/live-values";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "../voice";
 import { useHeldSpace } from "./use-held-space";
-import { RecordWave } from "./wave/record-wave";
+import { RecordWave, type WaveState } from "./wave/record-wave";
 
-const PAGE_WAVES: Record<RecorderPhase, "launched" | "waiting" | null> = {
-  idle: null,
-  paused: null,
+const PAGE_WAVES: Record<RecorderPhase, WaveState> = {
+  idle: "ending",
+  paused: "ending",
   recording: "launched",
   starting: "waiting",
 };
@@ -33,8 +33,8 @@ export function VoicePageLayer({ voice }: { voice: Voice }) {
           tone="override"
         />
       </div>
-      {wave !== null && voice.recordStarts > 0 && (
-        <RecordWave isLaunched={wave === "launched"} key={voice.recordStarts} />
+      {voice.recordStarts > 0 && (
+        <RecordWave key={voice.recordStarts} state={wave} />
       )}
     </>
   );

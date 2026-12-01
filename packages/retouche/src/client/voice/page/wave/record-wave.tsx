@@ -23,14 +23,23 @@ export function originOf(canvas: HTMLCanvasElement): Point {
   return { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
 }
 
-export function RecordWave({ isLaunched }: { isLaunched: boolean }) {
-  const [isPlayed, setIsPlayed] = useState(false);
+export function cornerOf(canvas: HTMLCanvasElement): number {
+  const stage = canvas.closest(".dt")?.querySelector(".dt-stage");
+  return stage
+    ? Number.parseFloat(getComputedStyle(stage).getPropertyValue("--r")) || 0
+    : 0;
+}
+
+export type WaveState = "ending" | "launched" | "waiting";
+
+export function RecordWave({ state }: { state: WaveState }) {
+  const [isPlayed, setIsPlayed] = useState(state === "ending");
   const armed = useRef<ArmedWave | null>(null);
   useEffect(() => {
-    if (isLaunched) {
+    if (state === "launched") {
       armed.current?.launch();
     }
-  }, [isLaunched]);
+  }, [state]);
   if (isPlayed || matchMedia(REDUCED_MOTION).matches) {
     return null;
   }
@@ -38,6 +47,12 @@ export function RecordWave({ isLaunched }: { isLaunched: boolean }) {
     <canvas
       aria-hidden="true"
       className="dt-voice-wave"
+      data-ending={state === "ending"}
+      onTransitionEnd={(event) => {
+        if (state === "ending" && event.target === event.currentTarget) {
+          setIsPlayed(true);
+        }
+      }}
       ref={(canvas) => {
         if (!canvas) {
           return;
@@ -51,7 +66,7 @@ export function RecordWave({ isLaunched }: { isLaunched: boolean }) {
           },
           origin: () => originOf(canvas),
           speed: 1,
-          tuning: WAVE_TUNING,
+          tuning: { ...WAVE_TUNING, cornerRadius: cornerOf(canvas) },
         });
         armed.current = wave;
         return () => {

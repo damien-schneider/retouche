@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { STOP_NAME, VoiceComposer } from "../../view/composer/voice-composer";
 import { fakeVoice } from "../../view/voice-fixture";
 import { VoiceToggle } from "../../voice-toggle";
-import { originOf } from "./record-wave";
+import { cornerOf, originOf } from "./record-wave";
 
 afterEach(() => {
   cleanup();
@@ -39,5 +39,24 @@ describe("where the recording wave is born", () => {
     const canvas = container.querySelector("canvas");
 
     expect(canvas && originOf(canvas)).toStrictEqual({ x: 210, y: 818 });
+  });
+});
+
+describe("the page's corner the wave runs along", () => {
+  it("follows the corner the overlay rounds the page with", () => {
+    const { container } = render(
+      <div className="dt">
+        <div
+          className="dt-stage"
+          ref={(stage) => {
+            stage?.style.setProperty("--r", "32px");
+          }}
+        />
+        <canvas />
+      </div>
+    );
+    const canvas = container.querySelector("canvas");
+
+    expect(canvas && cornerOf(canvas)).toBe(32);
   });
 });

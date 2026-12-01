@@ -1,12 +1,11 @@
 import type { Point, Viewport } from "../../../surface/dock-geometry";
-import { renderViewport } from "../../record/screens/snapdom-capture";
 import {
   createWaveRenderer,
-  type PageView,
   type WaveRenderer,
+  type WaveScene,
 } from "./gl/wave-gl";
 import type { WaveTones } from "./gl/wave-palette";
-import { type Movers, trackMovers } from "./movers/wave-movers";
+import type { Movers } from "./movers/wave-movers";
 import {
   type FrameBox,
   frameCorners,
@@ -14,6 +13,7 @@ import {
   waveFrame,
   waveMs,
 } from "./wave-motion";
+import { type PageShot, pageTake, pageView } from "./wave-page";
 import type { WaveTuning } from "./wave-tuning";
 
 export interface WaveOptions {
@@ -29,19 +29,13 @@ export interface ArmedWave {
   stop: () => void;
 }
 
-interface PageCapture {
-  arrivedAt: number;
-  scroll: Point;
-}
-
 interface PageState {
-  capture: PageCapture | null;
   isOver: boolean;
+  shot: PageShot | null;
 }
 
 const MAX_PIXELS = 1_600_000;
-const PAGE_WAIT_MS = 400;
-const PAGE_FADE_MS = 150;
+const READY_WAIT_MS = 500;
 
 export function tonesOf(canvas: HTMLCanvasElement): WaveTones | null {
   const style = getComputedStyle(canvas);
@@ -74,37 +68,6 @@ function pageFrame(screen: Viewport): FrameBox {
   };
 }
 
-async function capturePage(
-  renderer: WaveRenderer,
-  movers: Movers,
-  state: PageState
-) {
-  const scroll = { x: scrollX, y: scrollY };
-  const page = await renderViewport({
-    dpr: 1,
-    isYielding: true,
-    skip: movers.isMoving,
-  });
-  if (page && !state.isOver) {
-    renderer.showPage(page);
-    state.capture = { arrivedAt: performance.now(), scroll };
-  }
-}
-
-function pageView(state: PageState, now: number): PageView {
-  const { capture } = state;
-  if (!capture) {
-    return { mix: 0, shift: { x: 0, y: 0 } };
-  }
-  return {
-    mix: Math.min((now - capture.arrivedAt) / PAGE_FADE_MS, 1),
-    shift: {
-      x: scrollX - capture.scroll.x,
-      y: scrollY - capture.scroll.y,
-    },
-  };
-}
-
 function keptHoles(kept: Element[], movers: Movers, into: Float32Array) {
   let count = 0;
   for (const element of kept) {
@@ -118,12 +81,27 @@ function keptHoles(kept: Element[], movers: Movers, into: Float32Array) {
 }
 
 interface Stage {
-  canvas: HTMLCanvasElement;
+  isWarm: boolean;
   movers: Movers;
   page: PageState;
   renderer: WaveRenderer;
   scale: number;
   screen: Viewport;
+}
+
+async function shown(
+  renderer: WaveRenderer,
+  shot: Promise<PageShot>,
+  page: PageState
+) {
+  const taken = await shot;
+  if (page.isOver) {
+    return;
+  }
+  if (taken.page) {
+    renderer.showPage(taken.page);
+  }
+  page.shot = taken;
 }
 
 function staged(canvas: HTMLCanvasElement, tuning: WaveTuning): Stage | null {
@@ -133,58 +111,98 @@ function staged(canvas: HTMLCanvasElement, tuning: WaveTuning): Stage | null {
     return null;
   }
   const screen = { height: canvas.clientHeight, width: canvas.clientWidth };
-  const stage = {
-    canvas,
-    movers: trackMovers(screen),
-    page: { capture: null, isOver: false },
+  const take = pageTake(screen);
+  const page: PageState = { isOver: false, shot: null };
+  void shown(renderer, take.shot, page);
+  return {
+    isWarm: false,
+    movers: take.movers,
+    page,
     renderer,
     scale: fitCanvas(canvas, screen),
     screen,
   };
-  void capturePage(renderer, stage.movers, stage.page);
-  return stage;
 }
 
-function loop(stage: Stage, options: WaveOptions) {
-  const { movers, page, renderer, scale, screen } = stage;
+function scenes(stage: Stage, options: WaveOptions) {
+  const { movers, page, scale, screen } = stage;
   const course = waveCourse(options.origin(), screen);
   const frameBox = pageFrame(screen);
   const corners = frameCorners(frameBox, screen, options.tuning.cornerRadius);
+  return (elapsed: number): WaveScene => ({
+    corners,
+    course,
+    frame: waveFrame(elapsed, course, options.tuning),
+    frameBox,
+    holes: (into) => keptHoles(options.kept(), movers, into),
+    page: pageView(page.shot),
+    scale,
+    screen,
+  });
+}
+
+function warmed(stage: Stage, options: WaveOptions): boolean {
+  if (stage.isWarm) {
+    return true;
+  }
+  if (stage.renderer.readiness() !== "ready" || stage.page.shot === null) {
+    return false;
+  }
+  stage.renderer.draw(scenes(stage, options)(0));
+  stage.isWarm = true;
+  return true;
+}
+
+function loop(stage: Stage, options: WaveOptions) {
+  const sceneAt = scenes(stage, options);
   const launchedAt = performance.now();
   const total = waveMs(options.tuning);
   let startedAt: number | null = null;
   let request = 0;
+  const end = () => {
+    cancelAnimationFrame(request);
+    options.onEnd();
+  };
   const tick = (now: number) => {
     request = requestAnimationFrame(tick);
-    const readiness = renderer.readiness();
-    if (readiness === "failed") {
-      cancelAnimationFrame(request);
-      options.onEnd();
+    if (stage.renderer.readiness() === "failed") {
+      end();
       return;
     }
-    const isEarly = !page.capture && now - launchedAt < PAGE_WAIT_MS;
-    if (startedAt === null && (readiness === "compiling" || isEarly)) {
-      return;
+    if (startedAt === null) {
+      const wasWarm = stage.isWarm;
+      if (!warmed(stage, options)) {
+        if (now - launchedAt > READY_WAIT_MS) {
+          end();
+        }
+        return;
+      }
+      if (!wasWarm) {
+        return;
+      }
+      startedAt = now;
     }
-    startedAt ??= now;
     const elapsed = (now - startedAt) * options.speed;
     if (elapsed >= total) {
-      cancelAnimationFrame(request);
-      options.onEnd();
+      end();
       return;
     }
-    renderer.draw({
-      corners,
-      course,
-      frame: waveFrame(elapsed, course, options.tuning),
-      frameBox,
-      holes: (into) => keptHoles(options.kept(), movers, into),
-      page: pageView(page, now),
-      scale,
-      screen,
-    });
+    stage.renderer.draw(sceneAt(elapsed));
   };
   request = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(request);
+  };
+}
+
+function warmUp(stage: Stage, options: WaveOptions) {
+  let request = 0;
+  const poll = () => {
+    const isDone =
+      stage.renderer.readiness() === "failed" || warmed(stage, options);
+    request = isDone ? 0 : requestAnimationFrame(poll);
+  };
+  poll();
   return () => {
     cancelAnimationFrame(request);
   };
@@ -196,9 +214,13 @@ export function armWave(
 ): ArmedWave {
   let stage: Stage | null | undefined;
   let stopLoop: (() => void) | undefined;
+  let stopWarm: (() => void) | undefined;
   let isStopped = false;
   const prepare = () => {
-    stage ??= staged(canvas, options.tuning);
+    if (stage === undefined) {
+      stage = staged(canvas, options.tuning);
+      stopWarm = stage ? warmUp(stage, options) : undefined;
+    }
     return stage;
   };
   const timer = setTimeout(() => {
@@ -220,6 +242,7 @@ export function armWave(
     stop: () => {
       clearTimeout(timer);
       isStopped = true;
+      stopWarm?.();
       stopLoop?.();
       if (stage) {
         stage.page.isOver = true;

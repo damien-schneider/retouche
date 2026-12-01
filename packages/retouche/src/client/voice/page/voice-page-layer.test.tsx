@@ -13,30 +13,6 @@ function pointedButton(): HTMLButtonElement {
   return button;
 }
 
-describe("the page while recording", () => {
-  it("outlines and names the element being pointed at", () => {
-    const { live, voice } = fakeVoice({ phase: "recording" });
-    const { container } = render(<VoicePageLayer voice={voice} />);
-
-    act(() => {
-      live({ pointed: pointedButton() });
-    });
-
-    expect(container.textContent).toContain("<button>");
-  });
-
-  it("drops the outline while paused", () => {
-    const { live, voice } = fakeVoice({ phase: "paused" });
-    const { container } = render(<VoicePageLayer voice={voice} />);
-
-    act(() => {
-      live({ pointed: pointedButton() });
-    });
-
-    expect(container.textContent).not.toContain("<button>");
-  });
-});
-
 function outlineFor(phase: "paused" | "recording") {
   const { live, voice } = fakeVoice({ phase });
   const { container } = render(<VoicePageLayer voice={voice} />);
@@ -114,4 +90,35 @@ describe("holding Space over the page's controls while recording", () => {
       control.remove();
     }
   );
+});
+
+describe("the wave across the page when recording stops", () => {
+  it("fades out instead of vanishing, then leaves the page", () => {
+    const starting = fakeVoice({ phase: "starting", recordStarts: 1 });
+    const { container, rerender } = render(
+      <VoicePageLayer voice={starting.voice} />
+    );
+    const wave = container.querySelector("canvas");
+
+    rerender(
+      <VoicePageLayer
+        voice={fakeVoice({ phase: "idle", recordStarts: 1 }).voice}
+      />
+    );
+    const isKeptWhileFading = wave?.isConnected;
+    if (wave) {
+      fireEvent.transitionEnd(wave);
+    }
+
+    expect(wave).not.toBeNull();
+    expect(isKeptWhileFading).toBeTruthy();
+    expect(container.querySelector("canvas")).toBeNull();
+  });
+
+  it("draws nothing when the page opens after the recording stopped", () => {
+    const { voice } = fakeVoice({ phase: "idle", recordStarts: 1 });
+    const { container } = render(<VoicePageLayer voice={voice} />);
+
+    expect(container.querySelector("canvas")).toBeNull();
+  });
 });

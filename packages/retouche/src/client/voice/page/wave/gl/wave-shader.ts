@@ -250,13 +250,13 @@ void main() {
   float bu = d / (d > 0.0 ? uBlurAhead : uBlurBehind);
   float blur = uEnergy * uBlur * exp(-bu * bu);
   float own = max(max(smoothstep(0.03, 0.4, length(s - p)), smoothstep(0.03, 0.4, length(split))), smoothstep(0.0, 0.6, blur));
-  own *= uPageMix * onPage(s);
-  if (own > 0.0) own *= 1.0 - live(p);
-  vec3 col = own > 0.0 ? lensed(s, split, eased(blur / uNearBlur), eased((blur - uNearBlur) / max(uBlur - uNearBlur, 1e-3))) : vec3(0.0);
-
   vec2 extent = (uFrame.zw - uFrame.xy) * 0.5;
   vec2 c = p - (uFrame.xy + uFrame.zw) * 0.5;
   float sd = frameSd(c, extent);
+  float cover = clamp(0.5 - sd * uScale, 0.0, 1.0);
+  own *= uPageMix * onPage(s) * cover;
+  if (own > 0.0) own *= 1.0 - live(p);
+  vec3 col = own > 0.0 ? lensed(s, split, eased(blur / uNearBlur), eased((blur - uNearBlur) / max(uBlur - uNearBlur, 1e-3))) : vec3(0.0);
   float inset = max(-sd, 0.0);
   float lobes = 0.5 + 0.5 * sin(2.0 * turn + uTime * 1.4) * cos(turn - uTime * 0.7 + 1.2);
   float bandA = bandAt(d, lobes, inset);
@@ -264,15 +264,15 @@ void main() {
   float rimA = 0.0;
   float hairA = 0.0;
   float shimmer = 0.5;
-  if (uRim > 0.0 && sd <= 0.0 && inset < max(uRimWidth * 2.2 * (1.0 + 1.9 * uUneven), uHairW * 0.5 + 0.75)) {
+  if (uRim > 0.0 && cover > 0.0 && inset < max(uRimWidth * 2.2 * (1.0 + 1.9 * uUneven), uHairW * 0.5 + 0.75)) {
     vec2 edge = perimeterAt(c, extent);
     float thickness = max(1.0 + (rimThickness(edge.x, edge.y) - 1.0) * uUneven, 0.04);
     float reached = 1.0 - smoothstep(-uLead * 0.7, uLead * 0.5, d);
     shimmer = 0.5 + 0.5 * sin(uTime * 3.4 - edge.x / edge.y * 4.0 * PI);
-    rimA = edgeGlow(c, extent, inset, uRimWidth * thickness) * reached * smoothstep(-uRimSoftness, uRimSoftness, d + uRadius - uClear) * uRim * mix(1.0, 0.7 + 0.3 * shimmer, uPulse);
+    rimA = edgeGlow(c, extent, inset, uRimWidth * thickness) * reached * smoothstep(-uRimSoftness, uRimSoftness, d + uRadius - uClear) * uRim * mix(1.0, 0.7 + 0.3 * shimmer, uPulse) * cover;
     float line = 1.0 - smoothstep(uHairW * 0.5, uHairW * 0.5 + 0.75, inset);
     hairA = line * reached * smoothstep(-uRimSoftness, uRimSoftness, d + uRadius - uHairClear) * uRim * uHairO
-      * mix(0.5, 1.0, smoothstep(0.1, 1.5, thickness)) * mix(1.0, 0.55 + 0.45 * shimmer, uPulse);
+      * mix(0.5, 1.0, smoothstep(0.1, 1.5, thickness)) * mix(1.0, 0.55 + 0.45 * shimmer, uPulse) * cover;
   }
 
   float a = 1.0 - (1.0 - bandA) * (1.0 - rimA);

@@ -32,7 +32,7 @@ export const WAVE_TUNING: WaveTuning = {
   blur: 14,
   blurAhead: 75,
   blurBehind: 180,
-  cornerRadius: 28,
+  cornerRadius: 32,
   hairlineFade: 1.4,
   hairlineLinger: 0.1,
   hairlineOpacity: 0.8,
