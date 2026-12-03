@@ -10,8 +10,8 @@ export const COMPOSER_STYLES = `
 }
 .dt-voice-composer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rt-error); transition: background-color 160ms var(--rt-ease); }
 [data-phase="paused"] .dt-voice-composer-dot { background: var(--rt-text-faint); }
+.dt-voice-composer-start { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .dt-voice-composer-end { display: inline-flex; justify-content: flex-end; min-width: 0; }
-.dt-voice-composer-row > :first-child { justify-self: start; }
 .dt-voice-picker {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 32px; padding: 0 8px;
   border-radius: var(--rt-pill); color: var(--rt-text-muted); font-weight: 500; transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);

@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { AGENT_NAME as WRITER_NAME } from "../settings/agent/agent-choice";
 import { LISTENING_GROUP_NAME as LISTENING_NAME } from "../settings/hearing-choice";
 import {
@@ -17,7 +18,7 @@ import {
 import { KEEPS_NAME } from "../start/voice-start";
 import { VoiceHarness } from "../testing/voice-harness";
 import { fakeVoice } from "../voice-fixture";
-import { HISTORY_NAME, SETTINGS_NAME } from "./voice-head";
+import { SESSIONS_NAME } from "./voice-head";
 
 afterEach(cleanup);
 
@@ -29,6 +30,13 @@ function choices(name: string): HTMLElement {
   return screen.getByRole("group", { name });
 }
 
+function settingsButton(): HTMLElement {
+  return within(screen.getByRole("group", { name: "Recorder" })).getByRole(
+    "button",
+    { name: SETTINGS_NAME }
+  );
+}
+
 describe("the start of a session", () => {
   it("says what a session keeps and asks nothing before recording", () => {
     const { voice } = fakeVoice();
@@ -37,6 +45,16 @@ describe("the start of a session", () => {
     const keeps = screen.getByRole("list", { name: KEEPS_NAME });
     expect(within(keeps).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+  });
+
+  it("leaves the screenshots per run to the settings", () => {
+    const { voice } = fakeVoice();
+    const preferences = { ...voice.preferences, images: 5 };
+    render(<VoiceHarness voice={{ ...voice, preferences }} />);
+
+    const keeps = screen.getByRole("list", { name: KEEPS_NAME });
+    expect(keeps.textContent).not.toContain("5");
   });
 });
 
@@ -110,11 +128,11 @@ describe("the agent that writes the feedback", () => {
 });
 
 describe("the session's settings", () => {
-  it("open from the head and save the language, live mode and screenshots", () => {
+  it("open beside how the session listens and save the language, live mode and screenshots", () => {
     const { actions, voice } = fakeVoice();
     render(<VoiceHarness voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
+    fireEvent.click(settingsButton());
     fireEvent.change(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
       target: { value: "fr-FR" },
     });
@@ -128,14 +146,27 @@ describe("the session's settings", () => {
       [{ isLive: true }],
       [{ images: 2 }],
     ]);
-    expect(screen.queryByRole("list", { name: KEEPS_NAME })).toBeNull();
   });
 
-  it("stay reachable while recording, unlike the history", () => {
+  it("fold away on Escape, back to their button", () => {
+    const { voice } = fakeVoice();
+    render(<VoiceHarness voice={voice} />);
+    const open = settingsButton();
+    fireEvent.click(open);
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
+      key: "Escape",
+    });
+
+    expect(screen.queryByRole("combobox", { name: LANGUAGE_NAME })).toBeNull();
+    expect(document.activeElement).toBe(open);
+  });
+
+  it("stay reachable while recording, unlike the saved sessions", () => {
     const { voice } = fakeVoice({ phase: "recording" });
     render(<VoiceHarness voice={voice} />);
 
-    expect(screen.getByRole("button", { name: SETTINGS_NAME })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: HISTORY_NAME })).toBeNull();
+    expect(settingsButton()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: SESSIONS_NAME })).toBeNull();
   });
 });

@@ -94,6 +94,7 @@ export interface VoicePreferences {
   images: number;
   isLive: boolean;
   language: string;
+  microphone: string | null;
   transcriber: string | null;
 }
 

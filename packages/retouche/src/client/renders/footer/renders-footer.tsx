@@ -23,6 +23,7 @@ const STORED_LIST: StoredPreference<boolean> = {
 interface RendersFooterProps {
   areShown: boolean;
   end: ReactNode;
+  start: ReactNode;
   onInspect: (element: Element) => void;
   onToggle: () => void;
 }
@@ -100,6 +101,7 @@ export function RendersFooter({
   end,
   onInspect,
   onToggle,
+  start,
 }: RendersFooterProps) {
   const [isListOpen, setIsListOpen] = useStoredPreference(STORED_LIST);
   const listId = useId();
@@ -111,8 +113,9 @@ export function RendersFooter({
         onInspect={onInspect}
       />
       <div className="dt-renders-bar">
-        <RendersSwitch areShown={areShown} onToggle={onToggle} />
-        <div className="dt-renders-end">
+        <div className="dt-renders-start">{start}</div>
+        <div className="dt-renders-well dt-well">
+          <RendersSwitch areShown={areShown} onToggle={onToggle} />
           <RenderedListToggle
             controls={listId}
             isOpen={isListOpen}
@@ -121,8 +124,8 @@ export function RendersFooter({
               setIsListOpen(!isListOpen);
             }}
           />
-          {end}
         </div>
+        <div className="dt-renders-end">{end}</div>
       </div>
     </footer>
   );

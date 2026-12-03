@@ -12,7 +12,7 @@ import {
 
 export type PanelMove = "push" | "pop" | "step" | "lens";
 
-export const VOICE_SPOTS = ["session", "history", "settings"] as const;
+export const VOICE_SPOTS = ["session", "history"] as const;
 
 export type VoiceSpot = (typeof VOICE_SPOTS)[number];
 
@@ -30,6 +30,7 @@ export interface LayerNavigation {
   open: (options: { resume: boolean }) => void;
   openVoice: () => void;
   picked: Picked | null;
+  showOverrides: () => void;
   showVoiceSpot: (spot: VoiceSpot) => void;
   placeId: string | null;
   propertyFilter: Lens | null;
@@ -180,6 +181,9 @@ export function useLayerNavigation(): LayerNavigation {
     },
     openVoice: () => {
       show(VOICE_SESSION);
+    },
+    showOverrides: () => {
+      move(OVERVIEW, "pop");
     },
     showVoiceSpot: (spot) => {
       inspect(

@@ -48,14 +48,6 @@ export function ChevronLeftIcon() {
   );
 }
 
-export function ChevronRightIcon() {
-  return (
-    <Svg>
-      <path d="M10 6.5 15.5 12 10 17.5" />
-    </Svg>
-  );
-}
-
 export function ChevronUpIcon() {
   return (
     <Svg>
@@ -265,14 +257,6 @@ export function SparkIcon() {
   return (
     <Svg>
       <path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8" />
-    </Svg>
-  );
-}
-
-export function PlusIcon() {
-  return (
-    <Svg>
-      <path d="M12 5.5v13M5.5 12h13" />
     </Svg>
   );
 }

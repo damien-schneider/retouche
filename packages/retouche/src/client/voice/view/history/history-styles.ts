@@ -3,11 +3,6 @@ import { HOVER_CAPABLE } from "../../../styles/tokens";
 export const HISTORY_STYLES = `
 .dt-voice-history { display: flex; flex-direction: column; gap: 6px; outline: none; }
 .dt-voice-history > .dt-voice-note, .dt-voice-history > .dt-voice-reason { padding: 0 4px; }
-.dt-voice-new {
-  display: flex; align-items: center; gap: 8px; min-height: var(--hit); padding: 6px 8px;
-  border-radius: var(--rt-radius-row); font-weight: 500; text-align: start; transition: background-color 120ms var(--rt-ease);
-}
-.dt-voice-new svg { width: 16px; height: 16px; color: var(--rt-text-muted); }
 .dt-voice-past-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .dt-voice-past { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border-radius: var(--rt-radius-row); }
 .dt-voice-past[aria-current="true"] { background: var(--rt-bg-subtle); }
@@ -32,7 +27,6 @@ export const HISTORY_STYLES = `
 .dt-voice-feedback-head > .dt-voice-copy { background: var(--rt-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); color: var(--rt-primary-text); }
 .dt-voice-feedback-head > .dt-voice-copy svg { color: currentColor; }
 ${HOVER_CAPABLE} {
-  .dt-voice-new:hover { background: var(--rt-bg-hover); }
   button.dt-voice-past-main:hover { background: var(--rt-bg-hover); }
   .dt-voice-past-delete:not([data-asking="true"]) { opacity: 0; transition: opacity 100ms var(--rt-ease-exit); }
   .dt-voice-past:is(:hover, :focus-within) .dt-voice-past-delete { opacity: 1; transition: opacity 120ms var(--rt-ease); }

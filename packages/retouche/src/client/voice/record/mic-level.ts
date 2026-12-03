@@ -75,15 +75,36 @@ function meterOf(stream: MediaStream, release: () => void): MicMeter {
   };
 }
 
-export async function openMic(onEnded: () => void): Promise<MicOpening> {
+const GONE_ERRORS = new Set(["NotFoundError", "OverconstrainedError"]);
+
+async function streamFrom(microphone: string | null): Promise<MediaStream> {
+  const audio = { echoCancellation: true, noiseSuppression: true };
+  if (microphone === null) {
+    return await navigator.mediaDevices.getUserMedia({ audio });
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { ...audio, deviceId: { exact: microphone } },
+    });
+  } catch (error) {
+    const isGone = error instanceof DOMException && GONE_ERRORS.has(error.name);
+    if (!isGone) {
+      throw error;
+    }
+    return await navigator.mediaDevices.getUserMedia({ audio });
+  }
+}
+
+export async function openMic(
+  microphone: string | null,
+  onEnded: () => void
+): Promise<MicOpening> {
   if (!("mediaDevices" in navigator)) {
     return { kind: "failed", problem: "mic-missing" };
   }
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true },
-    });
+    stream = await streamFrom(microphone);
   } catch (error) {
     const name = error instanceof DOMException ? error.name : "";
     return { kind: "failed", problem: MIC_PROBLEMS.get(name) ?? "mic-missing" };

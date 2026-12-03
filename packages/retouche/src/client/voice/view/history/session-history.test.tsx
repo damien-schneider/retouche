@@ -10,9 +10,12 @@ import {
   wait,
 } from "../../session/testing/voice-page";
 import { useVoice } from "../../use-voice";
-import { COPY_ALL_NAME, NEW_SESSION_NAME } from "../session-actions";
-import { BACK_TO_SESSION_NAME, HISTORY_NAME } from "../spots/voice-head";
-import { CONTINUE_NAME } from "../start/voice-start";
+import { COPY_ALL_NAME } from "../session-actions";
+import {
+  BACK_TO_SESSION_NAME,
+  BACK_TO_START_NAME,
+  SESSIONS_NAME,
+} from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
 import { voiceFeedback, voicePassage, voiceSession } from "../voice-fixture";
 import { DELETE_SESSION_NAME, DISCARD_NAME, KEEP_NAME } from "./history-row";
@@ -59,7 +62,7 @@ function savedRows(): HTMLElement[] {
 }
 
 function historyToggle(): HTMLElement {
-  return screen.getByRole("button", { name: HISTORY_NAME });
+  return screen.getByRole("button", { name: SESSIONS_NAME });
 }
 
 async function openHistory(): Promise<HTMLElement[]> {
@@ -84,6 +87,12 @@ async function openSaying(said: string): Promise<void> {
 }
 
 describe("reopening a past session", () => {
+  it("is offered from a button that says Sessions in words", async () => {
+    await showPlace(HEADER);
+
+    expect(historyToggle().textContent).toBe(SESSIONS_NAME);
+  });
+
   it("shows its feedback and Copy all", async () => {
     await showPlace(HEADER, BUTTON);
     await openHistory();
@@ -94,12 +103,11 @@ describe("reopening a past session", () => {
     expect(screen.getByRole("button", { name: COPY_ALL_NAME })).toBeTruthy();
   });
 
-  it("keeps it in the history after New session, without deleting anything", async () => {
+  it("keeps it in the history after going back to the start, without deleting anything", async () => {
     await showPlace(HEADER);
     await openHistory();
     await openSaying("the header feels heavy");
-    await openHistory();
-    fireEvent.click(screen.getByRole("button", { name: NEW_SESSION_NAME }));
+    fireEvent.click(screen.getByRole("button", { name: BACK_TO_START_NAME }));
     await wait(50);
 
     expect(screen.queryByText("Fix: the header feels heavy")).toBeNull();
@@ -208,24 +216,6 @@ describe("the history list", () => {
 });
 
 describe("a history still loading, or left empty", () => {
-  it("offers to continue the last session once the history is read", async () => {
-    route.server().sessions.set(HEADER.id, HEADER);
-    route.server().sessions.set(BUTTON.id, BUTTON);
-    render(<VoicePlace />);
-
-    expect(
-      screen.queryByRole("button", { name: new RegExp(CONTINUE_NAME, "u") })
-    ).toBeNull();
-
-    await wait(50);
-    fireEvent.click(
-      screen.getByRole("button", { name: new RegExp(CONTINUE_NAME, "u") })
-    );
-    await wait(100);
-
-    expect(screen.getByText("Fix: the save button is grey")).toBeTruthy();
-  });
-
   it("says the history is empty once its own files are gone", async () => {
     await showPlace(HEADER);
     await openHistory();

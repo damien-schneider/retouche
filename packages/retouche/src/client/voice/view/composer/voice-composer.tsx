@@ -10,7 +10,7 @@ import { EdgeGlow } from "./glow/edge-glow";
 import {
   closesOnEscape,
   ComposerTray,
-  ListeningPicker,
+  SettingsButton,
   TrayButton,
   useTrays,
 } from "./pickers/composer-tray";
@@ -136,11 +136,20 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
       <ComposerTray trays={trays} voice={voice} />
       {isReasoned && <StartReason id={reasonId} problem={problem} />}
       <div className="dt-voice-composer-row">
-        {isLive ? (
-          <LiveClock voice={voice} />
-        ) : (
-          <ListeningPicker trays={trays} voice={voice} />
-        )}
+        <span className="dt-voice-composer-start">
+          <SettingsButton
+            buttonRef={trays.buttons.settings}
+            isOpen={trays.open === "settings"}
+            onToggle={() => {
+              trays.toggle("settings");
+            }}
+          />
+          {isLive ? (
+            <LiveClock voice={voice} />
+          ) : (
+            <TrayButton id="listening" trays={trays} voice={voice} />
+          )}
+        </span>
         <OrbButton
           face={face}
           isLive={isLive}

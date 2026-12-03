@@ -13,8 +13,8 @@ import {
   VOICE_MAX_IMAGES,
 } from "../../../../protocol";
 import type { VoicePreferences } from "../../voice";
+import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { COPY_ALL_NAME } from "../session-actions";
-import { SETTINGS_NAME } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import { AGENT_NAME } from "./agent/agent-choice";
@@ -99,6 +99,7 @@ function chosen(next: Partial<VoicePreferences>): VoicePreferences {
     images: VOICE_MAX_IMAGES,
     isLive: false,
     language: "en-US",
+    microphone: null,
     transcriber: null,
     ...next,
   };

@@ -134,6 +134,7 @@ export function fakeVoice(
         images: VOICE_MAX_IMAGES,
         isLive: false,
         language: "en-US",
+        microphone: null,
         transcriber: null,
       },
       problem: null,

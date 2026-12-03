@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { REVIEW_NAME } from "../panel/view-switch";
 import { overlay, Page, pointAt } from "../testing/layer-page";
 import {
   askedOnDevice,
@@ -21,7 +22,6 @@ import { START_NAME, STOP_NAME } from "./view/composer/voice-composer";
 import { SESSION_NAME } from "./voice-toggle";
 
 const LENSES_NAME = /filter/i;
-const BACK_NAME = /^back/i;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -88,14 +88,14 @@ describe("a voice review started from the toolbar", { timeout: 20_000 }, () => {
     expect(within(card).getByText(/^<Text\b/)).toBeTruthy();
   });
 
-  it("goes back to the overrides from the review, by the title or Escape", async () => {
+  it("goes back to the overrides from the review on Escape", async () => {
     const root = await recordFromTheBar();
     await sayAbout(screen.getByText("Pricing"), "Pricing needs more air");
     fireEvent.click(stopButton(root));
     await wait(50);
     expect(within(root).queryByRole("list", { name: LENSES_NAME })).toBeNull();
 
-    fireEvent.keyDown(within(root).getByRole("button", { name: BACK_NAME }), {
+    fireEvent.keyDown(within(root).getByRole("button", { name: REVIEW_NAME }), {
       key: "Escape",
     });
     await wait(50);

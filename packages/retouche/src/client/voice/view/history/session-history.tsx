@@ -1,11 +1,10 @@
 import { type RefObject, useRef, useState } from "react";
 
 import type { VoiceSession } from "../../../../protocol";
-import { AlertIcon, PlusIcon } from "../../../shell/icons";
+import { AlertIcon } from "../../../shell/icons";
 import type { SessionLoad } from "../../session/sync/session-sync";
 import type { Voice } from "../../voice";
-import { NEW_SESSION_NAME } from "../session-actions";
-import { HISTORY_NAME } from "../spots/voice-head";
+import { SESSIONS_NAME } from "../spots/voice-head";
 import { HistoryRow } from "./history-row";
 import { type SessionHistory, useSessionHistory } from "./use-session-history";
 
@@ -126,24 +125,11 @@ export function HistorySpot({
   const place = useHistoryPlace({ current, onOpened, spot, voice });
   return (
     <section
-      aria-label={HISTORY_NAME}
+      aria-label={SESSIONS_NAME}
       className="dt-voice-history"
       ref={spot}
       tabIndex={-1}
     >
-      {current !== null && (
-        <button
-          className="dt-voice-new"
-          onClick={() => {
-            voice.actions.newSession();
-            onOpened();
-          }}
-          type="button"
-        >
-          <PlusIcon />
-          <span>{NEW_SESSION_NAME}</span>
-        </button>
-      )}
       <HistoryList
         current={current}
         history={place.history}

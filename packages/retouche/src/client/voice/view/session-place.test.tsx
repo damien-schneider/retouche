@@ -12,8 +12,8 @@ import { FEEDBACK_NAME } from "../feedback/feedback-list";
 import { VoiceView } from "../voice-view";
 import { RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
 import { NEXT_RUN_NAME } from "./sent/next-run";
-import { COPY_ALL_NAME, NEW_SESSION_NAME } from "./session-actions";
-import { HISTORY_NAME } from "./spots/voice-head";
+import { COPY_ALL_NAME } from "./session-actions";
+import { BACK_TO_START_NAME } from "./spots/voice-head";
 import { VoiceHarness } from "./testing/voice-harness";
 import {
   fakeVoice,
@@ -158,15 +158,24 @@ describe("the session afterwards", () => {
     expect(within(feedback).getAllByRole("article")).toHaveLength(2);
   });
 
-  it("starts a new session from the history, leaving this one there", () => {
+  it("goes back to the start from a session, leaving it in the history", () => {
     const { actions, voice } = fakeVoice({ session: spoken });
     render(<VoiceHarness voice={voice} />);
 
-    expect(screen.queryByRole("button", { name: NEW_SESSION_NAME })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: HISTORY_NAME }));
-    fireEvent.click(screen.getByRole("button", { name: NEW_SESSION_NAME }));
+    fireEvent.click(screen.getByRole("button", { name: BACK_TO_START_NAME }));
 
     expect(actions.newSession).toHaveBeenCalledOnce();
   });
+
+  it.each(["recording", "paused"] as const)(
+    "keeps the session in front while %s",
+    (phase) => {
+      const { voice } = fakeVoice({ phase, session: spoken });
+      render(<VoiceHarness voice={voice} />);
+
+      expect(
+        screen.queryByRole("button", { name: BACK_TO_START_NAME })
+      ).toBeNull();
+    }
+  );
 });

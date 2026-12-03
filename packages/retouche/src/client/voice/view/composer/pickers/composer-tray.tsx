@@ -7,17 +7,24 @@ import {
 } from "react";
 
 import { presence } from "../../../../motion/presence";
-import { ChevronDownIcon, SparkIcon, WaveIcon } from "../../../../shell/icons";
+import {
+  ChevronDownIcon,
+  SlidersIcon,
+  SparkIcon,
+  WaveIcon,
+} from "../../../../shell/icons";
 import type { Voice } from "../../../voice";
 import { AgentChoice, AGENT_NAME } from "../../settings/agent/agent-choice";
 import {
-  isListeningAsked,
   LISTENING_GROUP_NAME,
   ListeningOptions,
   listeningLabel,
 } from "../../settings/hearing-choice";
+import { VoiceOptions } from "../../settings/voice-options";
 
-export type TrayId = "listening" | "writer";
+export const SETTINGS_NAME = "Settings";
+
+export type TrayId = "listening" | "settings" | "writer";
 
 export interface Trays {
   buttons: Record<TrayId, RefObject<HTMLButtonElement | null>>;
@@ -26,19 +33,21 @@ export interface Trays {
   toggle: (tray: TrayId) => void;
 }
 
-const TRAY_ICONS: Record<TrayId, ReactNode> = {
+const TRAY_ICONS: Record<Exclude<TrayId, "settings">, ReactNode> = {
   listening: <WaveIcon />,
   writer: <SparkIcon />,
 };
 
-export function useTrays(isHidden: boolean): Trays {
+export function useTrays(isLive: boolean): Trays {
   const [chosen, setChosen] = useState<TrayId | null>(null);
   const listening = useRef<HTMLButtonElement>(null);
+  const settings = useRef<HTMLButtonElement>(null);
   const writer = useRef<HTMLButtonElement>(null);
-  if (isHidden && chosen !== null) {
+  const isHidden = isLive && chosen !== null && chosen !== "settings";
+  if (isHidden) {
     setChosen(null);
   }
-  const buttons = { listening, writer };
+  const buttons = { listening, settings, writer };
   const open = isHidden ? null : chosen;
   return {
     buttons,
@@ -81,25 +90,52 @@ function writerLabel(voice: Voice): string {
   return chosen?.name ?? "No agent";
 }
 
-export function ListeningPicker({
-  trays,
+export function SettingsButton({
+  buttonRef,
+  isOpen,
+  onToggle,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      aria-controls={isOpen ? "dt-voice-tray-settings" : undefined}
+      aria-expanded={isOpen}
+      aria-label={SETTINGS_NAME}
+      className="icon-btn"
+      onClick={onToggle}
+      ref={buttonRef}
+      title={SETTINGS_NAME}
+      type="button"
+    >
+      <SlidersIcon />
+    </button>
+  );
+}
+
+function TrayBody({
+  onPicked,
+  open,
   voice,
 }: {
-  trays: Trays;
+  onPicked: () => void;
+  open: TrayId;
   voice: Voice;
 }) {
-  if (isListeningAsked(voice)) {
-    return <TrayButton id="listening" trays={trays} voice={voice} />;
+  if (open === "listening") {
+    return <ListeningOptions onPicked={onPicked} voice={voice} />;
+  }
+  if (open === "settings") {
+    return (
+      <div aria-label={SETTINGS_NAME} role="group">
+        <VoiceOptions voice={voice} />
+      </div>
+    );
   }
   return (
-    <span
-      className="dt-voice-picker"
-      data-side="start"
-      title={LISTENING_GROUP_NAME}
-    >
-      <WaveIcon />
-      <span className="dt-voice-picker-label">{listeningLabel(voice)}</span>
-    </span>
+    voice.agents !== null && <AgentChoice agents={voice.agents} voice={voice} />
   );
 }
 
@@ -108,7 +144,7 @@ export function TrayButton({
   trays,
   voice,
 }: {
-  id: TrayId;
+  id: Exclude<TrayId, "settings">;
   trays: Trays;
   voice: Voice;
 }) {
@@ -148,13 +184,7 @@ export function ComposerTray({ trays, voice }: { trays: Trays; voice: Voice }) {
       key={open}
       ref={presence}
     >
-      {open === "listening" ? (
-        <ListeningOptions onPicked={trays.close} voice={voice} />
-      ) : (
-        voice.agents !== null && (
-          <AgentChoice agents={voice.agents} voice={voice} />
-        )
-      )}
+      <TrayBody onPicked={trays.close} open={open} voice={voice} />
     </div>
   );
 }

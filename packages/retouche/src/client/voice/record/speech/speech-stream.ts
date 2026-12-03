@@ -44,6 +44,7 @@ export class SpeechStream implements SpeechSource {
   readonly #phrases: PhraseBook;
   readonly #level: () => number;
   readonly #isLocal: boolean;
+  readonly #track: MediaStreamTrack | null;
   readonly #words = new WordClock(HEARD_LAG_MS);
   #recognition: Recognition | null = null;
   #language = "";
@@ -58,6 +59,7 @@ export class SpeechStream implements SpeechSource {
     this.#phrases = context.phrases;
     this.#level = context.level;
     this.#isLocal = isLocal;
+    this.#track = context.track;
   }
 
   start(language: string): void {
@@ -158,7 +160,11 @@ export class SpeechStream implements SpeechSource {
 
   #begin(recognition: Recognition): void {
     try {
-      recognition.start();
+      if (this.#track === null) {
+        recognition.start();
+      } else {
+        recognition.start(this.#track);
+      }
     } catch {
       this.#give("speech-failed");
     }

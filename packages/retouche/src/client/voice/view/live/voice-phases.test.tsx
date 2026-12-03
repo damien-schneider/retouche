@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { VoicePageLayer } from "../../page/voice-page-layer";
 import { RECORDER_PHASES, type RecorderPhase } from "../../voice";
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
+import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,
@@ -13,7 +14,8 @@ import {
 } from "../composer/voice-composer";
 import { COPY_ALL_NAME } from "../session-actions";
 import { AGENT_NAME } from "../settings/agent/agent-choice";
-import { HISTORY_NAME, SETTINGS_NAME } from "../spots/voice-head";
+import { BROWSER_NAME, LISTENING_GROUP_NAME } from "../settings/hearing-choice";
+import { SESSIONS_NAME } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
 import {
   type FakeVoice,
@@ -89,18 +91,23 @@ const PANEL: Record<
 const RECORDER: Record<RecorderPhase, { isDisabled: boolean; name: string }[]> =
   {
     idle: [
+      { isDisabled: false, name: SETTINGS_NAME },
+      { isDisabled: false, name: `${LISTENING_GROUP_NAME}: ${BROWSER_NAME}` },
       { isDisabled: false, name: RECORD_MORE_NAME },
       { isDisabled: false, name: `${AGENT_NAME}: Claude Code` },
     ],
     paused: [
+      { isDisabled: false, name: SETTINGS_NAME },
       { isDisabled: false, name: STOP_NAME },
       { isDisabled: false, name: RESUME_NAME },
     ],
     recording: [
+      { isDisabled: false, name: SETTINGS_NAME },
       { isDisabled: false, name: STOP_NAME },
       { isDisabled: false, name: PAUSE_NAME },
     ],
     starting: [
+      { isDisabled: false, name: SETTINGS_NAME },
       { isDisabled: false, name: STOP_NAME },
       { isDisabled: true, name: PAUSE_NAME },
     ],
@@ -162,7 +169,7 @@ describe("the panel's voice place in every phase", () => {
 
     expect({
       canCopy: isNamed(COPY_ALL_NAME),
-      hasHistory: isNamed(HISTORY_NAME),
+      hasHistory: isNamed(SESSIONS_NAME),
       hasSettings: isNamed(SETTINGS_NAME),
       isLive: screen.queryByRole("region", { name: "Recording" }) !== null,
     }).toStrictEqual(PANEL[phase]);

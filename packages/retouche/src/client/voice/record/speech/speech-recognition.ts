@@ -12,7 +12,7 @@ export interface Recognition extends EventTarget {
   lang: string;
   phrases?: SpeechPhrase[];
   processLocally?: boolean;
-  start: () => void;
+  start: (track?: MediaStreamTrack) => void;
 }
 
 type DeviceAnswer = boolean | string;

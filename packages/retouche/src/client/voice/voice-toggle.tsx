@@ -42,8 +42,11 @@ function IdleFace({ count, place, voice }: FaceProps) {
   const needsAttention = voice.problem !== null && !isBlocker(voice.problem);
   return (
     <>
-      <MicIcon />
-      {place === "panel" && <span className="dt-voice-label">Session</span>}
+      {place === "bar" ? (
+        <MicIcon />
+      ) : (
+        <span className="dt-voice-label">Session</span>
+      )}
       {needsAttention && <span className="dt-voice-alert" ref={presence} />}
       {!needsAttention && count > 0 && (
         <span className="dt-count">
@@ -89,12 +92,7 @@ function mainLabel(voice: Voice, count: number): string {
 
 function Face({ count, isTab, place, voice }: FaceProps & { isTab: boolean }) {
   if (isTab) {
-    return (
-      <>
-        <MicIcon />
-        <span className="dt-voice-label">Session</span>
-      </>
-    );
+    return <span className="dt-voice-label">Session</span>;
   }
   const { face } = TOGGLE_LOOKS[voice.phase];
   if (face === "idle") {
@@ -122,7 +120,10 @@ function MainButton({
     <button
       aria-busy={TOGGLE_LOOKS[phase].isBusy}
       aria-label={label}
-      className="icon-btn dt-voice-main"
+      aria-pressed={place === "panel" ? isTab : undefined}
+      className={
+        place === "panel" ? "dt-tab dt-voice-main" : "icon-btn dt-voice-main"
+      }
       onClick={onOpen}
       ref={buttonRef}
       title={label === SESSION_NAME ? SESSION_HINT : label}

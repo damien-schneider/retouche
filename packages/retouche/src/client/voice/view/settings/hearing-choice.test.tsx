@@ -18,6 +18,7 @@ import {
   DEVICE_NAME,
   LISTENING_GROUP_NAME,
 } from "./hearing-choice";
+import { MICROPHONE_NAME } from "./microphone/microphone-choice";
 import {
   ADD_KEY_NAME,
   FORGET_KEY_NAME,
@@ -49,6 +50,7 @@ function chosen(next: Partial<VoicePreferences>): VoicePreferences {
     images: VOICE_MAX_IMAGES,
     isLive: false,
     language: "en-US",
+    microphone: null,
     transcriber: null,
     ...next,
   };
@@ -149,12 +151,14 @@ describe("how Retouche listens", () => {
 });
 
 describe("when Retouche asks how to listen", () => {
-  it("names the one way it can listen instead of asking", () => {
+  it("still opens on the one way it can listen, to pick the microphone", () => {
     const { voice } = fakeVoice({ hearings: ["browser"] });
     showListening(voice);
 
-    expect(screen.queryByRole("button", { name: BROWSER_NAME })).toBeNull();
-    expect(screen.getByText(BROWSER_NAME)).toBeTruthy();
+    expect(listeningOptions()).toHaveLength(1);
+    expect(
+      screen.getByRole("combobox", { name: MICROPHONE_NAME })
+    ).toBeTruthy();
   });
 
   it("asks how to listen only before the session starts", () => {

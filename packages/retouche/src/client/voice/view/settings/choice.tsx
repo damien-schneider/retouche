@@ -1,6 +1,7 @@
 import { type ReactNode, type RefCallback, useId } from "react";
 
 import { CheckIcon, ChevronDownIcon } from "../../../shell/icons";
+import { TabGlide } from "../../../tabs/tab-glide";
 import { InfoTip } from "./info-tip";
 
 export interface ChoiceOption<T> {
@@ -150,12 +151,14 @@ export function Choice<T extends boolean | string>({
       <div
         aria-describedby={about === null ? undefined : tipId}
         aria-labelledby={id}
-        className="dt-voice-segments"
+        className="dt-voice-segments dt-well"
         role="group"
       >
+        <TabGlide />
         {options.map((option) => (
           <button
             aria-pressed={option.value === value}
+            className="dt-tab"
             key={String(option.value)}
             onClick={() => {
               onPick(option.value);

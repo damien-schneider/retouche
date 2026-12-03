@@ -50,6 +50,7 @@ export interface RecordingStart {
 export interface RecordingOpening {
   hearing: Hearing;
   language: string;
+  microphone: string | null;
   transcriber: string | null;
 }
 
@@ -143,7 +144,7 @@ export class VoiceRecorder {
       return null;
     }
     const events = this.#speechEventsFor(generation);
-    const mic = await openMic(() => {
+    const mic = await openMic(opening.microphone, () => {
       events.onProblem("mic-missing");
     });
     if (generation !== this.#generation) {
@@ -166,6 +167,10 @@ export class VoiceRecorder {
       level: () => this.#meter?.read() ?? 0,
       phrases: this.#phrases,
       stream: mic.meter.stream,
+      track:
+        opening.microphone === null
+          ? null
+          : (mic.meter.stream.getAudioTracks()[0] ?? null),
       transcriber: opening.transcriber,
     });
     this.#speech.start(opening.language);

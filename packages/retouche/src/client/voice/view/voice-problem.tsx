@@ -18,7 +18,10 @@ export const PROBLEM_CHOICES: Partial<
   "speech-silent": "hearing",
 };
 
-const HINTS: Record<VoiceProblem, { remedy: Remedy; text: ReactNode }> = {
+export const PROBLEM_HINTS: Record<
+  VoiceProblem,
+  { remedy: Remedy; text: ReactNode }
+> = {
   interrupted: {
     remedy: "resume",
     text: "The page reloaded while you were recording.",
@@ -82,7 +85,7 @@ const HINTS: Record<VoiceProblem, { remedy: Remedy; text: ReactNode }> = {
 };
 
 export function isBlocker(problem: VoiceProblem): boolean {
-  return HINTS[problem].remedy === "blocked";
+  return PROBLEM_HINTS[problem].remedy === "blocked";
 }
 
 function retryOf(remedy: Remedy, voice: Voice): () => void {
@@ -122,7 +125,7 @@ export function VoiceProblemHint({ voice }: { voice: Voice }) {
   if (problem === null) {
     return null;
   }
-  const { remedy, text } = HINTS[problem];
+  const { remedy, text } = PROBLEM_HINTS[problem];
   return (
     <div className="dt-voice-problem" data-blocker={remedy === "blocked"}>
       <p>
@@ -144,7 +147,7 @@ export function StartReason({
   return (
     <p className="dt-voice-reason" id={id}>
       <AlertIcon />
-      <span>{HINTS[problem].text}</span>
+      <span>{PROBLEM_HINTS[problem].text}</span>
     </p>
   );
 }

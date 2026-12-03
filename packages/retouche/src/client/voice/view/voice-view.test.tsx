@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ListedAgent } from "../../../protocol";
 import type { Voice, VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
+import { SETTINGS_NAME } from "./composer/pickers/composer-tray";
 import {
   PAUSE_NAME,
   START_NAME,
@@ -23,7 +24,6 @@ import {
   LANGUAGE_NAME,
   LIVE_NAME,
 } from "./settings/voice-options";
-import { SETTINGS_NAME } from "./spots/voice-head";
 import { VoiceHarness } from "./testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
 import { RESUME_RECORDING_NAME, RETRY_NAME } from "./voice-problem";

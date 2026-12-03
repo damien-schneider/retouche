@@ -7,13 +7,7 @@ export const PICKER_STYLES = `
   position: absolute; top: 0; left: 0; border-radius: var(--rt-radius-tiny); pointer-events: none;
   background: color-mix(in srgb, var(--rt-accent) 8%, transparent); box-shadow: inset 0 0 0 1px var(--rt-accent);
 }
-.dt-pick-toggle[aria-pressed="true"] { color: var(--rt-accent-ink); }
-.dt-pick-label { display: none; }
-.dt-island .dt-pick-toggle { gap: 6px; width: auto; padding: 0 12px 0 10px; border-radius: var(--rt-pill); color: var(--rt-text); font-weight: 500; }
-.dt-island .dt-pick-toggle svg { color: var(--rt-text-muted); transition: color 120ms var(--rt-ease), scale 120ms var(--rt-ease); }
-.dt-island .dt-pick-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--rt-accent) 12%, transparent); color: var(--rt-accent-ink); }
-.dt-island .dt-pick-toggle[aria-pressed="true"] svg { color: inherit; }
-.dt-island .dt-pick-label { display: inline; }
+.dt-pick-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--rt-accent) 12%, transparent); color: var(--rt-accent-ink); }
 .dt-outline[data-tone="note"] { --tone: var(--rt-primary); }
 .dt-outline[data-kind="pick"] { --offset: 2px; transition-duration: 120ms; }
 .dt-outline[data-kind="pick"][data-glide="true"][data-shown="true"] {

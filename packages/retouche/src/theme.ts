@@ -11,6 +11,11 @@ const LIGHT_TOKENS = `
   --rt-bg-pressed: rgb(0 0 0 / 7%);
   --rt-card: rgb(0 0 0 / 2.5%);
   --rt-card-ring: 0 0 0 1px rgb(0 0 0 / 4%);
+  --rt-well: inset 0 1px 3px rgb(0 0 0 / 7%);
+  --rt-tab: linear-gradient(#ffffff, #f7f7f7);
+  --rt-tab-raise: 0 0 1px rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 6%), 0 3px 8px rgb(0 0 0 / 5%), inset 0 1px 0 #ffffff, inset 0 -1px 0 rgb(0 0 0 / 4%);
+  --rt-tab-edge: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgb(0 0 0 / 4%);
+  --rt-tab-lift: drop-shadow(0 0 0.5px rgb(0 0 0 / 14%)) drop-shadow(0 1px 1px rgb(0 0 0 / 6%)) drop-shadow(0 3px 4px rgb(0 0 0 / 5%));
   --rt-border: rgb(0 0 0 / 7%);
   --rt-text: #191919;
   --rt-text-muted: #6b6b6b;
@@ -62,6 +67,11 @@ const DARK_TOKENS = `
   --rt-bg-pressed: rgb(255 255 255 / 10%);
   --rt-card: rgb(255 255 255 / 3.5%);
   --rt-card-ring: 0 0 0 1px rgb(255 255 255 / 5%);
+  --rt-well: inset 0 1px 3px rgb(0 0 0 / 40%), inset 0 -1px 0 rgb(255 255 255 / 5%);
+  --rt-tab: linear-gradient(#474747, #3e3e3e);
+  --rt-tab-raise: 0 0 1px rgb(0 0 0 / 60%), 0 1px 2px rgb(0 0 0 / 40%), 0 3px 8px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 -1px 0 rgb(0 0 0 / 25%);
+  --rt-tab-edge: inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 -1px 0 rgb(0 0 0 / 25%);
+  --rt-tab-lift: drop-shadow(0 0 0.5px rgb(0 0 0 / 60%)) drop-shadow(0 1px 1px rgb(0 0 0 / 40%)) drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
   --rt-border: rgb(255 255 255 / 8%);
   --rt-text: #ededed;
   --rt-text-muted: #a0a0a0;

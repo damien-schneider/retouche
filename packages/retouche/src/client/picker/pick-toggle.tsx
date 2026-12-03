@@ -31,7 +31,6 @@ export function PickToggle({
       type="button"
     >
       <PickIcon />
-      <span className="dt-pick-label">Pick</span>
     </button>
   );
 }

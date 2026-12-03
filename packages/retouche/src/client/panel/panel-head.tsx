@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { presence } from "../motion/presence";
+import { claimLostFocus } from "../shell/focused-element";
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -58,7 +59,22 @@ function InspectorSteps({ index, onStep, total }: Stepper) {
   );
 }
 
+function useTitleAfterBack(hasBack: boolean) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const hadBack = useRef(hasBack);
+
+  useLayoutEffect(() => {
+    if (hadBack.current && !hasBack) {
+      claimLostFocus(titleRef.current);
+    }
+    hadBack.current = hasBack;
+  }, [hasBack]);
+
+  return titleRef;
+}
+
 function PanelCrumb({ back, isError, stepper, title, tools }: Crumb) {
+  const titleRef = useTitleAfterBack(back !== null);
   return (
     <div className="dt-crumb" data-nested={back !== null}>
       <div className="dt-crumb-trail">
@@ -77,6 +93,7 @@ function PanelCrumb({ back, isError, stepper, title, tools }: Crumb) {
         <h2
           className="dt-title"
           data-tone={isError ? "error" : undefined}
+          ref={titleRef}
           tabIndex={-1}
         >
           {title}
@@ -102,7 +119,7 @@ export function PanelHead({
   return (
     <>
       <div className="dt-head-start">{start}</div>
-      <div className="dt-island">{tools}</div>
+      <div className="dt-island dt-well">{tools}</div>
       <button
         aria-label="Close Retouche panel"
         className="icon-btn dt-close"

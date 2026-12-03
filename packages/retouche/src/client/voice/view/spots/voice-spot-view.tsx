@@ -3,8 +3,7 @@ import type { VoiceSpot } from "../../../use-layer-navigation";
 import type { Voice } from "../../voice";
 import { VoiceView } from "../../voice-view";
 import { HistorySpot } from "../history/session-history";
-import { VoiceOptions } from "../settings/voice-options";
-import { SETTINGS_NAME, shownSpot } from "./voice-head";
+import { shownSpot } from "./voice-head";
 
 export function VoiceSpotView({
   editor,
@@ -26,13 +25,6 @@ export function VoiceSpotView({
         }}
         voice={voice}
       />
-    );
-  }
-  if (shown === "settings") {
-    return (
-      <section aria-label={SETTINGS_NAME} className="dt-voice-spot">
-        <VoiceOptions voice={voice} />
-      </section>
     );
   }
   return <VoiceView editor={editor} voice={voice} />;

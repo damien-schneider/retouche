@@ -16,10 +16,7 @@ export const LIVE_STYLES = `
   border-radius: 50%; background: var(--rt-error); box-shadow: 0 0 0 2px var(--rt-bg);
   animation: rt-swap 200ms var(--rt-ease);
 }
-.dt-voice-label { padding-right: 2px; }
-.dt-voice-toggle[data-place="panel"] .dt-voice-main { gap: 6px; width: auto; padding: 0 12px 0 10px; color: var(--rt-text); font-weight: 500; }
-.dt-voice-toggle[data-place="panel"] .dt-voice-main > svg { color: var(--rt-text-muted); }
-.dt-voice-toggle[data-place="panel"] .dt-count { position: static; box-shadow: none; }
+.dt-voice-toggle[data-place="panel"] .dt-count { position: static; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; color: var(--rt-text-faint); font-size: 12px; }
 .dt-voice-toggle[data-live="true"] .dt-voice-main {
   gap: 8px; width: auto; padding: 0 12px 0 11px;
   background: color-mix(in srgb, var(--rt-error) 10%, transparent); color: var(--rt-text);

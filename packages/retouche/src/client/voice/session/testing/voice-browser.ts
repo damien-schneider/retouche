@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { z } from "zod";
 
 import {
   FakeMediaRecorder,
@@ -13,12 +14,25 @@ interface HeardLine {
 }
 
 interface FakeTrack extends EventTarget {
+  device: string;
   isLive: boolean;
+  kind: "audio";
   stop: () => void;
 }
 
+interface FakeMicrophone {
+  deviceId: string;
+  groupId: string;
+  kind: "audioinput";
+  label: string;
+}
+
+const SYSTEM_DEFAULT = "default";
+
 const microphone = {
+  devices: new Array<FakeMicrophone>(),
   isActivated: false,
+  isAllowed: false,
   isDenied: false,
   loudness: 0,
   prompt: Promise.resolve(null),
@@ -46,6 +60,7 @@ export class FakeRecognition extends EventTarget {
   processLocally = false;
   phrases: FakeSpeechPhrase[] = [];
   isListening = false;
+  hears = SYSTEM_DEFAULT;
   #finals: HeardLine[] = [];
 
   constructor() {
@@ -53,7 +68,8 @@ export class FakeRecognition extends EventTarget {
     recognitions.push(this);
   }
 
-  start(): void {
+  start(track?: FakeTrack): void {
+    this.hears = track?.device ?? SYSTEM_DEFAULT;
     this.isListening = true;
     this.#finals = [];
   }
@@ -193,6 +209,28 @@ export function isMicrophoneOpen(): boolean {
   return microphone.tracks.some(({ isLive }) => isLive);
 }
 
+export function openMicrophones(): string[] {
+  return microphone.tracks
+    .filter(({ isLive }) => isLive)
+    .map(({ device }) => device);
+}
+
+export function plugMicrophones(
+  names: readonly string[],
+  { isAllowed }: { isAllowed: boolean }
+): void {
+  microphone.isAllowed = isAllowed;
+  microphone.devices = [
+    { label: `Default - ${names[0] ?? ""}`, name: SYSTEM_DEFAULT },
+    ...names.map((label, index) => ({ label, name: `mic-${index + 1}` })),
+  ].map(({ label, name }) => ({
+    deviceId: name,
+    groupId: name,
+    kind: "audioinput",
+    label,
+  }));
+}
+
 function fakeWorkletNode() {
   return {
     port: Object.assign(new EventTarget(), {
@@ -226,24 +264,51 @@ function fakeAudioContext() {
   };
 }
 
-async function getUserMedia() {
+function deviceAsked(constraints: MediaStreamConstraints): string {
+  const asked = z
+    .object({ audio: z.object({ deviceId: z.object({ exact: z.string() }) }) })
+    .safeParse(constraints);
+  return asked.success ? asked.data.audio.deviceId.exact : SYSTEM_DEFAULT;
+}
+
+async function getUserMedia(constraints: MediaStreamConstraints) {
   await microphone.prompt;
   if (microphone.isDenied) {
     throw new DOMException("Permission denied", "NotAllowedError");
   }
+  const device = deviceAsked(constraints);
+  const isPlugged = microphone.devices.some(
+    ({ deviceId }) => deviceId === device
+  );
+  if (device !== SYSTEM_DEFAULT && !isPlugged) {
+    throw new DOMException("No such microphone", "OverconstrainedError");
+  }
+  microphone.isAllowed = true;
   const track: FakeTrack = Object.assign(new EventTarget(), {
+    device,
     isLive: true,
+    kind: "audio" as const,
     stop: () => {
       track.isLive = false;
     },
   });
   microphone.tracks.push(track);
-  return { getTracks: () => [track] };
+  return { getAudioTracks: () => [track], getTracks: () => [track] };
+}
+
+async function enumerateDevices() {
+  await Promise.resolve();
+  return microphone.devices.map((device) => ({
+    ...device,
+    label: microphone.isAllowed ? device.label : "",
+  }));
 }
 
 export function fakeVoiceBrowser(): void {
   microphone.isDenied = false;
   microphone.isActivated = false;
+  microphone.isAllowed = false;
+  microphone.devices = [];
   microphone.loudness = 0;
   microphone.prompt = Promise.resolve(null);
   microphone.tracks = [];
@@ -266,7 +331,10 @@ export function fakeVoiceBrowser(): void {
   });
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
-    value: { getUserMedia },
+    value: Object.assign(new EventTarget(), {
+      enumerateDevices,
+      getUserMedia,
+    }),
   });
   let made = 0;
   Object.defineProperty(URL, "createObjectURL", {

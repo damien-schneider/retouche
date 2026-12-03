@@ -11,6 +11,7 @@ import {
   type Stepper,
 } from "./panel/panel-head";
 import { PropertyLenses } from "./panel/property-lenses";
+import { ViewSwitch } from "./panel/view-switch";
 import { PickToggle } from "./picker/pick-toggle";
 import { PickerOverlay } from "./picker/picker-overlay";
 import { drawFlashes } from "./renders/flashes/draw-flashes";
@@ -71,31 +72,23 @@ function stepperOf(state: LayerState): Stepper | null {
   };
 }
 
-interface LayerToolsProps {
-  place: "bar" | "panel";
-  state: LayerState;
-  voice: Voice;
-}
-
-function LayerTools({ place, state, voice }: LayerToolsProps) {
+function LayerTools({ state, voice }: { state: LayerState; voice: Voice }) {
   const { layerConfig, navigation, picker } = state;
   return (
     <>
       {layerConfig.config && (
         <>
-          {place === "bar" && (
-            <DotsToggle
-              areShown={state.areDotsShown}
-              onToggle={state.toggleDots}
-            />
-          )}
+          <DotsToggle
+            areShown={state.areDotsShown}
+            onToggle={state.toggleDots}
+          />
           <PickToggle isPicking={picker.isPicking} onToggle={picker.toggle} />
         </>
       )}
       <VoiceToggle
         isPlaceShown={navigation.isVoice}
         onOpen={navigation.openVoice}
-        place={place}
+        place="bar"
         voice={voice}
       />
     </>
@@ -126,7 +119,7 @@ function LayerToolbar({
       }}
       sites={state.sites}
     >
-      <LayerTools place="bar" state={state} voice={voice} />
+      <LayerTools state={state} voice={voice} />
     </Toolbar>
   );
 }
@@ -146,15 +139,7 @@ function overridesCrumb(state: LayerState): Crumb {
   };
 }
 
-function LayerPanelHead({
-  dock,
-  state,
-  voice,
-}: {
-  dock: Dock;
-  state: LayerState;
-  voice: Voice;
-}) {
+function LayerPanelHead({ state, voice }: { state: LayerState; voice: Voice }) {
   const { layerConfig, navigation } = state;
   return (
     <PanelHead
@@ -170,17 +155,14 @@ function LayerPanelHead({
       }
       onClose={navigation.close}
       start={
-        <>
-          <PinToggle isPinned={dock.isPinned} onToggle={dock.togglePin} />
-          {layerConfig.config && (
-            <DotsToggle
-              areShown={state.areDotsShown}
-              onToggle={state.toggleDots}
-            />
-          )}
-        </>
+        layerConfig.config && (
+          <PickToggle
+            isPicking={state.picker.isPicking}
+            onToggle={state.picker.toggle}
+          />
+        )
       }
-      tools={<LayerTools place="panel" state={state} voice={voice} />}
+      tools={<ViewSwitch navigation={navigation} voice={voice} />}
     />
   );
 }
@@ -210,18 +192,31 @@ function LayerLenses({ state }: { state: LayerState }) {
 }
 
 function LayerRenders({
+  dock,
   state,
   theme,
 }: {
+  dock: Dock;
   state: LayerState;
   theme: ThemeChoice;
 }) {
   return (
     <RendersFooter
       areShown={state.areRendersShown}
-      end={<ThemeToggle {...theme} />}
+      end={
+        <>
+          {state.layerConfig.config && (
+            <DotsToggle
+              areShown={state.areDotsShown}
+              onToggle={state.toggleDots}
+            />
+          )}
+          <ThemeToggle {...theme} />
+        </>
+      }
       onInspect={state.navigation.inspectElement}
       onToggle={state.toggleRenders}
+      start={<PinToggle isPinned={dock.isPinned} onToggle={dock.togglePin} />}
     />
   );
 }
@@ -332,11 +327,11 @@ function LayerSurface({
           navigation.isVoice ? (
             <VoiceComposer voice={voice} />
           ) : (
-            <LayerRenders state={state} theme={theme} />
+            <LayerRenders dock={dock} state={state} theme={theme} />
           )
         }
         handles={handles}
-        head={<LayerPanelHead dock={dock} state={state} voice={voice} />}
+        head={<LayerPanelHead state={state} voice={voice} />}
         route={route}
         state={state}
         voice={voice}

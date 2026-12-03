@@ -6,6 +6,7 @@ import type {
 } from "../../../../protocol";
 import type { SpeechHearing, Voice } from "../../voice";
 import { type OptionRow, OptionRows } from "./choice";
+import { MicrophoneChoice } from "./microphone/microphone-choice";
 import { FORGET_KEY_NAME, KeyReason, TranscriberKey } from "./transcriber-key";
 
 export const LISTENING_GROUP_NAME = "Listening";
@@ -75,15 +76,6 @@ export function listeningLabel(voice: Voice): string {
   return chosen?.name ?? SPEECH.browser.label;
 }
 
-export function isListeningAsked(voice: Voice): boolean {
-  const { canAddKey, hearings, transcribers } = voice;
-  const isKeyAddable = canAddKey && transcribers.length === 0;
-  const hasSavedKey = transcribers.some(({ source }) => source === "saved");
-  return (
-    hearings.length + transcribers.length > 1 || isKeyAddable || hasSavedKey
-  );
-}
-
 function optionsOf(voice: Voice): OptionRow[] {
   return [
     ...voice.hearings.map((each) => ({
@@ -118,6 +110,7 @@ export function ListeningOptions({
   };
   return (
     <div className="dt-voice-listening">
+      <MicrophoneChoice voice={voice} />
       {options.length > 0 && (
         <OptionRows
           chosenRef={chosenRef}

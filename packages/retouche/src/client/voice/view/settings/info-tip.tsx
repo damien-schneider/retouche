@@ -1,12 +1,18 @@
-import { type ReactNode, type RefCallback, useState } from "react";
+import {
+  type ReactNode,
+  type RefCallback,
+  type SyntheticEvent,
+  useState,
+} from "react";
 
 import { InfoIcon } from "../../../shell/icons";
+
+const TIP_MARGIN = 8;
 
 interface InfoTipProps {
   about: string;
   children: ReactNode;
   id: string;
-  side?: "end" | "start";
 }
 
 export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
@@ -25,10 +31,36 @@ export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
   };
 }
 
-export function InfoTip({ about, children, id, side = "start" }: InfoTipProps) {
+function fitInPanel(event: SyntheticEvent<HTMLElement>): void {
+  const tip = event.currentTarget.querySelector<HTMLElement>(".dt-info-tip");
+  if (tip === null) {
+    return;
+  }
+  tip.style.marginLeft = "";
+  const panel = tip.closest(".dt-surface")?.getBoundingClientRect();
+  if (panel === undefined) {
+    return;
+  }
+  const box = tip.getBoundingClientRect();
+  const overflow = box.right - (panel.right - TIP_MARGIN);
+  const shift = Math.max(
+    panel.left + TIP_MARGIN - box.left,
+    -Math.max(overflow, 0)
+  );
+  if (shift !== 0) {
+    tip.style.marginLeft = `${shift.toString()}px`;
+  }
+}
+
+export function InfoTip({ about, children, id }: InfoTipProps) {
   const [isDismissed, setIsDismissed] = useState(false);
   return (
-    <span className="dt-info" data-dismissed={isDismissed} data-side={side}>
+    <span
+      className="dt-info"
+      data-dismissed={isDismissed}
+      onFocus={fitInPanel}
+      onPointerOver={fitInPanel}
+    >
       <button
         aria-describedby={id}
         aria-label={`About ${about}`}

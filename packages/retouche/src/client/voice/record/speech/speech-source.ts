@@ -37,6 +37,7 @@ export interface SourceContext {
   level: () => number;
   phrases: PhraseBook;
   stream: MediaStream;
+  track: MediaStreamTrack | null;
   transcriber: string | null;
 }
 

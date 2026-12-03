@@ -41,6 +41,7 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
       typeof navigator === "undefined"
         ? DEFAULT_LANGUAGE
         : navigator.language || DEFAULT_LANGUAGE,
+    microphone: null,
     transcriber: null,
   },
   key: "retouche-voice-preferences",
@@ -59,6 +60,7 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
       .default(VOICE_MAX_IMAGES),
     isLive: z.boolean(),
     language: z.string().min(1),
+    microphone: z.string().min(1).nullable().default(null),
     transcriber: z.string().nullable().default(null),
   }),
 };
@@ -117,6 +119,7 @@ function useControllerConfigured(
     images,
     isLive,
     language,
+    microphone,
     transcriber,
   } = settings.preferences;
 
@@ -131,6 +134,7 @@ function useControllerConfigured(
         images,
         isLive,
         language,
+        microphone,
         transcriber,
       },
     });
@@ -144,6 +148,7 @@ function useControllerConfigured(
     images,
     isLive,
     language,
+    microphone,
     transcriber,
   ]);
 }

@@ -57,7 +57,7 @@ export function VoiceView({
       {!isStart && <VoiceProblemHint voice={voice} />}
       <VoiceRecording voice={voice} />
       {!isStart && isChoiceAsked && <ProblemChoice voice={voice} />}
-      {isStart && <VoiceStart voice={voice}>{followRow}</VoiceStart>}
+      {isStart && <VoiceStart>{followRow}</VoiceStart>}
       {isUnderway && followRow}
       <FeedbackList
         copier={copier}
