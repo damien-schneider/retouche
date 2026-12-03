@@ -388,12 +388,17 @@ export class VoiceController {
     }
     this.#generation++;
     this.#halt();
-    this.#store.set({
-      capture: {
-        phase: this.#fallback,
-        problem: this.#isAutoResume ? "interrupted" : problem,
-      },
-    });
+    const cause = this.#isAutoResume ? "interrupted" : problem;
+    const isUnsaid = (this.#sync.session?.passages.length ?? 0) === 0;
+    if (isUnsaid) {
+      this.#reset();
+      this.#store.set({
+        capture: { phase: "idle", problem: cause },
+        session: null,
+      });
+      return;
+    }
+    this.#store.set({ capture: { phase: this.#fallback, problem: cause } });
     this.#isAutoResume = false;
   }
 

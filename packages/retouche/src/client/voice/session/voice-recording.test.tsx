@@ -302,26 +302,14 @@ describe("when something goes wrong", () => {
     expect(route.server().calls).toStrictEqual([]);
   });
 
-  it("pauses with the cause when the speech service keeps failing", async () => {
+  it("pauses and keeps what was said when the microphone is unplugged", async () => {
     await startRecording();
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const recognition = listening();
-      recognition.fail("network");
-      recognition.end();
-      await wait(1000);
-    }
-
-    expect(voice()).toMatchObject({
-      phase: "paused",
-      problem: "speech-network",
-    });
-  });
-
-  it("pauses and stops listening when the microphone is unplugged", async () => {
-    await startRecording();
+    listening().conclude("the footer overlaps");
+    await wait(1500);
     await press(unplugMicrophone);
 
     expect(voice()).toMatchObject({ phase: "paused", problem: "mic-missing" });
+    expect(voice().session?.passages).toHaveLength(1);
     expect(isAnyoneListening()).toBeFalsy();
   });
 
@@ -346,14 +334,15 @@ describe("when something goes wrong", () => {
 });
 
 describe("when the browser hears speech but returns no words", () => {
-  it("pauses with the cause", async () => {
+  it("goes back to the start with the cause", async () => {
     await startRecording();
     speakAt(0.6);
     await wait(6000);
 
     expect(voice()).toMatchObject({
-      phase: "paused",
+      phase: "idle",
       problem: "speech-silent",
+      session: null,
     });
   });
 
@@ -373,14 +362,14 @@ describe("when the browser hears speech but returns no words", () => {
     await wait(6000);
 
     expect(voice()).toMatchObject({
-      phase: "paused",
+      phase: "idle",
       problem: "speech-silent",
     });
   });
 });
 
 describe("when the browser's speech service keeps stopping", () => {
-  it("pauses with the cause instead of retrying forever", async () => {
+  it("stops with the cause instead of retrying forever", async () => {
     await startRecording();
     for (let attempt = 0; attempt < 6; attempt++) {
       listening().end();
@@ -388,7 +377,7 @@ describe("when the browser's speech service keeps stopping", () => {
     }
 
     expect(voice()).toMatchObject({
-      phase: "paused",
+      phase: "idle",
       problem: "speech-failed",
     });
   });

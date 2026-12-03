@@ -281,17 +281,17 @@ describe("recording again before the last sentence is transcribed", () => {
       end: () => {
         voice().actions.stop();
       },
-      phase: "idle",
+      how: "stopped",
     },
     {
       end: () => {
         voice().actions.pause();
       },
-      phase: "paused",
+      how: "paused",
     },
   ])(
-    "reports the lost sentence instead of listening on, leaving the session $phase",
-    async ({ end, phase }) => {
+    "reports the lost sentence instead of listening on after it was $how",
+    async ({ end }) => {
       const release = route.server().holdTranscriptOf("the logo is blurry");
       await startListening("transcriber", TRANSCRIBED);
       await speak("the logo is blurry");
@@ -303,7 +303,11 @@ describe("recording again before the last sentence is transcribed", () => {
       release();
       await wait(100);
 
-      expect(voice()).toMatchObject({ phase, problem: "transcript-failed" });
+      expect(voice()).toMatchObject({
+        phase: "idle",
+        problem: "transcript-failed",
+        session: null,
+      });
       expect(isMicrophoneOpen()).toBeFalsy();
     }
   );
