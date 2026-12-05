@@ -218,6 +218,14 @@ export function CopyIcon() {
   );
 }
 
+export function PlusIcon() {
+  return (
+    <Svg>
+      <path d="M12 5.5v13M5.5 12h13" />
+    </Svg>
+  );
+}
+
 export function TrashIcon() {
   return (
     <Svg>

@@ -17,7 +17,8 @@ import { PickerOverlay } from "./picker/picker-overlay";
 import { drawFlashes } from "./renders/flashes/draw-flashes";
 import { RendersFooter } from "./renders/footer/renders-footer";
 import { type DevRouteState, useDevRoute } from "./route/use-dev-route";
-import { ShadowPortal } from "./shell/shadow-portal";
+import { OverlayRoot } from "./shell/portal/overlay-root";
+import { ShadowPortal } from "./shell/portal/shadow-portal";
 import { CONTENT_STYLES } from "./styles/content-styles";
 import { DOTS_STYLES } from "./styles/dots-styles";
 import { INSPECTOR_STYLES } from "./styles/inspector-styles";
@@ -353,7 +354,7 @@ export default function Layer(props: LayerProps) {
   const voice = useVoice({
     components: state.picker.components,
     isOffered: props.voice === true,
-    isShown: state.navigation.isVoice,
+    isShown: state.navigation.isOpen && state.navigation.isVoice,
     refreshRoute,
     route,
   });
@@ -363,7 +364,7 @@ export default function Layer(props: LayerProps) {
   const theme = useTheme();
   return (
     <ShadowPortal styles={STYLES}>
-      <div className="dt" data-theme={theme.theme} ref={layerKeys(state)}>
+      <OverlayRoot keys={layerKeys(state)} theme={theme.theme}>
         {state.areRendersShown && (
           <div aria-hidden="true" className="dt-flashes" ref={drawFlashes} />
         )}
@@ -389,7 +390,7 @@ export default function Layer(props: LayerProps) {
           voice={voice}
         />
         <PickerOverlay dock={dock} isPanelOpen={isOpen} picker={state.picker} />
-      </div>
+      </OverlayRoot>
     </ShadowPortal>
   );
 }

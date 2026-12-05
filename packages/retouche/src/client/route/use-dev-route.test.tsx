@@ -1,19 +1,17 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 
 import {
   type ListedTranscriber,
   REQUEST_HEADER,
   STATUS_MARKER,
 } from "../../protocol";
+import { network } from "../testing/network";
 import { type DevRouteState, useDevRoute } from "./use-dev-route";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 function serverAnswers(answer: () => Response): void {
-  vi.stubGlobal("fetch", async () => await Promise.resolve(answer()));
+  network.use(http.all("*", answer));
 }
 
 async function routeFound(): Promise<DevRouteState["kind"]> {
@@ -85,13 +83,10 @@ interface PairingServer {
 }
 
 function pairingServer(server: PairingServer) {
-  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-    if (input === PAIR_URL) {
-      return await Promise.resolve(Response.json({ token: server.token }));
-    }
-    const sent = new Headers(init?.headers).get(REQUEST_HEADER);
-    return await Promise.resolve(
-      sent === server.token
+  network.use(
+    http.get(PAIR_URL, () => Response.json({ token: server.token })),
+    http.all("*", ({ request }) =>
+      request.headers.get(REQUEST_HEADER) === server.token
         ? Response.json({
             agents: [],
             editor: "vscode",
@@ -103,8 +98,8 @@ function pairingServer(server: PairingServer) {
             })),
           })
         : Response.json({ error: "Unpaired.", pair: 41_234 })
-    );
-  });
+    )
+  );
 }
 
 describe("pairing with the machine running the dev server", () => {
@@ -115,14 +110,12 @@ describe("pairing with the machine running the dev server", () => {
   });
 
   it("says the page cannot pair where it cannot reach the dev server's loopback", async () => {
-    vi.stubGlobal("fetch", async (input: string) => {
-      if (input === PAIR_URL) {
-        throw new TypeError("Failed to fetch");
-      }
-      return await Promise.resolve(
+    network.use(
+      http.get(PAIR_URL, () => HttpResponse.error()),
+      http.all("*", () =>
         Response.json({ error: "Unpaired.", pair: 41_234 }, { status: 401 })
-      );
-    });
+      )
+    );
 
     await expect(routeFound()).resolves.toBe("unpaired");
   });

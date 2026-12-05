@@ -1,8 +1,10 @@
 import type { Fiber } from "bippy";
+import { http, HttpResponse } from "msw";
 import type { JSXElementConstructor } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { elementStack, fakeFiber, site } from "../../fiber/fake-fibers";
+import { network } from "../../testing/network";
 import { type CodeSite, componentSite, creationSite } from "../element-source";
 
 const DEV_SERVER = "http://localhost:5173";
@@ -26,18 +28,16 @@ function serveModule(options: { code: string; from: number; path: string }) {
     sourcesContent: [code],
     version: 3,
   });
-  const devServer = vi
-    .spyOn(globalThis, "fetch")
-    .mockImplementation(async (url) =>
-      url === `${DEV_SERVER}${path}`
-        ? new Response(
-            `render();\n//# sourceMappingURL=data:application/json;base64,${btoa(sourceMap)}`
-          )
-        : new Response(null, { status: 404 })
-    );
-  onTestFinished(() => {
-    devServer.mockRestore();
-  });
+  network.use(
+    http.get(
+      `${DEV_SERVER}${path}`,
+      () =>
+        new HttpResponse(
+          `render();\n//# sourceMappingURL=data:application/json;base64,${btoa(sourceMap)}`
+        )
+    ),
+    http.all("*", () => new HttpResponse(null, { status: 404 }))
+  );
 }
 
 function safariStack(...frames: string[]): Error {

@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { z } from "zod";
+import { http, HttpResponse } from "msw";
 
 import {
   BUILT_IN_AGENTS,
@@ -31,6 +30,7 @@ import {
   voiceStreamRequestSchema,
   voiceTranscriptRequestSchema,
 } from "../../../../voice/transcription-wire";
+import { network } from "../../../testing/network";
 import { analyzed, previewOf, streamedAnalysis } from "./fake-analysis";
 import { wordOffsetsOf } from "./fake-media-recorder";
 import { changed, created, upsert } from "./fake-sessions";
@@ -75,8 +75,6 @@ function agentOf(id: string): VoiceAgent {
   const known = BUILT_IN_AGENTS.find((agent) => agent.id === id);
   return { id, name: known?.name ?? id };
 }
-
-const requestBodySchema = z.string().nullish();
 
 const MISSING = () => Response.json({ error: "Not found." }, { status: 404 });
 
@@ -166,8 +164,14 @@ async function transcriptRoute(
   );
 }
 
-function streamRoute(server: ServerState, call: RouteCall): Response {
+async function streamRoute(
+  server: ServerState,
+  call: RouteCall
+): Promise<Response> {
   const request = voiceStreamRequestSchema.parse(call.body);
+  if (request.action === "end") {
+    await server.transcriptGates.get(wordsSaid());
+  }
   if (server.transcriptError !== null) {
     return Response.json({ error: server.transcriptError }, { status: 502 });
   }
@@ -266,7 +270,7 @@ const ROUTES = new Map<string, RouteHandler>([
 
 async function route(server: ServerState, call: RouteCall): Promise<Response> {
   if (server.isAnalysisDropped && call.path === ENDPOINTS.voiceAnalysis) {
-    throw new TypeError("Failed to fetch");
+    return HttpResponse.error();
   }
   if (server.isDown) {
     return Response.json({ error: "Down." }, { status: 500 });
@@ -275,13 +279,13 @@ async function route(server: ServerState, call: RouteCall): Promise<Response> {
   return handler ? await handler(server, call) : MISSING();
 }
 
-function callOf(input: string, init: RequestInit | undefined): RouteCall {
-  const url = new URL(input, location.href);
-  const text = requestBodySchema.parse(init?.body);
-  const body: unknown = JSON.parse(text ?? "null");
+async function callOf(request: Request): Promise<RouteCall> {
+  const url = new URL(request.url);
+  const text = await request.text();
+  const body: unknown = JSON.parse(text || "null");
   return {
     body,
-    method: init?.method ?? "GET",
+    method: request.method,
     path: url.pathname.replace(ROUTE_BASE, ""),
     search: url.searchParams,
   };
@@ -367,10 +371,12 @@ function serverState(): ServerState {
 
 export function serveVoiceRoute(): VoiceServer {
   const server = serverState();
-  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-    const call = callOf(input, init);
-    server.calls.push(call);
-    return await route(server, call);
-  });
+  network.use(
+    http.all("*", async ({ request }) => {
+      const call = await callOf(request);
+      server.calls.push(call);
+      return await route(server, call);
+    })
+  );
   return server;
 }

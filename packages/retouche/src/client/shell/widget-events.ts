@@ -3,7 +3,6 @@ export const WIDGET_MARKER = "data-retouche";
 const REPLAYED_EVENTS = [
   "keydown",
   "keyup",
-  "keypress",
   "pointerdown",
   "mousedown",
   "touchstart",
@@ -118,6 +117,12 @@ function replayInsideWidget(event: Event): void {
   }
 }
 
+function hideFromHost(event: Event): void {
+  if (startsInWidget(event)) {
+    event.stopImmediatePropagation();
+  }
+}
+
 function hideFocusLeavingForWidget(event: FocusEvent): void {
   const movesIntoWidget =
     event.relatedTarget !== null && isWidgetNode(event.relatedTarget);
@@ -132,6 +137,8 @@ if (typeof window !== "undefined") {
     window.addEventListener(type, replayInsideWidget, true);
   }
   window.addEventListener("focusout", hideFocusLeavingForWidget, true);
+  // WebKit runs a button's activation on a replayed keypress too: Enter would click twice.
+  window.addEventListener("keypress", hideFromHost, true);
 }
 
 // The replay already ran the click's activation; the real one stops at the host.

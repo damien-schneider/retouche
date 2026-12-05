@@ -161,6 +161,13 @@ describe("when Retouche asks how to listen", () => {
     ).toBeTruthy();
   });
 
+  it("names no way of listening while the saved one does not work in this browser", () => {
+    const { voice } = fakeVoice({ hearings: [], transcribers: [FROM_ENV] });
+    render(<VoiceHarness voice={voice} />);
+
+    expect(listeningPicker()?.textContent).toBe("None");
+  });
+
   it("asks how to listen only before the session starts", () => {
     const { voice } = fakeVoice({
       hearings: ["browser", "device"],

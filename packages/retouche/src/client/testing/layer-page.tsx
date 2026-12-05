@@ -6,11 +6,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { http } from "msw";
 import type { ReactNode } from "react";
 import { type Mock, vi } from "vitest";
 
 import { ENDPOINTS, ROUTE_BASE, STATUS_MARKER } from "../../protocol";
 import Layer from "../layer";
+import { network } from "./network";
 
 const LENSES_NAME = /filter/i;
 export const OPEN_NAME = /open/i;
@@ -176,49 +178,55 @@ function sourceFile(options: { elementLength: number; length: number }) {
   };
 }
 
-export function serveDevRoute(
-  options: {
-    config?: string;
-    elementLength?: number;
-    length?: number;
-    refusedFile?: string;
-    textPath?: string;
-  } = {}
-): void {
-  const { elementLength = 1, length = SOURCE_LINES } = options;
+interface DevRouteFiles {
+  config?: string;
+  elementLength?: number;
+  length?: number;
+  refusedFile?: string;
+  textPath?: string;
+}
+
+function answerDevRoute(url: string, files: DevRouteFiles): Response {
+  const { config, elementLength = 1, length = SOURCE_LINES } = files;
+  const { refusedFile, textPath } = files;
   const file = sourceFile({ elementLength, length });
-  vi.stubGlobal("fetch", (url: string) => {
-    const { config, refusedFile, textPath } = options;
-    if (refusedFile !== undefined && url.includes(refusedFile)) {
-      return Response.json(
-        { error: "Retouche does not read files inside node_modules." },
-        { status: 403 }
-      );
-    }
-    if (url.includes(CONFIG_FILE)) {
-      return config === undefined
-        ? Response.json({ error: "Not found." }, { status: 404 })
-        : Response.json({
-            ...file,
-            absolutePath: `/repo/${CONFIG_FILE}`,
-            code: config,
-            elementLines: null,
-            line: null,
-            path: CONFIG_FILE,
-          });
-    }
-    if (textPath !== undefined && url.includes(TEXT_FILE)) {
-      return Response.json({
-        ...file,
-        absolutePath: `/repo/${textPath}`,
-        path: textPath,
-      });
-    }
-    const body = url.includes(ENDPOINTS.status)
-      ? { editor: "vscode", marker: STATUS_MARKER }
-      : file;
-    return Response.json(body);
-  });
+  if (refusedFile !== undefined && url.includes(refusedFile)) {
+    return Response.json(
+      { error: "Retouche does not read files inside node_modules." },
+      { status: 403 }
+    );
+  }
+  if (url.includes(CONFIG_FILE)) {
+    return config === undefined
+      ? Response.json({ error: "Not found." }, { status: 404 })
+      : Response.json({
+          ...file,
+          absolutePath: `/repo/${CONFIG_FILE}`,
+          code: config,
+          elementLines: null,
+          line: null,
+          path: CONFIG_FILE,
+        });
+  }
+  if (textPath !== undefined && url.includes(TEXT_FILE)) {
+    return Response.json({
+      ...file,
+      absolutePath: `/repo/${textPath}`,
+      path: textPath,
+    });
+  }
+  const body = url.includes(ENDPOINTS.status)
+    ? { editor: "vscode", marker: STATUS_MARKER }
+    : file;
+  return Response.json(body);
+}
+
+export function serveDevRoute(files: DevRouteFiles = {}): void {
+  network.use(
+    http.all(`${ROUTE_BASE}/*`, ({ request }) =>
+      answerDevRoute(request.url, files)
+    )
+  );
 }
 
 function inlineSourceMap(mapped: { line: string; path: string }): string {
@@ -235,18 +243,24 @@ function inlineSourceMap(mapped: { line: string; path: string }): string {
 export function serveWithoutDevRoute(
   mapped: { line: string; path: string } | null
 ): void {
-  vi.stubGlobal("fetch", (url: string) => {
-    if (url.startsWith(ROUTE_BASE)) {
-      return new Response("<!doctype html><title>App</title>", {
-        headers: { "content-type": "text/html" },
-        status: 404,
-      });
-    }
-    const map = mapped === null ? "" : `\n${inlineSourceMap(mapped)}`;
-    return new Response(`export {};${map}`, {
-      headers: { "content-type": "text/javascript" },
-    });
-  });
+  const map = mapped === null ? "" : `\n${inlineSourceMap(mapped)}`;
+  network.use(
+    http.all(
+      `${ROUTE_BASE}/*`,
+      () =>
+        new Response("<!doctype html><title>App</title>", {
+          headers: { "content-type": "text/html" },
+          status: 404,
+        })
+    ),
+    http.get(
+      "*",
+      () =>
+        new Response(`export {};${map}`, {
+          headers: { "content-type": "text/javascript" },
+        })
+    )
+  );
 }
 
 interface ViewportEntry {

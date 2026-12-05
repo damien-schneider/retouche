@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import type { FollowSetup } from "../../../protocol";
 import { followCommand, shellFollowPrompt } from "../../../voice/follow-prompt";
@@ -8,6 +8,7 @@ import { CopyButton } from "../feedback/feedback-card";
 import type { ReviewCopy } from "../feedback/use-review-copy";
 import { InfoTip } from "../view/settings/info-tip";
 import type { Voice } from "../voice";
+import { AddContext, FollowContext, useFollowContext } from "./follow-context";
 import type { FollowView } from "./use-follow";
 
 export const FOLLOW_GROUP_NAME = "Apply as you talk";
@@ -23,10 +24,10 @@ interface FollowTexts {
   prompt: string;
 }
 
-function followTexts(setup: FollowSetup): FollowTexts {
+function followTexts(setup: FollowSetup, context: string): FollowTexts {
   return {
     mcp: followCommand(setup, "mcp"),
-    prompt: shellFollowPrompt(followCommand(setup, "next")),
+    prompt: shellFollowPrompt(followCommand(setup, "next"), context),
   };
 }
 
@@ -86,14 +87,48 @@ function FollowCopies({
   );
 }
 
-function FollowTitle({ tipId, titleId }: { tipId: string; titleId: string }) {
+function FollowTitle({
+  children,
+  tipId,
+  titleId,
+}: {
+  children: ReactNode;
+  tipId: string;
+  titleId: string;
+}) {
   return (
-    <span className="dt-voice-choice-head">
-      <span id={titleId}>{FOLLOW_GROUP_NAME}</span>
-      <InfoTip about={FOLLOW_GROUP_NAME} id={tipId}>
-        Hands each card to your coding agent while you talk.
-      </InfoTip>
-    </span>
+    <div className="dt-voice-follow-head">
+      <span className="dt-voice-choice-head">
+        <span id={titleId}>{FOLLOW_GROUP_NAME}</span>
+        <InfoTip about={FOLLOW_GROUP_NAME} id={tipId}>
+          Hands each card to your coding agent while you talk.
+        </InfoTip>
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function PreviewToggle({
+  isPreviewed,
+  onToggle,
+  previewId,
+}: {
+  isPreviewed: boolean;
+  onToggle: () => void;
+  previewId: string;
+}) {
+  return (
+    <button
+      aria-controls={previewId}
+      aria-expanded={isPreviewed}
+      className="dt-voice-link dt-voice-fold-toggle"
+      onClick={onToggle}
+      type="button"
+    >
+      <span>{PREVIEW_NAME}</span>
+      <ChevronDownIcon />
+    </button>
   );
 }
 
@@ -109,7 +144,8 @@ function FollowOffer({
   const previewId = useId();
   const [isPreviewed, setIsPreviewed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const texts = followTexts(setup);
+  const context = useFollowContext();
+  const texts = followTexts(setup, context.context);
   return (
     <div
       aria-describedby={tipId}
@@ -118,24 +154,22 @@ function FollowOffer({
       ref={ref}
       role="group"
     >
-      <FollowTitle tipId={tipId} titleId={titleId} />
+      <FollowTitle tipId={tipId} titleId={titleId}>
+        <AddContext group={ref} state={context} />
+      </FollowTitle>
       <div className="dt-voice-follow-offer">
         <FollowCopies copier={copier} texts={texts} />
-        <button
-          aria-controls={previewId}
-          aria-expanded={isPreviewed}
-          className="dt-voice-link dt-voice-fold-toggle"
-          onClick={() => {
+        <PreviewToggle
+          isPreviewed={isPreviewed}
+          onToggle={() => {
             glideIn(ref, () => {
               setIsPreviewed(!isPreviewed);
             });
           }}
-          type="button"
-        >
-          <span>{PREVIEW_NAME}</span>
-          <ChevronDownIcon />
-        </button>
+          previewId={previewId}
+        />
       </div>
+      <FollowContext group={ref} state={context} />
       {isPreviewed && (
         <div className="dt-voice-follow-preview" id={previewId}>
           <PreviewText label={PROMPT_PREVIEW_NAME} text={texts.prompt} />

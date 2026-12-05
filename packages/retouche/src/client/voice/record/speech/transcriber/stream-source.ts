@@ -25,6 +25,7 @@ export class StreamSource implements SpeechSource {
   #tap: PcmTap | null = null;
   #live: LiveStream | null = null;
   #language = "";
+  #ending = "";
   #isRunning = false;
   #aborter = new AbortController();
 
@@ -75,6 +76,7 @@ export class StreamSource implements SpeechSource {
     this.#isRunning = false;
     this.#gate.abort();
     this.#live = null;
+    this.#ending = "";
     this.#aborter.abort();
     this.#aborter = new AbortController();
     this.#queue.clear();
@@ -150,6 +152,7 @@ export class StreamSource implements SpeechSource {
     const openingId = this.#events.endUtterance();
     const startAt = span.startAt - LEAD_MS;
     const hear = this.#queue.hold({ endAt: span.endAt, openingId, startAt });
+    this.#ending = live.text;
     void this.#hear(live, hear);
     this.#showState();
   }
@@ -166,8 +169,12 @@ export class StreamSource implements SpeechSource {
 
   async #hear(live: LiveStream, hear: HearPassage): Promise<void> {
     const { signal } = this.#aborter;
+    const said = live.text;
     const heard = await live.end(this.#tap?.take() ?? "");
     if (!signal.aborted) {
+      if (this.#ending === said) {
+        this.#ending = "";
+      }
       hear(heard);
       this.#showState();
     }
@@ -178,7 +185,9 @@ export class StreamSource implements SpeechSource {
     if (live) {
       this.#events.onInterim(live.text || LISTENING);
     } else {
-      this.#events.onInterim(this.#queue.isWaiting ? LISTENING : "");
+      this.#events.onInterim(
+        this.#queue.isWaiting ? this.#ending || LISTENING : ""
+      );
     }
   }
 }

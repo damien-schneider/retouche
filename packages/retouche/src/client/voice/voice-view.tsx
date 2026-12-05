@@ -1,16 +1,15 @@
 import type { EditorId } from "../../protocol";
 import { reviewItems } from "../../voice/review-items";
-import { FeedbackList } from "./feedback/feedback-list";
+import { Conversation } from "./feedback/feedback-list";
 import { useReviewCopy } from "./feedback/use-review-copy";
 import { FollowRow } from "./follow/follow-row";
 import { useFollow } from "./follow/use-follow";
 import { warmCapture } from "./record/screens/snapdom-capture";
 import { AnalysisLine } from "./view/analysis-line";
 import { VoiceRecording } from "./view/live/voice-recording";
-import { ProblemChoice } from "./view/settings/voice-options";
+import { CopyFeedback } from "./view/session-actions";
 import { VoiceStart } from "./view/start/voice-start";
-import { PROBLEM_CHOICES, VoiceProblemHint } from "./view/voice-problem";
-import { VoiceTranscript } from "./view/voice-transcript";
+import { stickToBottom } from "./view/stick-to-bottom";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "./voice";
 
 const PHASE_NEWS: Record<RecorderPhase, string | null> = {
@@ -43,32 +42,40 @@ export function VoiceView({
   const copier = useReviewCopy(voice);
   const follow = useFollow(voice);
   const followRow = <FollowRow copier={copier} follow={follow} voice={voice} />;
-  const { phase, problem, session } = voice;
+  const { phase, session } = voice;
   const { isUnderway } = PHASE_TRAITS[phase];
   const hasPassages = (session?.passages.length ?? 0) > 0;
   const isStart = !isUnderway && !hasPassages;
-  const isChoiceAsked =
-    problem !== null && PROBLEM_CHOICES[problem] !== undefined;
   return (
     <div className="dt-voice" ref={warmCapture}>
       <p aria-live="polite" className="dt-sr-only">
         {news(voice)}
       </p>
-      {!isStart && <VoiceProblemHint voice={voice} />}
-      <VoiceRecording voice={voice} />
-      {!isStart && isChoiceAsked && <ProblemChoice voice={voice} />}
-      {isStart && <VoiceStart>{followRow}</VoiceStart>}
-      {isUnderway && followRow}
-      <FeedbackList
-        copier={copier}
-        editor={editor}
-        follow={follow}
-        items={session ? reviewItems(session) : []}
-        voice={voice}
-      >
-        <AnalysisLine copier={copier} voice={voice} />
-      </FeedbackList>
-      {session && <VoiceTranscript session={session} />}
+      {isStart ? (
+        <VoiceStart>{followRow}</VoiceStart>
+      ) : (
+        <div className="dt-voice-session" ref={stickToBottom}>
+          <Conversation
+            copier={copier}
+            editor={editor}
+            follow={follow}
+            tail={isUnderway ? <VoiceRecording voice={voice} /> : null}
+            voice={voice}
+          />
+          <div className="dt-voice-params">
+            <AnalysisLine copier={copier} voice={voice} />
+            {session && (
+              <CopyFeedback
+                copier={copier}
+                follow={follow}
+                items={reviewItems(session)}
+                voice={voice}
+              />
+            )}
+            {isUnderway && followRow}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

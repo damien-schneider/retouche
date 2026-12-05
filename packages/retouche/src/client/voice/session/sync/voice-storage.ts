@@ -24,8 +24,30 @@ const STORED_SESSION: StoredPreference<StoredSession | null> = {
   schema: storedSessionSchema.nullable(),
 };
 
+const LEFT_FOR_MS = 15 * 60_000;
+
 export function readStoredSession(): StoredSession | null {
   return readStored(STORED_SESSION);
+}
+
+export function isLeftLongAgo(stored: StoredSession): boolean {
+  return !stored.isRecording && Date.now() - stored.beatAt > LEFT_FOR_MS;
+}
+
+export function readKeptSession(): StoredSession | null {
+  const stored = readStoredSession();
+  if (stored && isLeftLongAgo(stored)) {
+    storeSession(null);
+    return null;
+  }
+  return stored;
+}
+
+export function markSessionSeen(id: string): void {
+  const stored = readStoredSession();
+  if (stored?.id === id && !stored.isRecording) {
+    storeSession({ ...stored, beatAt: Date.now() });
+  }
 }
 
 export function storeSession(session: StoredSession | null): void {

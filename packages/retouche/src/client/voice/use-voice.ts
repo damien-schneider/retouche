@@ -1,4 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { z } from "zod";
 
 import {
@@ -11,12 +16,17 @@ import {
   type StoredPreference,
   useStoredPreference,
 } from "../shell/stored-preference";
-import { storeSession } from "./session/sync/voice-storage";
+import {
+  isLeftLongAgo,
+  markSessionSeen,
+  readStoredSession,
+  storeSession,
+} from "./session/sync/voice-storage";
 import {
   VoiceController,
   type VoiceSettings,
 } from "./session/voice-controller";
-import type { SyncState } from "./session/voice-store";
+import type { SyncState, VoiceState } from "./session/voice-store";
 import { transcriberKeyActions } from "./transcriber-keys";
 import { useListening } from "./use-listening";
 import {
@@ -175,6 +185,48 @@ function useControllerLifecycle(
   }, [controller]);
 }
 
+const SEEN_BEAT_MS = 30_000;
+
+function isLeftBehind(state: VoiceState): boolean {
+  const stored = readStoredSession();
+  return (
+    state.capture.phase === "idle" &&
+    state.analysis.kind !== "running" &&
+    stored !== null &&
+    stored.id === state.session?.id &&
+    isLeftLongAgo(stored)
+  );
+}
+
+function useNewSessionOnReturn(
+  controller: VoiceController,
+  isShown: boolean,
+  startOver: () => void
+): void {
+  const onReturn = useEffectEvent(() => {
+    if (isLeftBehind(controller.read())) {
+      startOver();
+    }
+  });
+  const markSeen = useEffectEvent(() => {
+    const id = controller.read().session?.id;
+    if (id !== undefined) {
+      markSessionSeen(id);
+    }
+  });
+  useEffect(() => {
+    if (!isShown) {
+      return;
+    }
+    onReturn();
+    markSeen();
+    const timer = window.setInterval(markSeen, SEEN_BEAT_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [isShown]);
+}
+
 function useVoiceController(settings: VoiceSettings) {
   const [controller, setController] = useState(
     () => new VoiceController(settings)
@@ -185,7 +237,7 @@ function useVoiceController(settings: VoiceSettings) {
     controller.read
   );
   const leave = (): VoiceController => {
-    controller.leave();
+    void controller.leave();
     const next = new VoiceController(settings);
     setController(next);
     return next;
@@ -196,7 +248,12 @@ function useVoiceController(settings: VoiceSettings) {
     },
     openSession: async (id: string) => {
       const next = leave();
-      storeSession({ beatAt: 0, elapsedMs: 0, id, isRecording: false });
+      storeSession({
+        beatAt: Date.now(),
+        elapsedMs: 0,
+        id,
+        isRecording: false,
+      });
       return (await next.restore()) ?? "failed";
     },
   } satisfies Pick<Voice["actions"], "newSession" | "openSession">;
@@ -215,6 +272,7 @@ export function useVoice(options: {
     useVoicePreferences(route, isShown);
   const settings = { agents: agents ?? NO_AGENTS, components, preferences };
   const { controller, sessionActions, state } = useVoiceController(settings);
+  useNewSessionOnReturn(controller, isShown, sessionActions.newSession);
   const blocker = blockerOf(isSupported, route);
   useControllerLifecycle(controller, settings, route);
   const unlessBlocked = (action: () => void) => () => {

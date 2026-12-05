@@ -8,13 +8,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { http } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ENDPOINTS, STATUS_MARKER } from "../../protocol";
+import { ENDPOINTS, ROUTE_BASE, STATUS_MARKER } from "../../protocol";
 import type { RetoucheConfig } from "../../rules/define-config";
 import Layer from "../layer";
 import { lens, openButton, overlay } from "../testing/layer-page";
+import { network } from "../testing/network";
 
 const PLACES = new Map([
   ["button", new DOMRect(12, 12, 80, 32)],
@@ -242,11 +244,13 @@ function serveButtonSource(): void {
     line: 2,
     path: "src/button.tsx",
   };
-  vi.stubGlobal("fetch", (url: string) =>
-    Response.json(
-      url.includes(ENDPOINTS.status)
-        ? { editor: "vscode", marker: STATUS_MARKER }
-        : file
+  network.use(
+    http.all(`${ROUTE_BASE}/*`, ({ request }) =>
+      Response.json(
+        request.url.includes(ENDPOINTS.status)
+          ? { editor: "vscode", marker: STATUS_MARKER }
+          : file
+      )
     )
   );
 }

@@ -8,6 +8,7 @@ export const Z_INDEX = {
   surface: 2_147_483_600,
   wave: 2_147_483_620,
   card: 2_147_483_640,
+  popups: 2_147_483_645,
 } as const;
 
 export const HOVER_CAPABLE = "@media (hover: hover) and (pointer: fine)";
@@ -26,6 +27,15 @@ ${themeTokens(".dt")}
 }
 *, *::before, *::after { box-sizing: border-box; }
 .dt { font-family: var(--rt-font); font-size: 13px; line-height: 20px; letter-spacing: -.003em; color: var(--rt-text); }
+.dt-popups { position: fixed; top: 0; left: 0; z-index: ${Z_INDEX.popups}; }
+.dt-tip {
+  --rise: -2px;
+  width: max-content; background: var(--rt-tooltip); box-shadow: var(--rt-shadow-popover); color: var(--rt-tooltip-text);
+  font-size: 12px; text-wrap: pretty; transition: opacity 140ms var(--rt-ease), translate 140ms var(--rt-ease);
+}
+.dt-tip[data-side="top"] { --rise: 2px; }
+.dt-tip:is([data-starting-style], [data-ending-style]) { opacity: 0; translate: 0 var(--rise); }
+.dt-tip[data-ending-style] { transition-duration: 90ms; transition-timing-function: var(--rt-ease-exit); }
 button { margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; touch-action: manipulation; }
 :is(button, select, option, summary) { cursor: pointer; }
 :is(button, select, option):disabled { cursor: not-allowed; }

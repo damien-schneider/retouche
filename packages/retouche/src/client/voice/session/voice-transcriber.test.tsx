@@ -105,6 +105,24 @@ describe("through a key that streams the words as they are said", () => {
     expect(voice().feed.read().interim).toBe("");
   });
 
+  it("keeps the words in view until the sentence they make is kept", async () => {
+    await startListening("transcriber", STREAMED);
+    const release = route.server().holdTranscriptOf("the logo is blurry");
+    sayAloud("the logo is blurry");
+    await wait(800);
+    speakAt(0);
+    await wait(2500);
+    const whileKept = voice().feed.read().interim;
+    const keptBefore = passages();
+    release();
+    await wait(100);
+
+    expect(keptBefore).toStrictEqual([]);
+    expect(whileKept).toBe("the logo is blurry");
+    expect(passages()).toStrictEqual(["the logo is blurry"]);
+    expect(voice().feed.read().interim).toBe("");
+  });
+
   it("keeps each sentence apart, in the order said", async () => {
     await startListening("transcriber", STREAMED);
     await speak("the logo is blurry");

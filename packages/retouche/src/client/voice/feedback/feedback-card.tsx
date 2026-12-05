@@ -203,11 +203,6 @@ export function FeedbackCard(props: CardProps) {
         <FollowStatus card={followCard} isUndoAsked={isUndoAsked} />
       )}
       {isFeedback && item.detail && <p>{item.detail}</p>}
-      {isFeedback && (
-        <blockquote className="dt-voice-quote">
-          <q>{item.quote}</q>
-        </blockquote>
-      )}
       {isFeedback && item.moment && (
         <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
       )}

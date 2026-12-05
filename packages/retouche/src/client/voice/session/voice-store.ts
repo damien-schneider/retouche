@@ -1,5 +1,10 @@
 import type { VoiceSession } from "../../../protocol";
-import type { Capture, VoiceAnalysis } from "../voice";
+import {
+  type Capture,
+  isFixedBy,
+  type VoiceAnalysis,
+  type VoicePreferences,
+} from "../voice";
 
 export type SyncState = "saved" | "unloaded" | "unsaved";
 
@@ -41,6 +46,16 @@ export class VoiceStore {
       this.#listeners.delete(listener);
     };
   };
+
+  dropFixedProblem(
+    before: VoicePreferences,
+    next: Partial<VoicePreferences>
+  ): void {
+    const { capture } = this.#state;
+    if (capture.problem !== null && isFixedBy(capture.problem, before, next)) {
+      this.set({ capture: { phase: capture.phase, problem: null } });
+    }
+  }
 
   set(next: Partial<VoiceState>): void {
     this.#state = { ...this.#state, ...next };

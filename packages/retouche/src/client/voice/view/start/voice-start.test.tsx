@@ -1,56 +1,83 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { VoiceStart } from "./voice-start";
 
 afterEach(cleanup);
 
-const PANEL = { left: 0, right: 420 };
-const TIP_WIDTH = 248;
+const KEPT = /where the session is kept/u;
 
-function placeAt(left: number): void {
-  const surface = document.querySelector(".dt-surface");
-  const tip = screen.getByRole("tooltip", { hidden: true });
-  Object.assign(surface ?? {}, {
-    getBoundingClientRect: () => new DOMRect(PANEL.left, 0, PANEL.right, 800),
-  });
-  Object.assign(tip, {
-    getBoundingClientRect: () => {
-      const shift = Number.parseFloat(tip.style.marginLeft || "0");
-      return new DOMRect(left + shift, 500, TIP_WIDTH, 40);
-    },
-  });
+interface StartScreen {
+  escapesPassedOn: () => number;
 }
 
-function showStart(): void {
+function showStart(): StartScreen {
+  let escapes = 0;
   render(
-    <div className="dt-surface">
+    <div
+      ref={(panel) => {
+        panel?.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            escapes += 1;
+          }
+        });
+      }}
+    >
       <VoiceStart>{null}</VoiceStart>
     </div>
   );
+  return { escapesPassedOn: () => escapes };
 }
 
-function tipBox(): DOMRect {
-  return screen.getByRole("tooltip", { hidden: true }).getBoundingClientRect();
+function keptIcon(): HTMLElement {
+  return screen.getByRole("button", { name: KEPT });
 }
 
 describe("where a session is kept", () => {
-  it("opens its tip inside the panel when the icon sits near its edge", () => {
+  it("tells where when its icon is hovered", async () => {
     showStart();
-    placeAt(300);
-    fireEvent.pointerOver(
-      screen.getByRole("button", { name: /where the session is kept/u })
-    );
-    expect(tipBox().right).toBeLessThanOrEqual(PANEL.right);
-    expect(tipBox().left).toBeGreaterThanOrEqual(PANEL.left);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.mouseEnter(keptIcon());
+    const tip = await screen.findByRole("tooltip");
+    expect(tip.textContent).toMatch(/outside your project/iu);
   });
 
-  it("leaves its tip beside the icon when the panel has room", () => {
+  it("tells where when its icon is focused", async () => {
     showStart();
-    placeAt(80);
-    fireEvent.focus(
-      screen.getByRole("button", { name: /where the session is kept/u })
-    );
-    expect(tipBox().left).toBe(80);
+    act(() => {
+      keptIcon().focus();
+    });
+    await expect(screen.findByRole("tooltip")).resolves.toBeTruthy();
+  });
+
+  it("tells where when its icon is pressed on a touch screen", async () => {
+    showStart();
+    fireEvent.click(keptIcon());
+    await expect(screen.findByRole("tooltip")).resolves.toBeTruthy();
+  });
+
+  it("hides the tip on Escape without closing what it sits in", async () => {
+    const panel = showStart();
+    act(() => {
+      keptIcon().focus();
+    });
+    await screen.findByRole("tooltip");
+    fireEvent.keyDown(keptIcon(), { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(panel.escapesPassedOn()).toBe(0);
+  });
+
+  it("describes the list of what a session keeps", () => {
+    showStart();
+    const list = screen.getByRole("list");
+    const tip = screen.getByRole("tooltip", { hidden: true });
+    expect(list.getAttribute("aria-describedby")).toBe(tip.id);
+    expect(tip.textContent).toMatch(/outside your project/iu);
   });
 });

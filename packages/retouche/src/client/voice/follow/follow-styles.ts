@@ -5,6 +5,14 @@ export const FOLLOW_STYLES = `
   display: flex; flex-direction: column; gap: 6px; margin: 0; transition: height 180ms var(--rt-ease);
 }
 .dt-voice-follow > * { flex-shrink: 0; }
+.dt-voice-follow-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+.dt-voice-follow-add { gap: 4px; height: 26px; margin-inline-end: -6px; padding: 0 8px; color: var(--rt-text-muted); font-weight: 400; }
+.dt-voice-follow-field { display: flex; flex-direction: column; gap: 4px; }
+.dt-voice-follow-context {
+  min-height: 36px; max-height: 140px; padding: 8px 10px; border: 0; border-radius: var(--rt-radius-row); resize: none;
+  field-sizing: content; background: var(--rt-bg-subtle); color: var(--rt-text); font: inherit; line-height: 18px;
+}
+.dt-voice-follow-context::placeholder { color: var(--rt-text-faint); }
 .dt-voice-follow-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .dt-voice-follow-offer .dt-voice-fold-toggle { margin-inline: auto -6px; }
 .dt-voice-follow-text { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 8px; }
@@ -28,6 +36,7 @@ export const FOLLOW_STYLES = `
 .dt-voice-follow-state[data-state="applied"] > :first-child { color: var(--rt-added); }
 .dt-voice-follow-note { color: var(--rt-text); }
 ${HOVER_CAPABLE} {
+  .dt-voice-follow-add:hover { color: var(--rt-text); }
   .dt-voice-follow-pre > .dt-voice-copy { opacity: 0; transition: opacity 120ms var(--rt-ease), background-color 120ms var(--rt-ease); }
   .dt-voice-follow-pre:is(:hover, :focus-within) > .dt-voice-copy { opacity: 1; }
 }

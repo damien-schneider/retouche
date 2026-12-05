@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -17,10 +18,16 @@ import {
 } from "../settings/voice-options";
 import { KEEPS_NAME } from "../start/voice-start";
 import { VoiceHarness } from "../testing/voice-harness";
-import { fakeVoice } from "../voice-fixture";
+import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import { SESSIONS_NAME } from "./voice-head";
 
 afterEach(cleanup);
+
+const spoken = voiceSession({
+  passages: [
+    voicePassage("p1", { startMs: 1000, text: "The header feels heavy" }),
+  ],
+});
 
 function picker(name: string): HTMLElement {
   return screen.getByRole("button", { name: new RegExp(`^${name}`, "u") });
@@ -59,7 +66,7 @@ describe("the start of a session", () => {
 });
 
 describe("how the session listens", () => {
-  it("is picked beside the record button, which folds the choice away and keeps focus", () => {
+  it("is picked beside the record button, which folds the choice away and keeps focus", async () => {
     const { actions, voice } = fakeVoice({ hearings: ["browser", "device"] });
     render(<VoiceHarness voice={voice} />);
     const listening = picker(LISTENING_NAME);
@@ -71,16 +78,14 @@ describe("how the session listens", () => {
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ hearing: "device" });
     expect(screen.queryByRole("group", { name: LISTENING_NAME })).toBeNull();
-    expect(document.activeElement).toBe(listening);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(listening);
+    });
   });
 
-  it("folds away on Escape, back to its button, leaving the panel where it is", () => {
+  it("folds away on Escape, back to its button", async () => {
     const { voice } = fakeVoice({ hearings: ["browser", "device"] });
-    const { container } = render(<VoiceHarness voice={voice} />);
-    const panelKeys: string[] = [];
-    container.addEventListener("keydown", ({ key }) => {
-      panelKeys.push(key);
-    });
+    render(<VoiceHarness voice={voice} />);
     const listening = picker(LISTENING_NAME);
     fireEvent.click(listening);
 
@@ -88,8 +93,9 @@ describe("how the session listens", () => {
     fireEvent.keyDown(first ?? listening, { key: "Escape" });
 
     expect(screen.queryByRole("group", { name: LISTENING_NAME })).toBeNull();
-    expect(document.activeElement).toBe(listening);
-    expect(panelKeys).toStrictEqual([]);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(listening);
+    });
   });
 
   it("is not offered while recording", () => {
@@ -148,7 +154,7 @@ describe("the session's settings", () => {
     ]);
   });
 
-  it("fold away on Escape, back to their button", () => {
+  it("fold away on Escape, back to their button", async () => {
     const { voice } = fakeVoice();
     render(<VoiceHarness voice={voice} />);
     const open = settingsButton();
@@ -159,7 +165,9 @@ describe("the session's settings", () => {
     });
 
     expect(screen.queryByRole("combobox", { name: LANGUAGE_NAME })).toBeNull();
-    expect(document.activeElement).toBe(open);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(open);
+    });
   });
 
   it("stay reachable while recording, unlike the saved sessions", () => {
@@ -169,4 +177,81 @@ describe("the session's settings", () => {
     expect(settingsButton()).toBeTruthy();
     expect(screen.queryByRole("button", { name: SESSIONS_NAME })).toBeNull();
   });
+});
+
+describe("a recording that ends because of how it listens", () => {
+  it("opens the ways to listen when the browser returns no words", () => {
+    const { voice } = fakeVoice({
+      hearings: ["browser", "device"],
+      phase: "recording",
+    });
+    const { rerender } = render(<VoiceHarness voice={voice} />);
+
+    rerender(
+      <VoiceHarness
+        voice={{ ...voice, phase: "idle", problem: "speech-silent" }}
+      />
+    );
+
+    expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("true");
+    expect(choices(LISTENING_NAME)).toBeTruthy();
+  });
+
+  it("opens the language when the browser doesn't know it", () => {
+    const { voice } = fakeVoice({ phase: "recording" });
+    const { rerender } = render(<VoiceHarness voice={voice} />);
+
+    rerender(
+      <VoiceHarness
+        voice={{ ...voice, phase: "idle", problem: "speech-language" }}
+      />
+    );
+
+    expect(settingsButton().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("combobox", { name: LANGUAGE_NAME })).toBeTruthy();
+  });
+
+  it("opens the ways to listen in place of the session's own choice when recording more fails", () => {
+    const { voice } = fakeVoice({ phase: "starting", session: spoken });
+    const { rerender } = render(<VoiceHarness voice={voice} />);
+
+    rerender(
+      <VoiceHarness
+        voice={{ ...voice, phase: "idle", problem: "speech-network" }}
+      />
+    );
+
+    expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByRole("group", { name: LISTENING_NAME })).toHaveLength(
+      1
+    );
+  });
+
+  it("opens nothing for a problem shown before any recording", () => {
+    const { voice } = fakeVoice({ problem: "unsupported" });
+    render(<VoiceHarness voice={voice} />);
+
+    expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("a recording that pauses because of how it listens", () => {
+  it.each([
+    ["speech-silent", () => choices(LISTENING_NAME)],
+    [
+      "speech-language",
+      () => screen.getByRole("combobox", { name: LANGUAGE_NAME }),
+    ],
+  ] as const)(
+    "opens the settings with what changes it when a recording pauses on %s",
+    (problem, fix) => {
+      const { voice } = fakeVoice({ phase: "recording", session: spoken });
+      const { rerender } = render(<VoiceHarness voice={voice} />);
+
+      rerender(<VoiceHarness voice={{ ...voice, phase: "paused", problem }} />);
+
+      expect(settingsButton().getAttribute("aria-expanded")).toBe("true");
+      expect(fix()).toBeTruthy();
+    }
+  );
 });

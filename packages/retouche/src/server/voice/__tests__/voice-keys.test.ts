@@ -11,9 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { bypass, http } from "msw";
+import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { network } from "../../../client/testing/network";
 import { type ListedTranscriber, statusSchema } from "../../../protocol";
 import {
   type VoiceKeyRequest,
@@ -45,10 +47,6 @@ const REFUSED: EndpointAnswer = {
 };
 const PROVIDER_API = /^https:\/\/api\.(?:groq\.com\/openai|openai\.com)\/v1/;
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 afterAll(async () => {
   await Promise.all(
     endpoints.map(async (endpoint) => {
@@ -63,11 +61,11 @@ async function providersAnswering(
 ): Promise<FakeEndpoint> {
   const endpoint = await startEndpoint(answer);
   endpoints.push(endpoint);
-  const realFetch = globalThis.fetch;
-  vi.stubGlobal(
-    "fetch",
-    async (input: string, init?: RequestInit) =>
-      await realFetch(input.replace(PROVIDER_API, endpoint.baseUrl), init)
+  network.use(
+    http.all(PROVIDER_API, async ({ request }) => {
+      const url = request.url.replace(PROVIDER_API, endpoint.baseUrl);
+      return await fetch(bypass(new Request(url, request)));
+    })
   );
   return endpoint;
 }

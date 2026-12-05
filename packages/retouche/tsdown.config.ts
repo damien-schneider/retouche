@@ -1,10 +1,11 @@
 import babel from "@rolldown/plugin-babel";
+import { esmExternalRequirePlugin } from "rolldown/plugins";
 import { defineConfig } from "tsdown";
 
 import { REACT_COMPILER } from "./react-compiler.ts";
 
 export default defineConfig({
-  deps: { neverBundle: ["react", "react-dom", "vite", /^node:/] },
+  deps: { neverBundle: ["react-dom", "vite", /^node:/] },
   dts: true,
   entry: {
     bun: "src/server/adapters/bun.ts",
@@ -19,8 +20,21 @@ export default defineConfig({
   },
   format: "esm",
   platform: "neutral",
-  plugins: [babel({ plugins: [REACT_COMPILER] })],
-  target: "es2022",
+  plugins: [
+    babel({ plugins: [REACT_COMPILER] }),
+    // Base UI bundles use-sync-external-store, CommonJS that requires react.
+    esmExternalRequirePlugin({ external: [/^react(?:$|\/)/u] }),
+  ],
+  inputOptions: {
+    onLog(level, log, handler) {
+      const isDependencyDirective =
+        log.code === "MODULE_LEVEL_DIRECTIVE" &&
+        log.id?.includes("node_modules") === true;
+      if (!isDependencyDirective) {
+        handler(level, log);
+      }
+    },
+  },
   treeshake: {
     moduleSideEffects: [{ sideEffects: false, test: /[\\/]bippy[\\/]/ }],
   },

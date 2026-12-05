@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { VoiceRecording } from "../live/voice-recording";
+import { VoicePageLayer } from "../../page/voice-page-layer";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import {
   PAUSE_NAME,
@@ -88,7 +88,7 @@ describe("the recorder while recording", () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
     render(
       <>
-        <VoiceRecording voice={voice} />
+        <VoicePageLayer voice={voice} />
         <VoiceComposer voice={voice} />
       </>
     );

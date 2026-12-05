@@ -1,13 +1,12 @@
-import {
-  type ReactNode,
-  type RefCallback,
-  type SyntheticEvent,
-  useState,
-} from "react";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { type ReactNode, type RefCallback, use, useId, useState } from "react";
 
 import { InfoIcon } from "../../../shell/icons";
+import { PopupContainer } from "../../../shell/portal/overlay-root";
 
-const TIP_MARGIN = 8;
+const TIP_GAP = 4;
+const TIP_OUTDENT = -6;
+const TIP_EDGE_MARGIN = 8;
 
 interface InfoTipProps {
   about: string;
@@ -31,53 +30,42 @@ export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
   };
 }
 
-function fitInPanel(event: SyntheticEvent<HTMLElement>): void {
-  const tip = event.currentTarget.querySelector<HTMLElement>(".dt-info-tip");
-  if (tip === null) {
-    return;
-  }
-  tip.style.marginLeft = "";
-  const panel = tip.closest(".dt-surface")?.getBoundingClientRect();
-  if (panel === undefined) {
-    return;
-  }
-  const box = tip.getBoundingClientRect();
-  const overflow = box.right - (panel.right - TIP_MARGIN);
-  const shift = Math.max(
-    panel.left + TIP_MARGIN - box.left,
-    -Math.max(overflow, 0)
-  );
-  if (shift !== 0) {
-    tip.style.marginLeft = `${shift.toString()}px`;
-  }
-}
-
 export function InfoTip({ about, children, id }: InfoTipProps) {
-  const [isDismissed, setIsDismissed] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const triggerId = useId();
+  const container = use(PopupContainer);
   return (
-    <span
-      className="dt-info"
-      data-dismissed={isDismissed}
-      onFocus={fitInPanel}
-      onPointerOver={fitInPanel}
-    >
-      <button
+    <Tooltip.Root onOpenChange={setIsOpen} open={isOpen} triggerId={triggerId}>
+      <Tooltip.Trigger
         aria-describedby={id}
         aria-label={`About ${about}`}
         className="dt-info-button"
-        onBlur={() => {
-          setIsDismissed(false);
+        closeOnClick={false}
+        delay={0}
+        id={triggerId}
+        onClick={() => {
+          setIsOpen(true);
         }}
         ref={dismissOnEscape(() => {
-          setIsDismissed(true);
+          setIsOpen(false);
         })}
         type="button"
       >
         <InfoIcon />
-      </button>
-      <span className="dt-info-tip" id={id} role="tooltip">
-        {children}
-      </span>
-    </span>
+      </Tooltip.Trigger>
+      <Tooltip.Portal container={container} keepMounted>
+        <Tooltip.Positioner
+          align="start"
+          alignOffset={TIP_OUTDENT}
+          collisionPadding={TIP_EDGE_MARGIN}
+          side="bottom"
+          sideOffset={TIP_GAP}
+        >
+          <Tooltip.Popup className="dt-tip dt-info-tip" id={id} role="tooltip">
+            {children}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }

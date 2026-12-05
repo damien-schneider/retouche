@@ -16,11 +16,7 @@ function LevelWave({ meter }: { meter: MicMeter }) {
     <canvas
       aria-hidden="true"
       className="dt-voice-mic-wave"
-      ref={(canvas) => {
-        if (canvas) {
-          return playLevelWave(canvas, meter.read);
-        }
-      }}
+      ref={(canvas) => (canvas ? playLevelWave(canvas, meter.read) : undefined)}
     />
   );
 }

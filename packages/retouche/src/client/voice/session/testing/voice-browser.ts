@@ -304,7 +304,15 @@ async function enumerateDevices() {
   }));
 }
 
+export function browseWith(brands: readonly string[]): void {
+  Object.defineProperty(navigator, "userAgentData", {
+    configurable: true,
+    value: { brands: brands.map((brand) => ({ brand, version: "1" })) },
+  });
+}
+
 export function fakeVoiceBrowser(): void {
+  Reflect.deleteProperty(navigator, "userAgentData");
   microphone.isDenied = false;
   microphone.isActivated = false;
   microphone.isAllowed = false;

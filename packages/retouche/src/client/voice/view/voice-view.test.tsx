@@ -7,18 +7,20 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import type { ListedAgent } from "../../../protocol";
+import { CONVERSATION_NAME } from "../feedback/feedback-list";
 import type { Voice, VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
 import { SETTINGS_NAME } from "./composer/pickers/composer-tray";
 import {
   PAUSE_NAME,
+  RECORD_MORE_NAME,
   START_NAME,
   VoiceComposer,
 } from "./composer/voice-composer";
 import { AGENT_NAME } from "./settings/agent/agent-choice";
-import { LISTENING_GROUP_NAME } from "./settings/hearing-choice";
 import {
   FEEDBACK_GROUP_NAME,
   LANGUAGE_NAME,
@@ -26,7 +28,7 @@ import {
 } from "./settings/voice-options";
 import { VoiceHarness } from "./testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
-import { RESUME_RECORDING_NAME, RETRY_NAME } from "./voice-problem";
+import { PROBLEM_HINTS, RETRY_NAME } from "./voice-problem";
 
 const CLAUDE: ListedAgent = {
   id: "claude",
@@ -68,6 +70,10 @@ const written = voiceSession({
     runs: [],
   },
 });
+
+function hintOf(problem: VoiceProblem): string {
+  return z.string().parse(PROBLEM_HINTS[problem].text);
+}
 
 function showPlace(voice: Voice) {
   return render(
@@ -159,33 +165,59 @@ describe("when something goes wrong", () => {
     expect(screen.queryByRole("button", { name: RETRY_NAME })).toBeNull();
   });
 
-  it("continues the session when speech recognition dropped", () => {
+  it.each(["speech-network", "interrupted"] as const)(
+    "records more from the recorder, which says why it stopped (%s)",
+    (problem) => {
+      const { actions, voice } = fakeVoice({ problem, session: spoken });
+      showPlace(voice);
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          description: hintOf(problem),
+          name: RECORD_MORE_NAME,
+        })
+      );
+
+      expect(actions.resume).toHaveBeenCalledOnce();
+      expect(actions.start).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe("the recorder saying why", () => {
+  it.each(["idle", "paused", "recording"] as const)(
+    "says why in the recorder alone, never in the session (%s)",
+    (phase) => {
+      const problem = "speech-silent";
+      const { voice } = fakeVoice({ phase, problem, session: spoken });
+      const session = render(<VoiceView editor={null} voice={voice} />);
+      const recorder = render(<VoiceComposer voice={voice} />);
+
+      expect(session.container.textContent).not.toContain(hintOf(problem));
+      expect(recorder.container.textContent).toContain(hintOf(problem));
+    }
+  );
+
+  it("saves again from the recorder when the dev server could not be reached", () => {
     const { actions, voice } = fakeVoice({
-      problem: "speech-network",
+      phase: "recording",
+      problem: "save-failed",
       session: spoken,
     });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(screen.getByRole("button", { name: RETRY_NAME }));
-
-    expect(actions.resume).toHaveBeenCalledOnce();
-    expect(actions.start).not.toHaveBeenCalled();
-  });
-
-  it("resumes a recording the page reload interrupted", () => {
-    const { actions, voice } = fakeVoice({
-      problem: "interrupted",
-      session: spoken,
-    });
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     fireEvent.click(
-      screen.getByRole("button", { name: RESUME_RECORDING_NAME })
+      within(screen.getByRole("group", { name: "Recorder" })).getByRole(
+        "button",
+        { name: RETRY_NAME }
+      )
     );
 
-    expect(actions.resume).toHaveBeenCalledOnce();
+    expect(actions.retrySync).toHaveBeenCalledOnce();
   });
+});
 
+describe("when the agent's run fails", () => {
   it("lets a failed agent run again or hand over to the other agent", () => {
     const { actions, voice } = fakeVoice({
       analysis: { agent: CLAUDE, error: "Timed out", kind: "failed" },
@@ -256,26 +288,44 @@ describe("with every agent installed", () => {
   });
 });
 
-describe("while recording", () => {
-  it("shows the last sentence and the words being heard", () => {
+describe("the words being said", () => {
+  it("streams what is being said as the conversation's last line, under the sentences already kept", () => {
     const { live, voice } = fakeVoice({ phase: "recording", session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     act(() => {
       live({ interim: "and the footer" });
     });
 
-    const recording = screen.getByRole("region", { name: "Recording" });
-    expect(recording.textContent).toContain("Make the save button blue");
-    expect(recording.textContent).toContain("and the footer");
+    const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
+    const lines = within(conversation).getAllByRole("listitem");
+    expect(lines.at(-1)?.textContent).toContain("and the footer");
+    expect(lines.at(-2)?.textContent).toContain("Make the save button blue");
+    expect(screen.getAllByText("Make the save button blue")).toHaveLength(1);
   });
 
+  it("keeps listening while a sentence is heard but its words are not in yet", () => {
+    const { live, voice } = fakeVoice({ phase: "recording" });
+    showPlace(voice);
+
+    const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
+    const recording = within(conversation).getAllByRole("listitem").at(-1);
+    const listening = recording?.textContent;
+    act(() => {
+      live({ interim: "…" });
+    });
+
+    expect(recording?.textContent).toBe(listening);
+  });
+});
+
+describe("while recording", () => {
   it("names the element under the pointer", () => {
     const { live, voice } = fakeVoice({ phase: "recording" });
     const target = document.createElement("button");
     target.textContent = "Save changes";
     document.body.append(target);
-    render(<VoiceView editor={null} voice={voice} />);
+    showPlace(voice);
 
     act(() => {
       live({ pointed: target });
@@ -357,47 +407,5 @@ describe("the settings while recording", () => {
         name: new RegExp(CLAUDE.name),
       })
     ).toBeNull();
-  });
-});
-
-describe("a language speech recognition does not know", () => {
-  it("offers one language choice while paused", () => {
-    const { voice } = fakeVoice({
-      phase: "paused",
-      problem: "speech-language",
-      session: spoken,
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(
-      screen.getAllByRole("combobox", { name: LANGUAGE_NAME })
-    ).toHaveLength(1);
-  });
-
-  it("offers the language choice after stopping", () => {
-    const { voice } = fakeVoice({
-      problem: "speech-language",
-      session: spoken,
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(
-      screen.getAllByRole("combobox", { name: LANGUAGE_NAME })
-    ).toHaveLength(1);
-  });
-});
-
-describe("a browser that hears speech but returns no words", () => {
-  it("offers another way to listen while paused", () => {
-    const { voice } = fakeVoice({
-      phase: "paused",
-      problem: "speech-silent",
-      session: spoken,
-    });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(
-      screen.getAllByRole("group", { name: LISTENING_GROUP_NAME })
-    ).toHaveLength(1);
   });
 });

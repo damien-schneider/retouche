@@ -59,17 +59,12 @@ export const PICKER_STYLES = `
 .dt-marker-pin[aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--rt-bg), 0 0 0 3.5px var(--rt-primary), var(--rt-shadow-popover); }
 .dt-marker-pin:focus-visible { outline-offset: 3px; }
 .dt-marker-note {
-  position: absolute; left: -22px; bottom: 26px; width: max-content; max-width: 240px; padding: 4px 8px;
-  border-radius: var(--rt-radius-tiny); background: var(--rt-tooltip); box-shadow: var(--rt-shadow-popover); color: var(--rt-tooltip-text);
-  font-size: 12px; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; white-space: pre-line;
+  max-width: 240px; padding: 4px 8px; border-radius: var(--rt-radius-tiny); line-height: 1.4;
+  overflow-wrap: anywhere; white-space: pre-line; pointer-events: none;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
-  opacity: 0; translate: 0 3px; pointer-events: none; transition: opacity 100ms var(--rt-ease-exit), translate 100ms var(--rt-ease-exit);
 }
-.dt-marker[data-wide="true"] .dt-marker-note { left: -29px; }
-.dt-marker:has(.dt-marker-pin:focus-visible:not([aria-expanded="true"])) .dt-marker-note { opacity: 1; translate: 0 0; transition-timing-function: var(--rt-ease); transition-duration: 160ms; }
 ${HOVER_CAPABLE} {
   .dt-marker-pin:hover { scale: 1.08; }
-  .dt-marker:has(.dt-marker-pin:hover:not([aria-expanded="true"])) .dt-marker-note { opacity: 1; translate: 0 0; transition-timing-function: var(--rt-ease); transition-duration: 160ms; }
 }
 @media (pointer: coarse) {
   .dt-marker-pin::after { content: ""; position: absolute; inset: -11px; }

@@ -21,10 +21,16 @@ export const COMPOSER_STYLES = `
 .dt-voice-picker[aria-expanded="true"] { background: var(--rt-bg-hover); color: var(--rt-text); }
 .dt-voice-picker[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
 .dt-voice-picker-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dt-voice-composer-controls { display: flex; flex-direction: column; gap: 8px; }
 .dt-voice-tray {
-  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; max-height: min(50vh, 380px); padding: 6px;
-  overflow-y: auto; overscroll-behavior: contain; border-radius: var(--rt-radius-card); background: var(--rt-card); box-shadow: var(--rt-card-ring);
+  display: flex; flex-direction: column; gap: 10px; width: var(--anchor-width); max-height: min(50vh, 380px, var(--available-height)); padding: 6px;
+  overflow-y: auto; overscroll-behavior: contain; border-radius: var(--rt-radius-card); background: linear-gradient(var(--rt-card), var(--rt-card)) var(--rt-bg);
+  box-shadow: inset 0 0 0 var(--hairline) var(--rt-glass-rim), 0 0 0 var(--hairline) var(--rt-glass-stroke), var(--rt-shadow);
+  outline: none; transform-origin: var(--transform-origin);
+  transition: opacity 180ms var(--rt-ease), scale 180ms var(--rt-ease), translate 180ms var(--rt-ease);
 }
+.dt-voice-tray:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: .98; translate: 0 4px; }
+.dt-voice-tray[data-ending-style] { transition-duration: 120ms; transition-timing-function: var(--rt-ease-exit); }
 .dt-voice-tray > * > :not(.dt-voice-rows) { padding-inline: 8px; }
 .dt-voice-tray .dt-voice-choice, .dt-voice-tray .dt-voice-listening { gap: 10px; padding-bottom: 4px; }
 .dt-voice-orb { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }

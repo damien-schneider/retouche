@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REVIEW_NAME } from "../panel/view-switch";
 import { overlay, Page, pointAt } from "../testing/layer-page";
+import { CONVERSATION_NAME } from "./feedback/feedback-list";
 import {
   askedOnDevice,
   fakeVoiceBrowser,
@@ -80,12 +81,13 @@ describe("a voice review started from the toolbar", { timeout: 20_000 }, () => {
     fireEvent.click(stopButton(root));
     await wait(50);
 
-    const list = within(root).getByRole("list", { name: /feedback/i });
-    const card = within(list).getByRole("article");
+    const list = within(root).getByRole("list", { name: CONVERSATION_NAME });
+    const [said, card] = within(list).getAllByRole("article");
+    expect(said?.textContent).toContain("far too bold");
     expect(
-      within(card).getByRole("heading", { name: /far too bold/i })
+      within(card ?? list).getByRole("heading", { name: /far too bold/i })
     ).toBeTruthy();
-    expect(within(card).getByText(/^<Text\b/)).toBeTruthy();
+    expect(within(card ?? list).getByText(/^<Text\b/)).toBeTruthy();
   });
 
   it("goes back to the overrides from the review on Escape", async () => {

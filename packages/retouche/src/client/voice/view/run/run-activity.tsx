@@ -81,7 +81,11 @@ function ToolList({ tools }: { tools: RunTool[] }) {
           <span aria-label={TOOL_STATE_NAMES[state]} role="img">
             {TOOL_MARKS[state]}
           </span>
-          <span>{title}</span>
+          <span
+            className={state === "running" ? "dt-voice-shimmer" : undefined}
+          >
+            {title}
+          </span>
         </li>
       ))}
     </ol>
@@ -124,7 +128,11 @@ export function RunActivityView({
           {activity && <Elapsed since={activity.startedAt} />}
         </span>
       </p>
-      {thinking !== "" && <p className="dt-voice-run-thinking">{thinking}</p>}
+      {thinking !== "" && (
+        <div className="dt-voice-run-thinking">
+          <p>{thinking}</p>
+        </div>
+      )}
       {activity && activity.tools.length > 0 && (
         <ToolList tools={activity.tools} />
       )}

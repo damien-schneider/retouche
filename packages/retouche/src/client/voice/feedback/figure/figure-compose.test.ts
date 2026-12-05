@@ -66,8 +66,6 @@ describe("drawing the figure", () => {
 
 describe("composing the figure", () => {
   it("gives up quietly when the screenshot cannot be read", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("gone")));
-
     await expect(
       composeFigure({
         accent: "#36f",

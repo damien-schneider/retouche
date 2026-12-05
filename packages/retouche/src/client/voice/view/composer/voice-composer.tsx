@@ -5,13 +5,14 @@ import { MicIcon, PauseIcon, ResumeIcon } from "../../../shell/icons";
 import { primeWave } from "../../page/wave/wave-page";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "../../voice";
 import { Timer } from "../live/live-values";
-import { isBlocker, StartReason } from "../voice-problem";
+import { isBlocker, ProblemReason } from "../voice-problem";
 import { EdgeGlow } from "./glow/edge-glow";
 import {
   closesOnEscape,
-  ComposerTray,
+  ComposerTrays,
   SettingsButton,
   TrayButton,
+  useRemedyTray,
   useTrays,
 } from "./pickers/composer-tray";
 
@@ -121,9 +122,9 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
   const { agents, feed, phase, problem } = voice;
   const isLive = PHASE_TRAITS[phase].isUnderway;
   const trays = useTrays(isLive);
+  useRemedyTray(trays, voice);
   const { isGlowing, side } = COMPOSER_LOOKS[phase];
   const face = faceOf(voice);
-  const isReasoned = face.name === START_NAME && problem !== null;
   return (
     <div
       aria-label="Recorder"
@@ -133,35 +134,30 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
       role="group"
     >
       <EdgeGlow feed={feed} isOn={isGlowing} />
-      <ComposerTray trays={trays} voice={voice} />
-      {isReasoned && <StartReason id={reasonId} problem={problem} />}
-      <div className="dt-voice-composer-row">
-        <span className="dt-voice-composer-start">
-          <SettingsButton
-            buttonRef={trays.buttons.settings}
-            isOpen={trays.open === "settings"}
-            onToggle={() => {
-              trays.toggle("settings");
-            }}
+      <ComposerTrays trays={trays} voice={voice}>
+        <ProblemReason id={reasonId} voice={voice} />
+        <div className="dt-voice-composer-row">
+          <span className="dt-voice-composer-start">
+            <SettingsButton trays={trays} />
+            {isLive ? (
+              <LiveClock voice={voice} />
+            ) : (
+              <TrayButton id="listening" trays={trays} voice={voice} />
+            )}
+          </span>
+          <OrbButton
+            face={face}
+            isLive={isLive}
+            reasonId={problem === null ? undefined : reasonId}
           />
-          {isLive ? (
-            <LiveClock voice={voice} />
-          ) : (
-            <TrayButton id="listening" trays={trays} voice={voice} />
-          )}
-        </span>
-        <OrbButton
-          face={face}
-          isLive={isLive}
-          reasonId={isReasoned ? reasonId : undefined}
-        />
-        <span className="dt-voice-composer-end">
-          {side !== null && <SideButtonView side={side} voice={voice} />}
-          {!isLive && agents !== null && (
-            <TrayButton id="writer" trays={trays} voice={voice} />
-          )}
-        </span>
-      </div>
+          <span className="dt-voice-composer-end">
+            {side !== null && <SideButtonView side={side} voice={voice} />}
+            {!isLive && agents !== null && (
+              <TrayButton id="writer" trays={trays} voice={voice} />
+            )}
+          </span>
+        </div>
+      </ComposerTrays>
     </div>
   );
 }

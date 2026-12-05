@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { EDITOR_NAME } from "../../code/code-panel";
 import { editorUrl } from "../../code/editor-url";
@@ -51,11 +52,18 @@ const reviewed = voiceSession({
     }),
   ],
   moments: [voiceMoment("m1", { shotId: "h1" })],
-  passages: [voicePassage("p1", { startMs: 75_000 })],
+  passages: [
+    voicePassage("p1", {
+      startMs: 75_000,
+      text: "Hmm, this button should be blue",
+    }),
+  ],
   shots: [voiceShot("h1")],
 });
 
 const drawStep = () => vi.fn<() => void>();
+
+const SHOT_URL = URL.createObjectURL(new Blob(["shot"]));
 
 function stubCanvas(): void {
   const context = {
@@ -75,12 +83,6 @@ function stubCanvas(): void {
     strokeStyle: "",
     translate: drawStep(),
   };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<() => Promise<{ blob: () => Promise<Blob> }>>().mockResolvedValue({
-      blob: async () => await Promise.resolve(new Blob(["shot"])),
-    })
-  );
   vi.stubGlobal(
     "createImageBitmap",
     vi
@@ -106,17 +108,25 @@ function stubCanvas(): void {
   );
 }
 
+function feedbackCard(): HTMLElement {
+  const title = screen.getByRole("heading", { name: "Make Save primary" });
+  return z.instanceof(HTMLElement).parse(title.closest("article"));
+}
+
 describe("a feedback card", () => {
-  it("says what to change, what was said and when", () => {
+  it("says what to change and when, leaving what was said to the sentence above it", () => {
     const { voice } = fakeVoice({ session: reviewed });
     render(<VoiceView editor={null} voice={voice} />);
 
-    const card = screen.getByRole("article");
+    const card = feedbackCard();
     expect(within(card).getByRole("heading").textContent).toBe(
       "Make Save primary"
     );
     expect(card.textContent).toContain("Use the primary blue");
-    expect(card.textContent).toContain("this button should be blue");
+    expect(card.textContent).not.toContain("this button should be blue");
+    expect(screen.getAllByText("Hmm, this button should be blue")).toHaveLength(
+      1
+    );
     expect(card.textContent).toContain("1:15");
     expect(card.textContent).toContain("SaveButton");
   });
@@ -165,7 +175,7 @@ describe("a card's tools", () => {
   it("sit with the time, leaving the title and detail the whole card", () => {
     const { voice } = fakeVoice({ session: reviewed });
     render(<VoiceView editor="vscode" voice={voice} />);
-    const card = screen.getByRole("article");
+    const card = feedbackCard();
     const tools = [
       within(card).getByRole("button", { name: COPY_NAME }),
       within(card).getByRole("link", { name: EDITOR_NAME }),
@@ -254,7 +264,7 @@ describe("copying the review", () => {
     stubCanvas();
     const { actions, voice } = fakeVoice({
       session: reviewed,
-      shotUrls: new Map([["h1", "blob:shot"]]),
+      shotUrls: new Map([["h1", SHOT_URL]]),
     });
     actions.uploadFigure.mockResolvedValue(FIGURE_PATH);
     render(<VoiceView editor={null} voice={voice} />);
@@ -279,10 +289,6 @@ describe("copying the review", () => {
 
   it("still copies the words when the screenshot cannot be drawn", async () => {
     const writeText = captureClipboard();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<() => Promise<never>>().mockRejectedValue(new Error("offline"))
-    );
     const { actions, voice } = fakeVoice({
       session: reviewed,
       shotUrls: new Map([["h1", "blob:shot"]]),
@@ -316,7 +322,7 @@ describe("the screenshot a copy names", () => {
   it("waits for a screenshot that has not loaded yet", async () => {
     stubCanvas();
     const fake = fakeVoice({ session: reviewed });
-    fake.actions.loadShot.mockResolvedValue("blob:shot");
+    fake.actions.loadShot.mockResolvedValue(SHOT_URL);
     fake.actions.uploadFigure.mockResolvedValue(FIGURE_PATH);
 
     const copied = await copiedReview(fake);
@@ -343,7 +349,7 @@ describe("the screenshot a copy names", () => {
     stubCanvas();
     const fake = fakeVoice({
       session: reviewed,
-      shotUrls: new Map([["h1", "blob:shot"]]),
+      shotUrls: new Map([["h1", SHOT_URL]]),
     });
 
     const copied = await copiedReview(fake);

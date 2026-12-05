@@ -1,5 +1,11 @@
 import "../../../instrument";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ENDPOINTS, STATUS_MARKER, type VoiceSession } from "../../../protocol";
@@ -18,6 +24,7 @@ import {
   voiceSession,
 } from "../view/voice-fixture";
 import { VoiceView } from "../voice-view";
+import { ADD_CONTEXT_NAME, CONTEXT_NAME } from "./follow-context";
 import {
   COPY_MCP_NAME,
   COPY_PROMPT_NAME,
@@ -86,7 +93,7 @@ async function showPlace(session: VoiceSession | null = null): Promise<void> {
   if (session) {
     route.server().sessions.set(session.id, session);
     storeSession({
-      beatAt: 0,
+      beatAt: Date.now(),
       elapsedMs: 0,
       id: session.id,
       isRecording: false,
@@ -157,6 +164,49 @@ describe("following a session from the developer's coding agent", () => {
     await showPlace(voiceSession({ feedback: [voiceFeedback("f1")] }));
 
     expect(screen.getByText(FOLLOWING_NAME)).toBeTruthy();
+  });
+});
+
+describe("adding context for the agent to the prompt", () => {
+  const CONTEXT = "For every feedback, create a work item in the factory";
+
+  it("copies what the developer adds, and keeps it for the next session", async () => {
+    const writeText = captureClipboard();
+    await showPlace();
+    fireEvent.click(screen.getByRole("button", { name: ADD_CONTEXT_NAME }));
+    fireEvent.change(screen.getByRole("textbox", { name: CONTEXT_NAME }), {
+      target: { value: CONTEXT },
+    });
+    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await wait(50);
+
+    expect(writeText).toHaveBeenLastCalledWith(
+      expect.stringContaining(CONTEXT)
+    );
+
+    cleanup();
+    await showPlace();
+
+    expect(screen.getByRole("textbox", { name: CONTEXT_NAME })).toHaveProperty(
+      "value",
+      CONTEXT
+    );
+  });
+
+  it("copies the prompt alone while nothing is added", async () => {
+    const writeText = captureClipboard();
+    await showPlace();
+    fireEvent.click(screen.getByText(PREVIEW_NAME));
+    const alone = screen.getByLabelText(PROMPT_PREVIEW_NAME).textContent;
+
+    fireEvent.click(screen.getByRole("button", { name: ADD_CONTEXT_NAME }));
+    fireEvent.change(screen.getByRole("textbox", { name: CONTEXT_NAME }), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await wait(50);
+
+    expect(writeText).toHaveBeenLastCalledWith(alone);
   });
 });
 

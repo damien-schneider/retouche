@@ -1,7 +1,8 @@
 import React from "react";
-import { beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { z } from "zod";
 
+import { listenOnThePage, network } from "./network";
 import { stubSystemTheme } from "./system-theme";
 
 const REACT_INTERNALS =
@@ -46,7 +47,21 @@ if (
   Object.assign(HTMLDialogElement.prototype, { close: closeDialog, showModal });
 }
 
+beforeAll(() => {
+  listenOnThePage();
+});
+
+afterEach(() => {
+  network.resetHandlers();
+});
+
+afterAll(() => {
+  network.close();
+});
+
 beforeEach(() => {
   stubSystemTheme("light");
   giveEachTestAFreshPageLoad();
+  // bippy shadows the window's hasOwnProperty, which css-tree calls bare inside jsdom's selector engine.
+  Reflect.deleteProperty(globalThis, "hasOwnProperty");
 });

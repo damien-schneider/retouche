@@ -1,6 +1,8 @@
+import { Tooltip } from "@base-ui/react/tooltip";
 import {
   type CSSProperties,
   type RefObject,
+  use,
   useEffect,
   useRef,
   useState,
@@ -13,6 +15,7 @@ import { type ClipCache, clippedBox } from "../../dots/visible-box";
 import { presence } from "../../motion/presence";
 import { claimLostFocus } from "../../shell/focused-element";
 import { useHeldWhileHovered } from "../../shell/hover-target";
+import { PopupContainer } from "../../shell/portal/overlay-root";
 import { visibleViewport } from "../aim/visible-viewport";
 import type { Picker } from "../use-picker";
 import type { Note } from "./use-notes";
@@ -30,6 +33,7 @@ const VIEWPORT_EDGE = 6;
 const FALLBACK_LINE = 22;
 const WIDE_FROM = 10;
 const PIN_WIDTH = { narrow: 22, wide: 29 } as const;
+const NOTE_GAP = 4;
 
 function collides(placed: MarkerAnchor[], x: number, y: number): boolean {
   return placed.some(
@@ -159,6 +163,24 @@ function useFocusAfterEditing(
   return buttonRef;
 }
 
+function MarkerNote({ text }: { text: string }) {
+  const container = use(PopupContainer);
+  return (
+    <Tooltip.Portal container={container}>
+      <Tooltip.Positioner
+        align="start"
+        collisionPadding={VIEWPORT_EDGE}
+        side="top"
+        sideOffset={NOTE_GAP}
+      >
+        <Tooltip.Popup aria-hidden="true" className="dt-tip dt-marker-note">
+          {text}
+        </Tooltip.Popup>
+      </Tooltip.Positioner>
+    </Tooltip.Portal>
+  );
+}
+
 function Marker({
   anchor,
   isOut,
@@ -189,22 +211,23 @@ function Marker({
       ref={presence}
       style={markerStyle({ ...anchor, x: place.x, y: place.y })}
     >
-      <button
-        aria-expanded={isEditing}
-        aria-label={`Note ${number}: ${note.text}`}
-        className="dt-marker-pin"
-        onClick={() => {
-          picker.notes.open({ element: note.element, noteId: note.id });
-        }}
-        {...hover}
-        ref={buttonRef}
-        type="button"
-      >
-        <span>{number}</span>
-      </button>
-      <span aria-hidden="true" className="dt-marker-note">
-        {note.text}
-      </span>
+      <Tooltip.Root disableHoverablePopup disabled={isEditing}>
+        <Tooltip.Trigger
+          aria-expanded={isEditing}
+          aria-label={`Note ${number}: ${note.text}`}
+          className="dt-marker-pin"
+          delay={0}
+          onClick={() => {
+            picker.notes.open({ element: note.element, noteId: note.id });
+          }}
+          {...hover}
+          ref={buttonRef}
+          type="button"
+        >
+          <span>{number}</span>
+        </Tooltip.Trigger>
+        <MarkerNote text={note.text} />
+      </Tooltip.Root>
     </span>
   );
 }

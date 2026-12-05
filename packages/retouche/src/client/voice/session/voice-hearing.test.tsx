@@ -10,6 +10,7 @@ import {
 } from "../../../protocol";
 import { voiceKeyRequestSchema } from "../../../voice/transcription-wire";
 import {
+  browseWith,
   finishInstalling,
   isAnyoneListening,
   listening,
@@ -121,6 +122,30 @@ describe("ways of listening", () => {
       hearing: "transcriber",
       transcriber: "openai",
     });
+  });
+});
+
+describe("a browser that hears but has no speech service", () => {
+  it("says it can't recognize speech before anything is recorded", async () => {
+    browseWith(["Not.A/Brand", "Chromium"]);
+    offerOnDevice({ "en-US": "available" });
+    showVoicePage();
+    await wait(0);
+
+    expect(voice().hearings).toStrictEqual([]);
+    expect(voice().problem).toBe("unsupported");
+  });
+
+  it.each([
+    ["Chrome", ["Not.A/Brand", "Chromium", "Google Chrome"]],
+    ["Edge", ["Not.A/Brand", "Chromium", "Microsoft Edge"]],
+  ])("listens through %s's speech service", async (_, brands) => {
+    browseWith(brands);
+    showVoicePage();
+    await wait(0);
+
+    expect(voice().hearings).toStrictEqual(["browser"]);
+    expect(voice().problem).toBeNull();
   });
 });
 

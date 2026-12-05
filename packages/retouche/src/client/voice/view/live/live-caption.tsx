@@ -12,6 +12,11 @@ const WORD_GAPS = /\s+/;
 const WHITESPACE = /\s+/g;
 const STAGGER = { most: 35, span: 900 } as const;
 const INSTALLING = "Downloading the language…";
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+function heardWords({ interim }: { interim: string }): string {
+  return WORD_CHARACTER.test(interim) ? interim : "";
+}
 
 export function SpaceHint({ isHeld }: { isHeld: boolean }) {
   if (isHeld) {
@@ -19,13 +24,13 @@ export function SpaceHint({ isHeld }: { isHeld: boolean }) {
   }
   return (
     <>
-      Hold <kbd>Space</kbd> to hide the outline
+      Hold <kbd>Space</kbd> to hide outline
     </>
   );
 }
 
 export function BarCaption({ feed }: { feed: VoiceFeed }) {
-  const tail = useLive(feed, ({ interim }) => interim.slice(-BAR_TAIL));
+  const tail = useLive(feed, (live) => heardWords(live).slice(-BAR_TAIL));
   const isInstalling = useLive(feed, (live) => live.isInstalling);
   const isHeld = useHeldSpace(true);
   if (tail) {
@@ -50,14 +55,8 @@ function sharedStart(words: string[], before: string[]): number {
   return shared;
 }
 
-export function LiveCaption({
-  feed,
-  settled,
-}: {
-  feed: VoiceFeed;
-  settled: string | null;
-}) {
-  const interim = useLive(feed, (live) => live.interim);
+export function LiveCaption({ feed }: { feed: VoiceFeed }) {
+  const interim = useLive(feed, heardWords);
   const isInstalling = useLive(feed, (live) => live.isInstalling);
   const quiet = isInstalling ? INSTALLING : "Listening…";
   const words = interim.split(WORD_GAPS).filter(Boolean);
@@ -69,10 +68,9 @@ export function LiveCaption({
     STAGGER.most,
     STAGGER.span / Math.max(1, words.length - reveal.from)
   );
-  const isQuiet = settled === null && words.length === 0;
+  const isQuiet = words.length === 0;
   return (
-    <p className="dt-voice-caption" data-quiet={isQuiet}>
-      {settled !== null && <span className="dt-voice-said">{settled} </span>}
+    <p className="dt-voice-caption">
       {words.map((word, index) => (
         <span
           className="dt-voice-word"
@@ -84,7 +82,10 @@ export function LiveCaption({
           {word}{" "}
         </span>
       ))}
-      {isQuiet && quiet}
+      <span aria-hidden="true" className="dt-voice-caret" />
+      {isQuiet && (
+        <span className="dt-voice-shimmer dt-voice-quiet">{quiet}</span>
+      )}
     </p>
   );
 }
@@ -94,9 +95,9 @@ export function PointedChip({ feed }: { feed: VoiceFeed }) {
   const component = useComponentName(pointed);
   if (!pointed) {
     return (
-      <p className="dt-voice-pointing" data-idle="true">
-        Point at what you mean as you talk
-      </p>
+      <span className="dt-voice-pointing" data-idle="true">
+        Point at what you mean
+      </span>
     );
   }
   const text = pointed.textContent
@@ -105,9 +106,9 @@ export function PointedChip({ feed }: { feed: VoiceFeed }) {
     .trim()
     .slice(0, POINTED_TEXT);
   return (
-    <p className="dt-voice-pointing">
+    <span className="dt-voice-pointing">
       Pointing at <code>{elementTag(component, pointed.localName)}</code>
       {text && <q>{text}</q>}
-    </p>
+    </span>
   );
 }

@@ -8,7 +8,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
-import { FEEDBACK_NAME } from "../feedback/feedback-list";
+import { CONVERSATION_NAME } from "../feedback/feedback-list";
 import { VoiceView } from "../voice-view";
 import { RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
 import { NEXT_RUN_NAME } from "./sent/next-run";
@@ -22,7 +22,6 @@ import {
   voiceRun,
   voiceSession,
 } from "./voice-fixture";
-import { TRANSCRIPT_NAME } from "./voice-transcript";
 
 const CLAUDE: ListedAgent = {
   id: "claude",
@@ -68,7 +67,7 @@ describe("after recording", () => {
     const { actions, voice } = fakeVoice({ session: spoken });
     render(<VoiceView editor={null} voice={voice} />);
 
-    const list = screen.getByRole("list", { name: "Feedback" });
+    const list = screen.getByRole("list", { name: CONVERSATION_NAME });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: WRITE_NAME }));
     expect(actions.analyze).toHaveBeenCalledOnce();
@@ -88,13 +87,15 @@ describe("after recording", () => {
     ]);
   });
 
-  it("names the agent and the model that wrote the feedback", () => {
+  it("names the agent and the model that wrote the feedback, after the conversation", () => {
     const { voice } = fakeVoice({ session: written });
     render(<VoiceView editor={null} voice={voice} />);
 
-    const feedback = screen.getByRole("region", { name: FEEDBACK_NAME });
-    expect(feedback.textContent).toContain(CLAUDE.name);
-    expect(feedback.textContent).toContain("claude-sonnet-5-5");
+    const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
+    expect(writerLine().textContent).toContain("claude-sonnet-5-5");
+    expect(conversation.compareDocumentPosition(writerLine())).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 });
 
@@ -135,27 +136,31 @@ describe("the writer line after recording", () => {
 });
 
 describe("the session afterwards", () => {
-  it("keeps the full transcript", () => {
-    const { voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    const transcript = screen.getByText(TRANSCRIPT_NAME).closest("details");
-    const lines = within(transcript ?? document.body).getAllByRole("listitem");
-    expect(lines.map((line) => line.textContent)).toStrictEqual([
-      "0:01The header feels heavy",
-      "0:09Make the save button blue",
-    ]);
-  });
-
-  it("copies the feedback from beside it", () => {
+  it("reads as one conversation, each card under the sentence it came from", () => {
     const { voice } = fakeVoice({ session: written });
     render(<VoiceView editor={null} voice={voice} />);
 
-    const feedback = screen.getByRole("region", { name: FEEDBACK_NAME });
-    expect(
-      within(feedback).getByRole("button", { name: COPY_ALL_NAME })
-    ).toBeTruthy();
-    expect(within(feedback).getAllByRole("article")).toHaveLength(2);
+    const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
+    const lines = within(conversation).getAllByRole("heading", { level: 3 });
+    expect(lines.map((line) => line.textContent)).toStrictEqual([
+      "The header feels heavy",
+      "Lighten the header",
+      "Make the save button blue",
+      "Make Save blue",
+    ]);
+    expect(screen.getAllByText("The header feels heavy")).toHaveLength(1);
+  });
+
+  it("copies the feedback from after the conversation", () => {
+    const { voice } = fakeVoice({ session: written });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
+    const copyAll = screen.getByRole("button", { name: COPY_ALL_NAME });
+    expect(conversation.contains(copyAll)).toBeFalsy();
+    expect(conversation.compareDocumentPosition(copyAll)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
   it("goes back to the start from a session, leaving it in the history", () => {

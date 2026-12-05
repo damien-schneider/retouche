@@ -7,9 +7,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { http } from "msw";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ENDPOINTS, STATUS_MARKER } from "../../../protocol";
+import { ENDPOINTS, ROUTE_BASE, STATUS_MARKER } from "../../../protocol";
 import Layer from "../../layer";
 import type { DevRouteState } from "../../route/use-dev-route";
 import {
@@ -22,6 +23,7 @@ import {
   serveDevRoute,
   Text,
 } from "../../testing/layer-page";
+import { network } from "../../testing/network";
 import { ElementView } from "./element-view";
 
 const COMPONENT_STEP = /component/i;
@@ -74,12 +76,12 @@ function inspect(panel: HTMLElement, element: Element): void {
 }
 
 function holdStatusCheck(): void {
-  const served = globalThis.fetch;
   const unanswered = Promise.withResolvers<Response>();
-  vi.stubGlobal("fetch", async (url: string) =>
-    url.includes(ENDPOINTS.status)
-      ? await unanswered.promise
-      : await served(url)
+  network.use(
+    http.get(
+      `${ROUTE_BASE}${ENDPOINTS.status}`,
+      async () => await unanswered.promise
+    )
   );
 }
 

@@ -1,19 +1,27 @@
+import { Popover } from "@base-ui/react/popover";
 import {
   type ReactNode,
   type RefCallback,
   type RefObject,
+  use,
+  useId,
   useRef,
   useState,
 } from "react";
 
-import { presence } from "../../../../motion/presence";
 import {
   ChevronDownIcon,
   SlidersIcon,
   SparkIcon,
   WaveIcon,
 } from "../../../../shell/icons";
-import type { Voice } from "../../../voice";
+import { PopupContainer } from "../../../../shell/portal/overlay-root";
+import {
+  PHASE_TRAITS,
+  PROBLEM_CHOICES,
+  type ProblemChoice,
+  type Voice,
+} from "../../../voice";
 import { AgentChoice, AGENT_NAME } from "../../settings/agent/agent-choice";
 import {
   LISTENING_GROUP_NAME,
@@ -24,49 +32,89 @@ import { VoiceOptions } from "../../settings/voice-options";
 
 export const SETTINGS_NAME = "Settings";
 
-export type TrayId = "listening" | "settings" | "writer";
+const TRAY_IDS = ["listening", "settings", "writer"] as const;
 
-export interface Trays {
-  buttons: Record<TrayId, RefObject<HTMLButtonElement | null>>;
-  close: () => void;
-  open: TrayId | null;
-  toggle: (tray: TrayId) => void;
-}
+export type TrayId = (typeof TRAY_IDS)[number];
+
+const TRAY_NAMES: Record<TrayId, string> = {
+  listening: LISTENING_GROUP_NAME,
+  settings: SETTINGS_NAME,
+  writer: AGENT_NAME,
+};
 
 const TRAY_ICONS: Record<Exclude<TrayId, "settings">, ReactNode> = {
   listening: <WaveIcon />,
   writer: <SparkIcon />,
 };
 
+const CHOICE_TRAYS: Record<ProblemChoice, TrayId> = {
+  hearing: "listening",
+  language: "settings",
+};
+
+const TRAY_GAP = 8;
+const TRAY_EDGE_MARGIN = 8;
+
+interface TrayState {
+  isOpen: boolean;
+  tray: TrayId;
+}
+
+export interface Trays {
+  close: () => void;
+  ids: Record<TrayId, string>;
+  isOpen: boolean;
+  show: (tray: TrayId) => void;
+  tray: TrayId;
+}
+
 export function useTrays(isLive: boolean): Trays {
-  const [chosen, setChosen] = useState<TrayId | null>(null);
-  const listening = useRef<HTMLButtonElement>(null);
-  const settings = useRef<HTMLButtonElement>(null);
-  const writer = useRef<HTMLButtonElement>(null);
-  const isHidden = isLive && chosen !== null && chosen !== "settings";
+  const [state, setState] = useState<TrayState>({
+    isOpen: false,
+    tray: "settings",
+  });
+  const base = useId();
+  const isHidden = isLive && state.isOpen && state.tray !== "settings";
   if (isHidden) {
-    setChosen(null);
+    setState({ ...state, isOpen: false });
   }
-  const buttons = { listening, settings, writer };
-  const open = isHidden ? null : chosen;
   return {
-    buttons,
     close: () => {
-      if (open !== null) {
-        buttons[open].current?.focus();
-      }
-      setChosen(null);
+      setState((current) => ({ ...current, isOpen: false }));
     },
-    open,
-    toggle: (tray) => {
-      setChosen((current) => (current === tray ? null : tray));
+    ids: {
+      listening: `${base}listening`,
+      settings: `${base}settings`,
+      writer: `${base}writer`,
     },
+    isOpen: state.isOpen && !isHidden,
+    show: (tray) => {
+      setState({ isOpen: true, tray });
+    },
+    tray: state.tray,
   };
+}
+
+export function useRemedyTray(trays: Trays, voice: Voice): void {
+  const { phase, problem } = voice;
+  const [seen, setSeen] = useState({ phase, problem });
+  if (seen.phase === phase && seen.problem === problem) {
+    return;
+  }
+  setSeen({ phase, problem });
+  const choice = problem === null ? undefined : PROBLEM_CHOICES[problem];
+  const hasRecordingHalted =
+    PHASE_TRAITS[seen.phase].isUnderway &&
+    (phase === "idle" || phase === "paused");
+  if (!hasRecordingHalted || choice === undefined) {
+    return;
+  }
+  trays.show(phase === "paused" ? "settings" : CHOICE_TRAYS[choice]);
 }
 
 export function closesOnEscape(trays: Trays): RefCallback<HTMLElement> {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || trays.open === null) {
+    if (event.key !== "Escape" || !trays.isOpen) {
       return;
     }
     event.stopPropagation();
@@ -84,52 +132,52 @@ export function closesOnEscape(trays: Trays): RefCallback<HTMLElement> {
   };
 }
 
+function followsTrigger(trays: Trays) {
+  return (isOpen: boolean, { trigger }: Popover.Root.ChangeEventDetails) => {
+    const tray = TRAY_IDS.find((id) => trays.ids[id] === trigger?.id);
+    if (isOpen && tray !== undefined) {
+      trays.show(tray);
+      return;
+    }
+    trays.close();
+  };
+}
+
 function writerLabel(voice: Voice): string {
   const { agents, preferences } = voice;
   const chosen = agents?.find(({ id }) => id === preferences.agent);
   return chosen?.name ?? "No agent";
 }
 
-export function SettingsButton({
-  buttonRef,
-  isOpen,
-  onToggle,
-}: {
-  buttonRef: RefObject<HTMLButtonElement | null>;
-  isOpen: boolean;
-  onToggle: () => void;
-}) {
+export function SettingsButton({ trays }: { trays: Trays }) {
   return (
-    <button
-      aria-controls={isOpen ? "dt-voice-tray-settings" : undefined}
-      aria-expanded={isOpen}
+    <Popover.Trigger
       aria-label={SETTINGS_NAME}
       className="icon-btn"
-      onClick={onToggle}
-      ref={buttonRef}
+      id={trays.ids.settings}
       title={SETTINGS_NAME}
       type="button"
     >
       <SlidersIcon />
-    </button>
+    </Popover.Trigger>
   );
 }
 
 function TrayBody({
   onPicked,
-  open,
+  tray,
   voice,
 }: {
   onPicked: () => void;
-  open: TrayId;
+  tray: TrayId;
   voice: Voice;
 }) {
-  if (open === "listening") {
+  if (tray === "listening") {
     return <ListeningOptions onPicked={onPicked} voice={voice} />;
   }
-  if (open === "settings") {
+  if (tray === "settings") {
     return (
-      <div aria-label={SETTINGS_NAME} role="group">
+      <div>
         <VoiceOptions voice={voice} />
       </div>
     );
@@ -149,42 +197,112 @@ export function TrayButton({
   voice: Voice;
 }) {
   const isListening = id === "listening";
-  const name = isListening ? LISTENING_GROUP_NAME : AGENT_NAME;
   const label = isListening ? listeningLabel(voice) : writerLabel(voice);
   return (
-    <button
-      aria-controls={trays.open === id ? `dt-voice-tray-${id}` : undefined}
-      aria-expanded={trays.open === id}
-      aria-label={`${name}: ${label}`}
+    <Popover.Trigger
+      aria-label={`${TRAY_NAMES[id]}: ${label}`}
       className="dt-voice-picker"
       data-side={isListening ? "start" : "end"}
-      onClick={() => {
-        trays.toggle(id);
-      }}
-      ref={trays.buttons[id]}
-      title={name}
+      id={trays.ids[id]}
+      title={TRAY_NAMES[id]}
       type="button"
     >
       {TRAY_ICONS[id]}
       <span className="dt-voice-picker-label">{label}</span>
       <ChevronDownIcon />
-    </button>
+    </Popover.Trigger>
   );
 }
 
-export function ComposerTray({ trays, voice }: { trays: Trays; voice: Voice }) {
-  const { open } = trays;
-  if (open === null) {
-    return null;
-  }
+function movesFocusIn(openType: string): boolean {
+  return openType !== "mouse";
+}
+
+interface PressAway {
+  anchor: RefObject<HTMLElement | null>;
+  layer: HTMLElement | null | undefined;
+  trays: Trays;
+}
+
+function closesOnPressAway({
+  anchor,
+  layer,
+  trays,
+}: PressAway): RefCallback<HTMLElement> {
+  return (popup) => {
+    if (!popup) {
+      return;
+    }
+    const onPointerDown = (event: Event) => {
+      const [target] = event.composedPath();
+      const isInside =
+        target instanceof Node &&
+        [popup, layer, anchor.current].some(
+          (area) => area?.contains(target) === true
+        );
+      if (!isInside) {
+        trays.close();
+      }
+    };
+    const root = popup.getRootNode();
+    root.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      root.removeEventListener("pointerdown", onPointerDown);
+    };
+  };
+}
+
+function ComposerTray({
+  anchor,
+  trays,
+  voice,
+}: {
+  anchor: RefObject<HTMLDivElement | null>;
+  trays: Trays;
+  voice: Voice;
+}) {
+  const container = use(PopupContainer);
   return (
-    <div
-      className="dt-voice-tray"
-      id={`dt-voice-tray-${open}`}
-      key={open}
-      ref={presence}
+    <Popover.Portal container={container}>
+      <Popover.Positioner
+        anchor={anchor}
+        collisionPadding={TRAY_EDGE_MARGIN}
+        side="top"
+        sideOffset={TRAY_GAP}
+      >
+        <Popover.Popup
+          aria-label={TRAY_NAMES[trays.tray]}
+          className="dt-voice-tray"
+          initialFocus={movesFocusIn}
+          ref={closesOnPressAway({ anchor, layer: container, trays })}
+        >
+          <TrayBody onPicked={trays.close} tray={trays.tray} voice={voice} />
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  );
+}
+
+export function ComposerTrays({
+  children,
+  trays,
+  voice,
+}: {
+  children: ReactNode;
+  trays: Trays;
+  voice: Voice;
+}) {
+  const anchor = useRef<HTMLDivElement>(null);
+  return (
+    <Popover.Root
+      onOpenChange={followsTrigger(trays)}
+      open={trays.isOpen}
+      triggerId={trays.ids[trays.tray]}
     >
-      <TrayBody onPicked={trays.close} open={open} voice={voice} />
-    </div>
+      <div className="dt-voice-composer-controls" ref={anchor}>
+        {children}
+      </div>
+      <ComposerTray anchor={anchor} trays={trays} voice={voice} />
+    </Popover.Root>
   );
 }

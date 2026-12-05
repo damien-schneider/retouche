@@ -1,4 +1,5 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 
 import {
   elementStack,
@@ -6,6 +7,7 @@ import {
   serverStack,
   site,
 } from "../fiber/fake-fibers";
+import { network } from "../testing/network";
 import {
   appOwnerOf,
   type CodeSite,
@@ -133,18 +135,16 @@ describe("a library the dev server prebundled", () => {
       sources: ["../../@base-ui/react/esm/use-render.js"],
       version: 3,
     });
-    const devServer = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (url) =>
-        url === bundle
-          ? new Response(
-              `render();\n//# sourceMappingURL=data:application/json;base64,${btoa(sourceMap)}`
-            )
-          : new Response(null, { status: 404 })
-      );
-    onTestFinished(() => {
-      devServer.mockRestore();
-    });
+    network.use(
+      http.get(
+        bundle,
+        () =>
+          new HttpResponse(
+            `render();\n//# sourceMappingURL=data:application/json;base64,${btoa(sourceMap)}`
+          )
+      ),
+      http.all("*", () => new HttpResponse(null, { status: 404 }))
+    );
     const button = document.createElement("button");
     const buttonComponent = fakeFiber({
       createdAt: site("/repo/src/page.tsx", 3),

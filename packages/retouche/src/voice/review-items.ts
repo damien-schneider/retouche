@@ -1,4 +1,4 @@
-import type { VoiceMoment, VoiceSession } from "../protocol";
+import type { VoiceMoment, VoicePassage, VoiceSession } from "../protocol";
 import { pendingPassages } from "./session-items";
 
 interface ItemBase {
@@ -54,8 +54,11 @@ function feedbackItems(session: VoiceSession): FeedbackItem[] {
   });
 }
 
-export function reviewItems(session: VoiceSession): ReviewItem[] {
-  const passages = pendingPassages(session).map((passage): PassageItem => ({
+function passageItems(
+  session: VoiceSession,
+  passages: VoicePassage[]
+): PassageItem[] {
+  return passages.map((passage) => ({
     ...pointedAt(session, passage.momentIds[0]),
     id: passage.id,
     kind: "passage",
@@ -63,7 +66,39 @@ export function reviewItems(session: VoiceSession): ReviewItem[] {
     quote: passage.text,
     saidAtMs: passage.startMs,
   }));
+}
+
+export function reviewItems(session: VoiceSession): ReviewItem[] {
+  const passages = passageItems(session, pendingPassages(session));
   return [...feedbackItems(session), ...passages].toSorted(
     (first, second) => first.saidAtMs - second.saidAtMs
   );
+}
+
+function lastSaidMs(session: VoiceSession, feedback: FeedbackItem): number {
+  const covered = new Set(
+    session.feedback.find(({ id }) => id === feedback.id)?.passageIds
+  );
+  const starts = session.passages
+    .filter(({ id }) => covered.has(id))
+    .map(({ startMs }) => startMs);
+  return starts.length > 0 ? Math.max(...starts) : feedback.saidAtMs;
+}
+
+export function conversationItems(session: VoiceSession): ReviewItem[] {
+  const said = passageItems(session, session.passages).map((item) => ({
+    at: item.saidAtMs,
+    item,
+    order: 0,
+  }));
+  const written = feedbackItems(session).map((item) => ({
+    at: lastSaidMs(session, item),
+    item,
+    order: 1,
+  }));
+  return [...said, ...written]
+    .toSorted(
+      (first, second) => first.at - second.at || first.order - second.order
+    )
+    .map(({ item }) => item);
 }

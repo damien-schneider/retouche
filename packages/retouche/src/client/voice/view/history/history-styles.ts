@@ -21,15 +21,12 @@ export const HISTORY_STYLES = `
 .dt-voice-rerun > span { margin-inline-end: 2px; color: var(--rt-text-muted); font-size: 12px; }
 .dt-voice-link.dt-voice-run-toggle { max-width: calc(100% + 12px); margin-inline-start: -6px; color: var(--rt-text-muted); font-weight: 400; text-align: start; }
 .dt-voice-run-details { display: flex; flex-direction: column; gap: 10px; padding-inline-start: 4px; }
-.dt-voice-feedback { display: flex; flex-direction: column; gap: 8px; }
-.dt-voice-feedback-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--hit); padding-inline-start: 4px; }
-.dt-voice-feedback-head h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: inherit; font-weight: 600; }
-.dt-voice-feedback-head > .dt-voice-copy { background: var(--rt-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); color: var(--rt-primary-text); }
-.dt-voice-feedback-head > .dt-voice-copy svg { color: currentColor; }
+.dt-voice-params > .dt-voice-copy { background: var(--rt-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); color: var(--rt-primary-text); }
+.dt-voice-params > .dt-voice-copy svg { color: currentColor; }
 ${HOVER_CAPABLE} {
   button.dt-voice-past-main:hover { background: var(--rt-bg-hover); }
   .dt-voice-past-delete:not([data-asking="true"]) { opacity: 0; transition: opacity 100ms var(--rt-ease-exit); }
   .dt-voice-past:is(:hover, :focus-within) .dt-voice-past-delete { opacity: 1; transition: opacity 120ms var(--rt-ease); }
-  .dt-voice-feedback-head > .dt-voice-copy:hover { background: color-mix(in srgb, var(--rt-primary) 88%, var(--rt-bg)); }
+  .dt-voice-params > .dt-voice-copy:hover { background: color-mix(in srgb, var(--rt-primary) 88%, var(--rt-bg)); }
 }
 `;

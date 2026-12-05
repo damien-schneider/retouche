@@ -1,6 +1,5 @@
 import { VOICE_MAX_IMAGES } from "../../../../protocol";
 import { PHASE_TRAITS, type Voice } from "../../voice";
-import { PROBLEM_CHOICES } from "../voice-problem";
 import { AgentChoice } from "./agent/agent-choice";
 import { Choice, type ChoiceOption, SelectField } from "./choice";
 import { ListeningOptions } from "./hearing-choice";
@@ -89,18 +88,6 @@ function ScreenshotsSelect({ voice }: { voice: Voice }) {
   );
 }
 
-export function ProblemChoice({ voice }: { voice: Voice }) {
-  const { problem } = voice;
-  const choice = problem === null ? undefined : PROBLEM_CHOICES[problem];
-  if (choice === "language") {
-    return <LanguageSelect voice={voice} />;
-  }
-  if (choice === "hearing") {
-    return <ListeningOptions voice={voice} />;
-  }
-  return null;
-}
-
 export function VoiceOptions({ voice }: { voice: Voice }) {
   const { actions, agents, phase, preferences } = voice;
   const isWritten = agents !== null && agents.length > 0;
@@ -109,6 +96,7 @@ export function VoiceOptions({ voice }: { voice: Voice }) {
       {PHASE_TRAITS[phase].isUnderway && agents !== null && (
         <AgentChoice agents={agents} voice={voice} />
       )}
+      {phase === "paused" && <ListeningOptions voice={voice} />}
       <LanguageSelect voice={voice} />
       {isWritten && (
         <Choice

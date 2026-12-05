@@ -14,7 +14,7 @@ import { type SessionLoad, SessionSync } from "./sync/session-sync";
 import { hasNews, type SessionDraft } from "./sync/session-view";
 import { ShotUrls } from "./sync/shot-urls";
 import {
-  readStoredSession,
+  readKeptSession,
   type StoredSession,
   storeSession,
 } from "./sync/voice-storage";
@@ -95,14 +95,13 @@ export class VoiceController {
   }
 
   setPreferences(next: Partial<VoicePreferences>): void {
-    this.configure({
-      ...this.#settings,
-      preferences: { ...this.#settings.preferences, ...next },
-    });
+    const before = this.#settings.preferences;
+    this.configure({ ...this.#settings, preferences: { ...before, ...next } });
+    this.#store.dropFixedProblem(before, next);
   }
 
   async restore(): Promise<SessionLoad | null> {
-    const stored = this.#isRestored ? null : readStoredSession();
+    const stored = this.#isRestored ? null : readKeptSession();
     this.#isRestored = true;
     if (!stored) {
       return null;
@@ -160,20 +159,16 @@ export class VoiceController {
     this.recorder.close();
     this.#analysis.forget();
     this.#shotUrls.clear();
-    if (isCapturing(capture)) {
+    if (isCapturing(capture) && !this.#endUnsaid(null)) {
       this.#store.set({ capture: { phase: "idle", problem: null } });
     }
   }
 
-  leave(): void {
+  async leave(): Promise<void> {
     this.#generation++;
     this.#isRestored = true;
     this.#isLeft = true;
     storeSession(null);
-    void this.#resetOnceStopped();
-  }
-
-  async #resetOnceStopped(): Promise<void> {
     await this.#stopping;
     this.#reset();
   }
@@ -389,17 +384,19 @@ export class VoiceController {
     this.#generation++;
     this.#halt();
     const cause = this.#isAutoResume ? "interrupted" : problem;
+    if (!this.#endUnsaid(cause)) {
+      this.#store.set({ capture: { phase: this.#fallback, problem: cause } });
+      this.#isAutoResume = false;
+    }
+  }
+
+  #endUnsaid(problem: CaptureProblem | null): boolean {
     const isUnsaid = (this.#sync.session?.passages.length ?? 0) === 0;
     if (isUnsaid) {
       this.#reset();
-      this.#store.set({
-        capture: { phase: "idle", problem: cause },
-        session: null,
-      });
-      return;
+      this.#store.set({ capture: { phase: "idle", problem }, session: null });
     }
-    this.#store.set({ capture: { phase: this.#fallback, problem: cause } });
-    this.#isAutoResume = false;
+    return isUnsaid;
   }
 
   #halt(): void {
@@ -410,6 +407,7 @@ export class VoiceController {
 
   #restart(): void {
     this.#reset();
+    storeSession(null);
     this.recorder.begin({ elapsedMs: 0, shotCount: 0 });
     this.#store.set({
       session: null,

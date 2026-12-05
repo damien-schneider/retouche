@@ -19,6 +19,7 @@ import {
   Text,
 } from "../../../testing/layer-page";
 import { SESSION_NAME } from "../../voice-toggle";
+import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { SESSIONS_NAME } from "./voice-head";
 
 afterEach(() => {
@@ -90,6 +91,43 @@ describe("the session's places in the panel", () => {
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })
     ).resolves.toBeTruthy();
+  });
+});
+
+async function openSettings(): Promise<HTMLElement> {
+  const panel = await openSession();
+  const recorder = await within(panel).findByRole("group", {
+    name: "Recorder",
+  });
+  fireEvent.click(
+    within(recorder).getByRole("button", { name: SETTINGS_NAME })
+  );
+  await within(panel).findByRole("dialog", { name: SETTINGS_NAME });
+  return panel;
+}
+
+describe("the recorder's settings", () => {
+  it("fold away when the panel is pressed elsewhere", async () => {
+    const panel = await openSettings();
+
+    fireEvent.pointerDown(panel.querySelector(".dt-panel") ?? panel);
+    await waitFor(() => {
+      expect(within(panel).queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("fold away on Escape, keeping the session open", async () => {
+    const panel = await openSettings();
+    const settings = within(panel).getByRole("dialog", {
+      name: SETTINGS_NAME,
+    });
+    fireEvent.keyDown(settings, { key: "Escape" });
+    await waitFor(() => {
+      expect(within(panel).queryByRole("dialog")).toBeNull();
+    });
+    expect(
+      within(panel).getByRole("button", { name: SESSIONS_NAME })
+    ).toBeTruthy();
   });
 });
 

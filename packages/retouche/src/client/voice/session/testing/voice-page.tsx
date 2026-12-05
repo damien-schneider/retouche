@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { useEffect, useState } from "react";
+import { Activity, useEffect, useState } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import {
@@ -22,13 +22,19 @@ import { fakeVoiceBrowser } from "./voice-browser";
 import { serveVoiceRoute, type VoiceServer } from "./voice-server";
 
 let shown: Voice | null = null;
+let showCode: ((mode: "hidden" | "visible") => void) | null = null;
+let showSessionView: ((isShown: boolean) => void) | null = null;
 
 function VoiceProbe({ first }: { first: DevRouteState }) {
   const [route, setRoute] = useState(first);
+  const [isShown, setIsShown] = useState(true);
+  useEffect(() => {
+    showSessionView = setIsShown;
+  }, []);
   const voice = useVoice({
     components: ["PlanCard"],
     isOffered: true,
-    isShown: true,
+    isShown,
     refreshRoute: async () => {
       setRoute(await probeDevRoute(true));
     },
@@ -95,13 +101,42 @@ export function readyRoute(
   };
 }
 
+function RefreshedProbe({ first }: { first: DevRouteState }) {
+  const [mode, setMode] = useState<"hidden" | "visible">("visible");
+  useEffect(() => {
+    showCode = setMode;
+  }, []);
+  return (
+    <Activity mode={mode}>
+      <VoiceProbe first={first} />
+    </Activity>
+  );
+}
+
 export function showVoicePage(route: DevRouteState = readyRoute()): void {
   render(
     <>
       <PlanCard />
-      <VoiceProbe first={route} />
+      <RefreshedProbe first={route} />
     </>
   );
+}
+
+export async function refreshCode(): Promise<void> {
+  act(() => {
+    showCode?.("hidden");
+  });
+  act(() => {
+    showCode?.("visible");
+  });
+  await wait(100);
+}
+
+export async function showSession(isShown: boolean): Promise<void> {
+  act(() => {
+    showSessionView?.(isShown);
+  });
+  await wait(20);
 }
 
 export function voice(): Voice {

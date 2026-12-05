@@ -82,9 +82,27 @@ const errorEventSchema = z.object({ error: z.string() });
 
 const availabilitySchema = z.enum(DEVICE_AVAILABILITIES);
 
+const SPEECH_SERVICE_BRANDS = new Set(["Google Chrome", "Microsoft Edge"]);
+
+const brandsSchema = z.object({
+  userAgentData: z.object({ brands: z.array(z.object({ brand: z.string() })) }),
+});
+
+// Chromium forks such as Dia and Brave carry the API without a speech
+// service: they hear speech, raise no error and return no words.
+function hasSpeechService(): boolean {
+  const parsed = brandsSchema.safeParse(globalThis.navigator);
+  return (
+    !parsed.success ||
+    parsed.data.userAgentData.brands.some(({ brand }) =>
+      SPEECH_SERVICE_BRANDS.has(brand)
+    )
+  );
+}
+
 export function recognitionClass(): RecognitionClass | null {
   const parsed = speechGlobalsSchema.safeParse(globalThis);
-  if (!parsed.success) {
+  if (!parsed.success || !hasSpeechService()) {
     return null;
   }
   const { SpeechRecognition, webkitSpeechRecognition } = parsed.data;

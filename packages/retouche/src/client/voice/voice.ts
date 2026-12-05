@@ -66,6 +66,15 @@ export type VoiceProblem =
   | "route-unpaired"
   | "save-failed";
 
+export type ProblemChoice = "hearing" | "language";
+
+export const PROBLEM_CHOICES: Partial<Record<VoiceProblem, ProblemChoice>> = {
+  "speech-language": "language",
+  "speech-network": "hearing",
+  "speech-pack": "language",
+  "speech-silent": "hearing",
+};
+
 export interface VoiceLive {
   elapsedMs: number;
   interim: string;
@@ -96,6 +105,28 @@ export interface VoicePreferences {
   language: string;
   microphone: string | null;
   transcriber: string | null;
+}
+
+const CHOICE_PREFERENCES: Record<
+  ProblemChoice,
+  readonly (keyof VoicePreferences)[]
+> = {
+  hearing: ["hearing", "transcriber"],
+  language: ["language"],
+};
+
+export function isFixedBy(
+  problem: VoiceProblem,
+  before: VoicePreferences,
+  next: Partial<VoicePreferences>
+): boolean {
+  const choice = PROBLEM_CHOICES[problem];
+  return (
+    choice !== undefined &&
+    CHOICE_PREFERENCES[choice].some(
+      (key) => key in next && next[key] !== before[key]
+    )
+  );
 }
 
 export interface VoiceActions {

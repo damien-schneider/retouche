@@ -67,13 +67,18 @@ function ForgetKey({ onForget }: { onForget: () => void }) {
   );
 }
 
+const NO_LISTENING_LABEL = "None";
+
 export function listeningLabel(voice: Voice): string {
-  const { preferences, transcribers } = voice;
-  if (preferences.hearing !== "transcriber") {
-    return SPEECH[preferences.hearing].label;
+  const { hearings, preferences, transcribers } = voice;
+  const { hearing } = preferences;
+  if (hearing !== "transcriber") {
+    return hearings.includes(hearing)
+      ? SPEECH[hearing].label
+      : NO_LISTENING_LABEL;
   }
   const chosen = transcribers.find(({ id }) => id === preferences.transcriber);
-  return chosen?.name ?? SPEECH.browser.label;
+  return chosen?.name ?? NO_LISTENING_LABEL;
 }
 
 function optionsOf(voice: Voice): OptionRow[] {
