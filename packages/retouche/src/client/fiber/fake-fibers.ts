@@ -25,7 +25,11 @@ export function elementStack(...frames: string[]): Error {
   return stack;
 }
 
-export function serverStack(chunk: string, line: number, column: number) {
+export function serverStack(
+  chunk: string,
+  line: number,
+  column: number
+): Error {
   return elementStack(
     `Page (about://React/Server/file:///repo/.next/server/chunks/ssr/${chunk}:${line}:${column})`
   );

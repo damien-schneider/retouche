@@ -1,6 +1,6 @@
-import { headingOf, locationText } from "../client/picker/notes/note-format";
 import { clock, recordedMs } from "../clock";
-import type { VoiceSession, VoiceSite } from "../protocol";
+import { headingOf, locationText } from "../element-markdown";
+import type { VoiceSession } from "../protocol";
 import type { ReviewItem } from "./review-items";
 
 const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
@@ -11,10 +11,6 @@ const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
 const OPENING =
   "Feedback the developer spoke while pointing at their running app. Make each change in the code. A quoted heading is the developer's own words; Element and Call site name what they pointed at, and each Screenshot file shows it.";
 
-export function siteText(site: VoiceSite | null): string | null {
-  return locationText(site && { file: null, line: site.line, path: site.path });
-}
-
 function itemHeading(item: ReviewItem): string {
   return item.kind === "feedback" ? item.title : `"${item.quote}"`;
 }
@@ -22,8 +18,8 @@ function itemHeading(item: ReviewItem): string {
 function factLines(item: ReviewItem): string[] {
   const element = item.moment?.element ?? null;
   const said = `Said at ${clock(item.saidAtMs)}`;
-  const callSite = siteText(element?.callSite ?? null);
-  const component = siteText(element?.componentSite ?? null);
+  const callSite = locationText(element?.callSite ?? null);
+  const component = locationText(element?.componentSite ?? null);
   const isFeedback = item.kind === "feedback";
   const screenshot =
     isFeedback && item.figure !== null ? item.figure : item.screenshot;

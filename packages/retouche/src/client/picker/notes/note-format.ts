@@ -1,11 +1,8 @@
+import { headingOf, locationText } from "../../../element-markdown";
 import type { RenderReport } from "../../renders/record/render-changes";
 import { factText, renderFacts } from "../../renders/render-facts";
 import type { TypeReading } from "../element/element-typography";
-import type {
-  ElementContext,
-  ElementSites,
-  SiteLocation,
-} from "./element-context";
+import type { ElementContext, ElementSites } from "./element-context";
 
 export interface NoteFacts {
   context: ElementContext;
@@ -15,22 +12,6 @@ export interface NoteFacts {
 
 function code(tokens: string[]): string {
   return tokens.map((token) => `\`${token}\``).join(" ");
-}
-
-export function locationText(site: SiteLocation | null): string | null {
-  if (!site) {
-    return null;
-  }
-  return site.line === null ? site.path : `${site.path}:${site.line}`;
-}
-
-export function headingOf({
-  component,
-  tag,
-  text,
-}: Pick<ElementContext, "component" | "tag" | "text">): string {
-  const element = component === null ? `<${tag}>` : `<${component}> (${tag})`;
-  return text ? `${element} "${text}"` : element;
 }
 
 function typographyLines(readings: TypeReading[]): string[] {

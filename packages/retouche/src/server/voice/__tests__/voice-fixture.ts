@@ -61,7 +61,14 @@ type VoiceBody =
   | VoiceStreamRequest
   | VoiceTranscriptRequest;
 
-export function sandboxEnv(folder: string) {
+type SandboxVariable =
+  | "RETOUCHE_ACP_REGISTRY"
+  | "RETOUCHE_CLAUDE_PATH"
+  | "RETOUCHE_CODEX_PATH"
+  | "RETOUCHE_MASTRACODE_PATH"
+  | "XDG_DATA_HOME";
+
+export function sandboxEnv(folder: string): Record<SandboxVariable, string> {
   const missing = join(folder, "missing-agent");
   return {
     RETOUCHE_ACP_REGISTRY: "off",

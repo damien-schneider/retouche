@@ -10,7 +10,7 @@ const FEED = [
 export function element<Kind extends Element>(
   id: string,
   kind: new () => Kind
-) {
+): Kind {
   const found = document.querySelector(`#${id}`);
   if (!(found instanceof kind)) {
     throw new TypeError(`#${id} is missing`);

@@ -28,8 +28,8 @@ For agents and crawlers, a build also writes `/robots.txt` (every crawler allowe
 | `bun run pack` | Build and pack `packages/retouche/retouche.tgz` |
 | `bun run prompt` | Pack, then print the setup prompt installing that tarball |
 | `bun run test` | Run the package's Vitest suite (jsdom, real React rendering) |
-| `bun run typecheck` | Type-check every workspace |
-| `bun run check` | Lint with oxlint, check formatting with oxfmt |
+| `bun run typecheck` | Type-check the root config files and every workspace |
+| `bun run check` | Lint with oxlint, check formatting with oxfmt, then check folder sizes, file names, the package manifest and the site's breakpoints |
 | `bun run fix` | Apply oxlint fixes, then format with oxfmt |
 
 ## Releasing
@@ -37,7 +37,10 @@ For agents and crawlers, a build also writes `/robots.txt` (every crawler allowe
 The package is published to npm as `retouche-dev` from the maintainer's machine, never from CI:
 
 1. Bump `version` in `packages/retouche/package.json`, run check, typecheck, test and build, commit `chore(release): <version>` and push it to `main`.
-2. From `packages/retouche`, run `npm publish`. It builds the package first; npm asks for two-factor authentication in the browser unless the npm token in use skips it.
+2. From `packages/retouche`, run `NPM_CONFIG_USERCONFIG=~/.config/retouche/npmrc npm publish`. That file holds a granular token that can publish `retouche-dev` only; `npm whoami` with it prints `damien-schneider`. The build runs first.
+3. Tag the commit `v<version>`, push the tag, and run `gh release create v<version>` with the changes users will notice.
+
+Never commit an npm token or a repository `.npmrc`. A change to packaging is checked by installing the tarball from `bun run pack` in an app outside the workspace.
 
 ## Repository layout
 

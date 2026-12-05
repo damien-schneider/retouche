@@ -2,7 +2,9 @@ import { z } from "zod";
 
 const unreadable = z.unknown().transform(() => null);
 
-export function lenient<T extends z.ZodType>(schema: T) {
+export function lenient<T extends z.ZodType>(
+  schema: T
+): z.ZodType<z.output<T> | null> {
   return z
     .union([schema, unreadable])
     .optional()

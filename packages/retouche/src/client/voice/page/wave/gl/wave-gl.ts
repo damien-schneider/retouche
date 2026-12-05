@@ -61,7 +61,7 @@ const LUMPS = new Float32Array(LUMP_COUNT * 3);
 const HOLES = new Float32Array(HOLE_COUNT * 4);
 const SAMPLERS = ["uSharp", "uNear", "uFar"] as const;
 
-export function bound(gl: WebGL2RenderingContext) {
+export function bound(gl: WebGL2RenderingContext): WebGLBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, QUAD, gl.STATIC_DRAW);

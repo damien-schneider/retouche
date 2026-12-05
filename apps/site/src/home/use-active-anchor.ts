@@ -7,7 +7,7 @@ const SETTLE_EVENTS = ["scrollend", "wheel", "touchstart", "keydown"] as const;
 let followedLink: string | undefined;
 const listeners = new Set<() => void>();
 
-export function followLink(id?: string) {
+export function followLink(id?: string): void {
   followedLink = id;
   for (const listener of listeners) {
     listener();

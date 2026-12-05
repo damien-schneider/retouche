@@ -1,9 +1,10 @@
 import type { MouseEvent } from "react";
 
 import { clock } from "../../../clock";
+import { locationText } from "../../../element-markdown";
 import type { EditorId, VoiceSite } from "../../../protocol";
 import type { ReviewItem } from "../../../voice/review-items";
-import { itemMarkdown, siteText } from "../../../voice/voice-markdown";
+import { itemMarkdown } from "../../../voice/voice-markdown";
 import { EDITOR_NAME, EditorLink } from "../../code/code-panel";
 import { editorUrl } from "../../code/editor-url";
 import { elementTag } from "../../panel/element-names";
@@ -90,7 +91,9 @@ function SiteEditorLink({
     column: null,
     line: site.line,
   });
-  return <EditorLink href={href} title={`${EDITOR_NAME}: ${siteText(site)}`} />;
+  return (
+    <EditorLink href={href} title={`${EDITOR_NAME}: ${locationText(site)}`} />
+  );
 }
 
 function CardMeta({
@@ -101,7 +104,9 @@ function CardMeta({
   showsPage: boolean;
 }) {
   const element = item.moment?.element ?? null;
-  const site = siteText(element?.callSite ?? element?.componentSite ?? null);
+  const site = locationText(
+    element?.callSite ?? element?.componentSite ?? null
+  );
   return (
     <p className="dt-voice-meta">
       <time>{clock(item.saidAtMs)}</time>
