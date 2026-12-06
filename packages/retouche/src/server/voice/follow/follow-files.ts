@@ -4,12 +4,16 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { VOICE_ID, type VoiceSession, voiceIdSchema } from "../../../protocol";
-import { followCardSchema } from "../../../voice/follow-cards";
+import {
+  followCardSchema,
+  followModeSchema,
+} from "../../../voice/follow-cards";
 import { readSessionFile } from "../session-store";
 import { replacePrivateFile } from "../user-folders";
 
 const FOLLOW_FILE = "follow.json";
 const FOLLOWER_FILE = "follower.json";
+const MODE_FILE = "follow-mode.json";
 
 const sentCardSchema = z.object({
   detail: z.string(),
@@ -30,18 +34,41 @@ export type FollowedCard = z.infer<typeof followedCardSchema>;
 const followFileSchema = z.object({
   cards: z.record(voiceIdSchema, followedCardSchema),
   closedAt: z.number().nullable(),
+  said: z.array(voiceIdSchema).default([]),
 });
 
 export type FollowFile = z.infer<typeof followFileSchema>;
 
 const followerSchema = z.object({
+  handedAt: z.number().nullable().default(null),
+  idleSince: z.number().nullable().default(null),
+  isInCall: z.boolean().default(false),
   seenAt: z.number(),
   session: voiceIdSchema.nullable(),
 });
 
 export type Follower = z.infer<typeof followerSchema>;
 
-export const EMPTY_FOLLOW: FollowFile = { cards: {}, closedAt: null };
+/** A call in flight beats every few seconds, so a silent one means a closed agent. */
+export const BEAT_MS = 5000;
+const IN_CALL_MS = 3 * BEAT_MS;
+/** An agent runs `next` again within seconds of an idle reply. */
+const BETWEEN_CALLS_MS = 30_000;
+/** Longest an agent is shown working on what it was handed. */
+const WORKING_MS = 10 * 60_000;
+
+export function isFollowing(follower: Follower | null, now: number): boolean {
+  if (follower === null) {
+    return false;
+  }
+  if (follower.handedAt !== null) {
+    return now - follower.handedAt < WORKING_MS;
+  }
+  const quietFor = follower.isInCall ? IN_CALL_MS : BETWEEN_CALLS_MS;
+  return now - follower.seenAt < quietFor;
+}
+
+export const EMPTY_FOLLOW: FollowFile = { cards: {}, closedAt: null, said: [] };
 
 async function readJsonFile<T>(
   path: string,
@@ -84,6 +111,24 @@ export async function writeFollower(
   await replacePrivateFile(
     join(projectFolder, FOLLOWER_FILE),
     JSON.stringify(follower)
+  );
+}
+
+export async function readFollowMode(projectFolder: string): Promise<boolean> {
+  const mode = await readJsonFile(
+    join(projectFolder, MODE_FILE),
+    followModeSchema
+  );
+  return mode?.isFast ?? false;
+}
+
+export async function writeFollowMode(
+  projectFolder: string,
+  isFast: boolean
+): Promise<void> {
+  await replacePrivateFile(
+    join(projectFolder, MODE_FILE),
+    JSON.stringify({ isFast })
   );
 }
 

@@ -290,11 +290,11 @@ function useRouteFollow(
   session: VoiceState["session"]
 ) {
   const follow = route.kind === "ready" ? route.status.follow : null;
-  const followed = useFollow({
+  const { followed, setFast } = useFollow({
     isOffered: isShown && follow !== null,
     session: session?.id ?? "",
   });
-  return { follow, followed };
+  return { follow, followed, setFast };
 }
 
 export function useVoice(options: {
@@ -322,7 +322,7 @@ export function useVoice(options: {
     transcribers: offer.transcribers,
   });
   useWarmModel(isShown, preferences);
-  const { follow, followed } = useRouteFollow(route, isShown, state.session);
+  const routeFollow = useRouteFollow(route, isShown, state.session);
   return {
     ...offer,
     actions: {
@@ -330,6 +330,7 @@ export function useVoice(options: {
       ...listening.actions,
       ...sessionActions,
       ...unlessBlocked(controller.actions, blocker),
+      setFollowFast: routeFollow.setFast,
       setPreferences,
     },
     isOffered,
@@ -338,8 +339,8 @@ export function useVoice(options: {
     catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
     downloads: listening.downloads,
     feed: controller.recorder.feed,
-    follow,
-    followed,
+    follow: routeFollow.follow,
+    followed: routeFollow.followed,
     phase: state.capture.phase,
     preferences,
     problem: blocker ?? state.capture.problem ?? SYNC_PROBLEMS[state.sync],

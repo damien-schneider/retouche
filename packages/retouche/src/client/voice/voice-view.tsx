@@ -6,7 +6,7 @@ import { warmCapture } from "./record/screens/snapdom-capture";
 import { AnalysisLine } from "./view/analysis-line";
 import { VoiceRecording } from "./view/live/voice-recording";
 import { CopyFeedback } from "./view/session-actions";
-import { VoiceStart } from "./view/start/voice-start";
+import { showsStart, VoiceStart } from "./view/start/voice-start";
 import { stickToBottom } from "./view/stick-to-bottom";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "./voice";
 
@@ -40,15 +40,13 @@ export function VoiceView({
   const copier = useReviewCopy(voice);
   const { followed, phase, session } = voice;
   const { isUnderway } = PHASE_TRAITS[phase];
-  const hasPassages = (session?.passages.length ?? 0) > 0;
-  const isStart = !isUnderway && !hasPassages;
   return (
     <div className="dt-voice" ref={warmCapture}>
       <p aria-live="polite" className="dt-sr-only">
         {news(voice)}
       </p>
-      {isStart ? (
-        <VoiceStart />
+      {showsStart(voice) ? (
+        <VoiceStart voice={voice} />
       ) : (
         <div className="dt-voice-session" ref={stickToBottom}>
           <Conversation

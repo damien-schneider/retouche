@@ -10,8 +10,8 @@ import { followNext } from "./follow-next";
 
 export const FOLLOW_USAGE = `Usage: retouche next --project <id> [--applied|--skipped|--reverted <card>] [--note <text>] [--wait <seconds>]
 
-  Wait for the next feedback card of the voice session being recorded
-  and print it. Report the card you just handled in the same call.
+  Wait for what the developer says next in their voice session and
+  print it. Report the card you just handled in the same call.
 
 Usage: retouche mcp --project <id>
 
@@ -84,6 +84,7 @@ export async function runNext(args: string[], script: string): Promise<number> {
     },
     report: reports[0] ?? null,
     waitMs: options.wait * 1000,
+    workspace: process.cwd(),
   });
   if (!outcome.ok) {
     return fail(outcome.error);

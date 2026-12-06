@@ -24,7 +24,10 @@ import {
   agentSettingsQuerySchema,
   type VoiceRunStep,
 } from "../../../../../voice/analysis-wire";
-import type { VoiceFollow } from "../../../../../voice/follow-cards";
+import {
+  followModeSchema,
+  type VoiceFollow,
+} from "../../../../../voice/follow-cards";
 import {
   voiceKeyRequestSchema,
   voiceStreamRequestSchema,
@@ -250,6 +253,15 @@ function agentRoute(server: ServerState, call: RouteCall): Response {
   );
 }
 
+function followRoute(server: ServerState, call: RouteCall): Response {
+  if (call.method === "POST") {
+    const { isFast } = followModeSchema.parse(call.body);
+    server.follow = { ...server.follow, isFast };
+    return Response.json({ isFast });
+  }
+  return Response.json(server.follow);
+}
+
 type RouteHandler = (
   server: ServerState,
   call: RouteCall
@@ -260,7 +272,7 @@ const ROUTES = new Map<string, RouteHandler>([
   [ENDPOINTS.voiceAgent, agentRoute],
   [ENDPOINTS.voiceAnalysis, analysisRoute],
   [ENDPOINTS.voiceFigure, figureRoute],
-  [ENDPOINTS.voiceFollow, (server) => Response.json(server.follow)],
+  [ENDPOINTS.voiceFollow, followRoute],
   [ENDPOINTS.voiceHistory, historyRoute],
   [ENDPOINTS.voiceKey, keyRoute],
   [ENDPOINTS.voiceSession, sessionRoute],
@@ -351,7 +363,7 @@ function serverState(): ServerState {
     failTranscriptsWith: (error) => {
       server.transcriptError = error;
     },
-    follow: { cards: {}, seenAt: null },
+    follow: { cards: {}, isFast: false, isFollowing: false },
     goDown: () => {
       server.isDown = true;
     },

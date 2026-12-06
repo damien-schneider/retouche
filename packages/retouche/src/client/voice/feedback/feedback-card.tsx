@@ -41,7 +41,7 @@ export function CopyButton({
   copier: ReviewCopy;
   label: string;
   request: Omit<CopyRequest, "anchor">;
-  variant?: "icon" | "link";
+  variant?: "icon";
 }) {
   const state = copier.stateOf(request.key);
   const face = state === "working" ? null : state;

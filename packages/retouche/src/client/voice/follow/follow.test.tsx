@@ -27,13 +27,13 @@ import {
 import { CONTEXT_NAME } from "./follow-context";
 import { UNDO_ASKED_NAME } from "./follow-status";
 import {
-  COPY_MCP_NAME,
   COPY_PROMPT_NAME,
+  FAST_NAME,
   FOLLOW_GROUP_NAME,
   FOLLOWING_NAME,
-  MCP_PREVIEW_NAME,
   PREVIEW_NAME,
   PROMPT_PREVIEW_NAME,
+  WAITING_NAME,
 } from "./follow-tray";
 
 const route = setUpVoicePage();
@@ -71,7 +71,8 @@ const REVIEWED = voiceSession({
 
 const APPLIED_F1: VoiceFollow = {
   cards: { f1: { note: APPLIED_NOTE, state: "applied" } },
-  seenAt: null,
+  isFast: false,
+  isFollowing: false,
 };
 
 function VoicePlace() {
@@ -110,19 +111,13 @@ function cardTitled(title: string): HTMLElement {
 
 const FOLLOWING_LABEL = `${FOLLOW_GROUP_NAME}: ${FOLLOWING_NAME}`;
 
-async function openFollow(name = FOLLOW_GROUP_NAME): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name }));
-  await wait(50);
-}
-
 describe("following a session from the developer's coding agent", () => {
-  it("offers the prompt that runs the next command before recording", async () => {
+  it("offers the prompt that runs the next command before recording, then waits for the agent", async () => {
     const writeText = captureClipboard();
     await showPlace();
-    await openFollow();
 
     expect(screen.getByRole("button", { name: START_NAME })).toBeTruthy();
-    expect(screen.getByRole("button", { name: COPY_MCP_NAME })).toBeTruthy();
+    expect(screen.queryByText(WAITING_NAME)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
 
     await wait(50);
@@ -130,46 +125,77 @@ describe("following a session from the developer's coding agent", () => {
     expect(writeText).toHaveBeenCalledWith(
       expect.stringContaining("node retouche next --project app")
     );
+    expect(screen.getByText(WAITING_NAME)).toBeTruthy();
   });
 
-  it("previews exactly what each copy button copies", async () => {
+  it("previews exactly what Copy prompt copies", async () => {
     const writeText = captureClipboard();
     await showPlace();
-    await openFollow();
     fireEvent.click(screen.getByText(PREVIEW_NAME));
 
-    const pairs = [
-      [COPY_PROMPT_NAME, PROMPT_PREVIEW_NAME],
-      [COPY_MCP_NAME, MCP_PREVIEW_NAME],
-    ] as const;
-    for (const [copy, preview] of pairs) {
-      fireEvent.click(screen.getByRole("button", { name: copy }));
-      await wait(50);
-      expect(writeText).toHaveBeenLastCalledWith(
-        screen.getByLabelText(preview).textContent
-      );
-    }
+    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await wait(50);
+
+    expect(writeText).toHaveBeenLastCalledWith(
+      screen.getByLabelText(PROMPT_PREVIEW_NAME).textContent
+    );
   });
 
   it("marks the agent as following once it called in, and stops offering the prompt", async () => {
     await showPlace();
+    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
 
-    route.server().follow = { cards: {}, seenAt: Date.now() };
+    route.server().follow = { cards: {}, isFast: false, isFollowing: true };
     await wait(2100);
-    await openFollow(FOLLOWING_LABEL);
 
     expect(screen.getByText(FOLLOWING_NAME)).toBeTruthy();
+    expect(screen.queryByText(WAITING_NAME)).toBeNull();
     expect(screen.queryByRole("button", { name: COPY_PROMPT_NAME })).toBeNull();
   });
+});
 
-  it("keeps counting an agent as following while it works on a card", async () => {
+describe("showing whether the agent still follows", () => {
+  it("offers the prompt again once the agent is gone", async () => {
+    route.server().follow = { cards: {}, isFast: false, isFollowing: true };
+    await showPlace();
+
+    route.server().follow = { cards: {}, isFast: false, isFollowing: false };
+    await wait(2100);
+
+    expect(screen.queryByText(FOLLOWING_NAME)).toBeNull();
+    expect(screen.getByRole("button", { name: COPY_PROMPT_NAME })).toBeTruthy();
+  });
+
+  it("shows the following agent in the head while a session runs", async () => {
     route.server().follow = {
       cards: { f1: { note: null, state: "working" } },
-      seenAt: Date.now() - 600_000,
+      isFast: false,
+      isFollowing: true,
     };
-    await showPlace(voiceSession({ feedback: [voiceFeedback("f1")] }));
+    await showPlace(
+      voiceSession({
+        feedback: [voiceFeedback("f1")],
+        passages: [voicePassage("p1")],
+      })
+    );
 
     expect(screen.getByRole("button", { name: FOLLOWING_LABEL })).toBeTruthy();
+  });
+});
+
+describe("choosing what the following agent gets", () => {
+  it("switches the agent to fast mode", async () => {
+    route.server().follow = { cards: {}, isFast: false, isFollowing: true };
+    await showPlace();
+    fireEvent.click(screen.getByRole("button", { name: FAST_NAME }));
+    await wait(2100);
+
+    expect(route.server().follow.isFast).toBeTruthy();
+    expect(
+      screen
+        .getByRole("button", { name: FAST_NAME })
+        .getAttribute("aria-pressed")
+    ).toBe("true");
   });
 });
 
@@ -179,7 +205,6 @@ describe("adding context for the agent to the prompt", () => {
   it("copies what the developer adds, and keeps it for the next session", async () => {
     const writeText = captureClipboard();
     await showPlace();
-    await openFollow();
     fireEvent.change(screen.getByRole("textbox", { name: CONTEXT_NAME }), {
       target: { value: CONTEXT },
     });
@@ -192,7 +217,6 @@ describe("adding context for the agent to the prompt", () => {
 
     cleanup();
     await showPlace();
-    await openFollow();
 
     expect(screen.getByRole("textbox", { name: CONTEXT_NAME })).toHaveProperty(
       "value",
@@ -203,7 +227,6 @@ describe("adding context for the agent to the prompt", () => {
   it("copies the prompt alone while nothing is added", async () => {
     const writeText = captureClipboard();
     await showPlace();
-    await openFollow();
     fireEvent.click(screen.getByText(PREVIEW_NAME));
     const alone = screen.getByLabelText(PROMPT_PREVIEW_NAME).textContent;
 

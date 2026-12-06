@@ -4,12 +4,10 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { captureClipboard } from "../../../testing/layer-page";
 import { VoiceHarness } from "../testing/voice-harness";
 import {
   fakeVoice,
@@ -18,7 +16,7 @@ import {
   voiceSession,
 } from "../voice-fixture";
 import { RETRY_NAME } from "../voice-problem";
-import { COPY_INSTRUCTIONS_NAME, NEXT_RUN_NAME } from "./next-run";
+import { NEXT_RUN_NAME } from "./next-run";
 
 afterEach(cleanup);
 
@@ -100,24 +98,6 @@ describe("what the next analysis run sends", () => {
       await answer.promise;
     });
     expect(nextRun().getAttribute("aria-busy")).toBe("false");
-  });
-});
-
-describe("copying what the next run sends", () => {
-  it("copies the instructions exactly as the run sends them", async () => {
-    const writeText = captureClipboard();
-    const fake = fakeVoice({ session: spoken });
-    fake.actions.preview.mockResolvedValue(sent);
-    render(<VoiceHarness voice={fake.voice} />);
-
-    await open();
-    fireEvent.click(
-      within(nextRun()).getByRole("button", { name: COPY_INSTRUCTIONS_NAME })
-    );
-
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(sent.system);
-    });
   });
 });
 

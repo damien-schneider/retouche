@@ -147,17 +147,21 @@ export interface ListeningActions {
   ) => Promise<string | null>;
 }
 
-export interface VoiceActions extends ListeningActions {
+export interface PanelActions extends ListeningActions {
+  newSession: () => void;
+  openSession: (id: string) => Promise<SessionLoad>;
+  setFollowFast: (isFast: boolean) => void;
+  setPreferences: (next: Partial<VoicePreferences>) => void;
+}
+
+export interface VoiceActions extends PanelActions {
   analyze: () => void;
   dismiss: (feedbackId: string) => void;
   loadShot: (shotId: string) => Promise<string | null>;
-  newSession: () => void;
-  openSession: (id: string) => Promise<SessionLoad>;
   pause: () => void;
   preview: (images: number) => Promise<VoiceAnalysisPreview>;
   resume: () => void;
   retrySync: () => void;
-  setPreferences: (next: Partial<VoicePreferences>) => void;
   start: () => void;
   stop: () => void;
   undo: (feedbackId: string) => void;
@@ -172,10 +176,7 @@ export interface VoiceListeningOffer {
   transcribers: readonly ListedTranscriber[];
 }
 
-export interface FollowView {
-  cards: VoiceFollow["cards"];
-  isFollowing: boolean;
-}
+export type FollowView = VoiceFollow;
 
 export interface Voice extends VoiceListeningOffer {
   actions: VoiceActions;

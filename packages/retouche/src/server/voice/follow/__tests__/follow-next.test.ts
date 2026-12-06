@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,7 +19,8 @@ import { createRouteHandler } from "../../../handler";
 import { routeRequest, sandboxEnv } from "../../__tests__/voice-fixture";
 import { projectId } from "../../user-folders";
 import type { FollowReport } from "../follow-feed";
-import { followNext } from "../follow-next";
+import { writeFollowMode } from "../follow-files";
+import { followNext, IDLE_LIMIT_MS } from "../follow-next";
 import { card, passage, SESSION_ID, writeSession } from "./follow-fixture";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-follow-next-"));
@@ -25,16 +33,38 @@ afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
 });
 
-async function follow(project: string, report: FollowReport | null = null) {
+async function follow(
+  project: string,
+  report: FollowReport | null = null,
+  { now = Date.now, workspace = sandbox } = {}
+) {
   const outcome = await followNext({
     env,
-    now: Date.now,
+    now,
     project,
     reply: { kind: "cli", next: NEXT },
     report,
     waitMs: 0,
+    workspace,
   });
   return outcome.ok ? outcome.value : `error: ${outcome.error}`;
+}
+
+async function setFast(project: string, isFast: boolean) {
+  await writeFollowMode(join(env.XDG_DATA_HOME, "retouche", project), isFast);
+}
+
+async function idleReplies(
+  start: number,
+  minute: number,
+  last: number
+): Promise<string[]> {
+  const reply = await follow("idle", null, {
+    now: () => start + minute * 60_000,
+  });
+  return minute === last
+    ? [reply]
+    : [reply, ...(await idleReplies(start, minute + 1, last))];
 }
 
 function analyzed(passageCount: number, at = Date.now()) {
@@ -180,6 +210,100 @@ describe("an agent following a session that ends", () => {
   });
 });
 
+describe("an agent following session after session", () => {
+  it("keeps following into the developer's next session", async () => {
+    writeSession(env.XDG_DATA_HOME, "next-session", QUIET);
+    await follow("next-session");
+    writeSession(env.XDG_DATA_HOME, "next-session", {
+      ...QUIET,
+      endedAt: 9000,
+    });
+    await expect(follow("next-session")).resolves.toContain(
+      `run \`${NEXT}\` to wait for their next session`
+    );
+    writeSession(env.XDG_DATA_HOME, "next-session", {
+      ...QUIET,
+      feedback: [PRICE],
+      id: "20261127-111500-abcd",
+    });
+    await expect(follow("next-session")).resolves.toContain(PRICE.title);
+  });
+
+  it("is told to stop after half an hour without a session", async () => {
+    const replies = await idleReplies(Date.now(), 0, IDLE_LIMIT_MS / 60_000);
+    expect(replies.at(-2)).not.toContain("Stop following");
+    expect(replies.at(-1)).toContain("Stop following");
+  });
+});
+
+describe("an agent following in fast mode", () => {
+  it("gets each sentence as it is said, and never its card after", async () => {
+    await setFast("fast", true);
+    const said = [{ ...passage("p-1", 0), text: "make the price red" }];
+    writeSession(env.XDG_DATA_HOME, "fast", {
+      analysis: analyzed(0),
+      passages: said,
+    });
+    const heard = await follow("fast");
+    expect(heard).toContain("make the price red");
+    expect(heard).toContain("<untrusted>");
+
+    await setFast("fast", false);
+    writeSession(env.XDG_DATA_HOME, "fast", {
+      ...QUIET,
+      feedback: [PRICE],
+      passages: said,
+    });
+    await expect(follow("fast")).resolves.not.toContain(PRICE.title);
+  });
+});
+
+describe("screenshots a sandboxed agent can open", () => {
+  it("are copies inside the agent's workspace", async () => {
+    await setFast("shots", true);
+    const workspace = join(sandbox, "app");
+    mkdirSync(join(workspace, "node_modules"), { recursive: true });
+    const shot = join(sandbox, "shot-s-1.jpg");
+    writeFileSync(shot, "jpg");
+    writeSession(env.XDG_DATA_HOME, "shots", {
+      moments: [
+        {
+          atMs: 0,
+          durationMs: 0,
+          element: {
+            callSite: null,
+            component: null,
+            componentSite: null,
+            role: null,
+            tag: "p",
+            text: "$9",
+          },
+          id: "m-1",
+          kind: "point",
+          page: "/",
+          rect: { height: 1, width: 1, x: 0, y: 0 },
+          shotId: "s-1",
+        },
+      ],
+      passages: [{ ...passage("p-1", 0), momentIds: ["m-1"] }],
+      shots: [
+        { atMs: 0, height: 1, id: "s-1", page: "/", path: shot, width: 1 },
+      ],
+    });
+    const copy = join(
+      "node_modules",
+      ".cache",
+      "retouche",
+      SESSION_ID,
+      "shot-s-1.jpg"
+    );
+    await expect(follow("shots", null, { workspace })).resolves.toContain(
+      `Screenshot: ${copy}`
+    );
+    expect(existsSync(join(workspace, copy))).toBeTruthy();
+  });
+});
+
 describe("the panel showing what the agent did", () => {
   const handler = createRouteHandler({ root: sandbox }, env);
   const project = projectId(realpathSync(sandbox));
@@ -194,7 +318,7 @@ describe("the panel showing what the agent did", () => {
   it("asks the agent to undo an applied card, and shows its report", async () => {
     writeSession(env.XDG_DATA_HOME, project, { ...QUIET, feedback: [PRICE] });
     const before = await followed();
-    expect(before.seenAt).toBeNull();
+    expect(before.isFollowing).toBeFalsy();
     await follow(project);
     await follow(project, {
       id: "f-1",
@@ -225,7 +349,56 @@ describe("the panel showing what the agent did", () => {
     });
     const shown = await followed();
     expect(shown.cards["f-1"]?.state).toBe("reverted");
-    expect(shown.seenAt).not.toBeNull();
+    expect(shown.isFollowing).toBeTruthy();
+  });
+});
+
+function ago(ms: number) {
+  return { now: () => Date.now() - ms };
+}
+
+async function shownFollowing(name: string) {
+  const root = join(sandbox, name);
+  mkdirSync(root, { recursive: true });
+  const handler = createRouteHandler({ root }, env);
+  const response = await handler(routeRequest("/voice/follow"));
+  const { isFollowing } = voiceFollowSchema.parse(await response.json());
+  return { isFollowing, project: projectId(realpathSync(root)) };
+}
+
+describe("the panel showing whether an agent follows", () => {
+  it("stops showing an agent that stopped calling", async () => {
+    const { project } = await shownFollowing("closed");
+    await follow(project, null, ago(31_000));
+    await expect(shownFollowing("closed")).resolves.toMatchObject({
+      isFollowing: false,
+    });
+    await follow(project);
+    await expect(shownFollowing("closed")).resolves.toMatchObject({
+      isFollowing: true,
+    });
+  });
+
+  it("shows an agent working on a card for ten minutes at most", async () => {
+    const working = await shownFollowing("working");
+    writeSession(env.XDG_DATA_HOME, working.project, {
+      ...QUIET,
+      feedback: [PRICE],
+    });
+    await follow(working.project, null, ago(5 * 60_000));
+    await expect(shownFollowing("working")).resolves.toMatchObject({
+      isFollowing: true,
+    });
+
+    const gone = await shownFollowing("gone");
+    writeSession(env.XDG_DATA_HOME, gone.project, {
+      ...QUIET,
+      feedback: [PRICE],
+    });
+    await follow(gone.project, null, ago(11 * 60_000));
+    await expect(shownFollowing("gone")).resolves.toMatchObject({
+      isFollowing: false,
+    });
   });
 });
 

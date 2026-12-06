@@ -127,10 +127,10 @@ const followArgumentsSchema = z
   .default({});
 
 const TOOL_DESCRIPTION =
-  "Waits for the next feedback card of the Retouche voice session being recorded and returns it: what the developer said, the element they pointed at, its call site and a screenshot. Report the card you just handled in the same call with `report`. Returns an idle note when nothing came in yet: call it again.";
+  "Waits for what the developer says next in their Retouche voice session and returns it: a feedback card or, in fast mode, their own words, with the element they pointed at, its call site and a screenshot. Report the card you just handled in the same call with `report`. Returns an idle note when nothing came in yet: call it again.";
 
 const PROMPT_DESCRIPTION =
-  "Follow the Retouche voice session and apply each feedback card while the developer talks.";
+  "Follow the developer's Retouche voice sessions and make each change while they talk.";
 
 const FOLLOW_TOOL_ENTRY = {
   description: TOOL_DESCRIPTION,
@@ -195,6 +195,7 @@ async function callTool(
     reply: { kind: "mcp" },
     report: report ? { ...report, note: report.note ?? null } : null,
     waitMs: MCP_WAIT_MS,
+    workspace: process.cwd(),
   });
   return outcome.ok
     ? toolText(outcome.value, false)

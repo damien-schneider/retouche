@@ -1,4 +1,8 @@
-import type { VoiceFeedback, VoiceSession } from "../../../protocol";
+import type {
+  VoiceFeedback,
+  VoicePassage,
+  VoiceSession,
+} from "../../../protocol";
 import type { FollowOutcome } from "../../../voice/follow-cards";
 import { failure, type RouteOutcome } from "../../json-response";
 import type { FollowedCard, FollowFile, SentCard } from "./follow-files";
@@ -9,6 +13,7 @@ export type FollowEvent =
   | { card: VoiceFeedback; kind: "new" }
   | { before: SentCard; card: VoiceFeedback; kind: "revised" }
   | { before: SentCard; id: string; kind: "taken-back" | "undo" }
+  | { kind: "said"; passages: VoicePassage[] }
   | { kind: "ended" };
 
 export interface Delivery {
@@ -24,6 +29,7 @@ export interface FollowReport {
 
 interface FeedState {
   follow: FollowFile;
+  isFast: boolean;
   now: number;
   session: VoiceSession;
 }
@@ -115,12 +121,20 @@ function revisedDelivery(state: FeedState): Delivery | null {
   };
 }
 
+function isHeard(follow: FollowFile, card: VoiceFeedback): boolean {
+  return (
+    card.passageIds.length > 0 &&
+    card.passageIds.every((id) => follow.said.includes(id))
+  );
+}
+
 function newDelivery(state: FeedState): Delivery | null {
   const { follow, now, session } = state;
   const card = session.feedback.find(
     (item) =>
       follow.cards[item.id] === undefined &&
       !session.undoAsked.includes(item.id) &&
+      !isHeard(follow, item) &&
       isSettled(state, item)
   );
   if (card === undefined) {
@@ -138,10 +152,39 @@ function newDelivery(state: FeedState): Delivery | null {
   };
 }
 
-function endedDelivery({ follow, now, session }: FeedState): Delivery | null {
+function cardPassages({ follow, session }: FeedState): Set<string> {
+  return new Set(
+    session.feedback
+      .filter(({ id }) => follow.cards[id] !== undefined)
+      .flatMap(({ passageIds }) => passageIds)
+  );
+}
+
+function saidDelivery(state: FeedState): Delivery | null {
+  const { follow, session } = state;
+  const handed = cardPassages(state);
+  const passages = session.passages.filter(
+    ({ id }) => !follow.said.includes(id) && !handed.has(id)
+  );
+  if (passages.length === 0) {
+    return null;
+  }
+  return {
+    event: { kind: "said", passages },
+    follow: {
+      ...follow,
+      said: [...follow.said, ...passages.map(({ id }) => id)],
+    },
+  };
+}
+
+function endedDelivery(state: FeedState): Delivery | null {
+  const { follow, isFast, now, session } = state;
   const { analysis, endedAt, passages } = session;
   const isWritten =
-    analysis.passageCount >= passages.length || analysis.error !== null;
+    isFast ||
+    analysis.passageCount >= passages.length ||
+    analysis.error !== null;
   if (endedAt === null || follow.closedAt !== null || !isWritten) {
     return null;
   }
@@ -149,16 +192,17 @@ function endedDelivery({ follow, now, session }: FeedState): Delivery | null {
 }
 
 export function nextDelivery(state: FeedState): Delivery | null {
+  const handed = state.isFast ? saidDelivery(state) : newDelivery(state);
   return (
     undoDelivery(state) ??
     revisedDelivery(state) ??
-    newDelivery(state) ??
+    handed ??
     endedDelivery(state)
   );
 }
 
 export function applyReport(
-  state: FeedState,
+  state: Omit<FeedState, "isFast">,
   report: FollowReport
 ): RouteOutcome<FollowFile> {
   const known = state.follow.cards[report.id];

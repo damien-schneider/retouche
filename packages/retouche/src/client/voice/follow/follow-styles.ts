@@ -1,4 +1,4 @@
-import { HOVER_CAPABLE } from "../../styles/tokens";
+import { REDUCED_MOTION } from "../../styles/tokens";
 
 export const FOLLOW_STYLES = `
 .dt-voice-follow {
@@ -6,7 +6,6 @@ export const FOLLOW_STYLES = `
 }
 .dt-voice-follow > * { flex-shrink: 0; }
 .dt-voice-follow-lead { margin: 0; color: var(--rt-text-muted); text-wrap: pretty; }
-.dt-voice-follow-field { display: flex; flex-direction: column; gap: 4px; }
 .dt-voice-follow-context {
   min-height: 36px; max-height: 140px; padding: 8px 10px; border: 0; border-radius: var(--rt-radius-row); resize: none;
   field-sizing: content; background: var(--rt-bg-subtle); color: var(--rt-text); font: inherit; line-height: 18px;
@@ -21,21 +20,17 @@ export const FOLLOW_STYLES = `
   background: var(--rt-bg-subtle); color: var(--rt-text); font: 11.5px/17px var(--rt-font-mono);
   white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--rt-border) transparent;
 }
-.dt-voice-follow-pre { position: relative; }
-.dt-voice-follow-pre > .dt-voice-copy {
-  position: absolute; top: 4px; right: 4px; border-radius: calc(var(--rt-radius-row) - 4px);
+.dt-voice-follow:is([data-state="following"], [data-state="waiting"]) { flex-direction: row; align-items: center; gap: 8px; min-height: var(--hit); color: var(--rt-text-muted); }
+.dt-voice-follow-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rt-added); }
+[data-state="waiting"] > .dt-voice-follow-dot { background: var(--rt-text-faint); animation: dt-follow-wait 1.4s var(--rt-ease) infinite alternate; }
+@keyframes dt-follow-wait { to { opacity: .3; } }
+@media ${REDUCED_MOTION} { [data-state="waiting"] > .dt-voice-follow-dot { animation: none; } }
+.dt-voice-follow-section {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--rt-radius-card);
   background: var(--rt-card); box-shadow: var(--rt-card-ring);
 }
-.dt-voice-follow[data-state="following"] { flex-direction: row; align-items: center; gap: 8px; min-height: var(--hit); color: var(--rt-text-muted); }
-.dt-voice-follow-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rt-added); }
-.dt-voice-copy[data-variant="link"] { padding: 0 6px; color: var(--rt-accent-ink); }
-.dt-voice-copy[data-variant="link"] > :first-child svg { display: none; }
 .dt-voice-follow-state { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 0; color: var(--rt-text-muted); font-size: 12px; text-wrap: pretty; transition: color 140ms var(--rt-ease); }
 .dt-voice-follow-state > :first-child { font-weight: 500; }
 .dt-voice-follow-state[data-state="applied"] > :first-child { color: var(--rt-added); }
 .dt-voice-follow-note { color: var(--rt-text); }
-${HOVER_CAPABLE} {
-  .dt-voice-follow-pre > .dt-voice-copy { opacity: 0; transition: opacity 120ms var(--rt-ease), background-color 120ms var(--rt-ease); }
-  .dt-voice-follow-pre:is(:hover, :focus-within) > .dt-voice-copy { opacity: 1; }
-}
 `;

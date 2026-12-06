@@ -43,7 +43,7 @@ import {
   createAnalyzer,
   previewAnalysis,
 } from "./analysis/voice-analysis";
-import { followSetup, getFollow } from "./follow/follow-route";
+import { followSetup, getFollow, postFollowMode } from "./follow/follow-route";
 import { getHistory, postHistory } from "./history/history-route";
 import {
   findShot,
@@ -272,6 +272,20 @@ function agentRoutes(
   };
 }
 
+function followRoutes(
+  { env, root }: Pick<VoiceContext, "env" | "root">,
+  store: SessionStore
+): Record<(typeof ENDPOINTS)["voiceFollow"], EndpointRoutes> {
+  return {
+    [ENDPOINTS.voiceFollow]: {
+      GET: async (request) =>
+        jsonResponse(await getFollow({ env, root: root(), store }, request)),
+      POST: async (request) =>
+        outcomeResponse(await postFollowMode({ env, root: root() }, request)),
+    },
+  };
+}
+
 function transcriptionRoutes(
   transcription: TranscriberSetting
 ): Record<
@@ -328,15 +342,10 @@ export function createVoiceRoutes(context: VoiceContext): VoiceRoutes {
   const routes: Record<VoiceEndpoint, EndpointRoutes> = {
     ...transcriptionRoutes(transcription),
     ...agentRoutes(agents, { analyze, store }),
+    ...followRoutes(context, store),
     [ENDPOINTS.voiceFigure]: {
       POST: async (request) =>
         outcomeResponse(await postFigure(store, request)),
-    },
-    [ENDPOINTS.voiceFollow]: {
-      GET: async (request) =>
-        jsonResponse(
-          await getFollow({ env, root: context.root(), store }, request)
-        ),
     },
     [ENDPOINTS.voiceHistory]: {
       GET: async () => jsonResponse(await getHistory(store)),

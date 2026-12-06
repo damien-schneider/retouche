@@ -7,17 +7,22 @@ import { NO_FOLDER, readSessionFile } from "../session-store";
 import { projectFolder } from "../user-folders";
 import { applyReport, type FollowReport, nextDelivery } from "./follow-feed";
 import {
+  BEAT_MS,
   EMPTY_FOLLOW,
+  type Follower,
   followedSession,
   readFollow,
   readFollower,
+  readFollowMode,
   writeFollow,
   writeFollower,
 } from "./follow-files";
-import { eventText, type FollowReply, idleText } from "./follow-text";
+import { withWorkspaceShots } from "./follow-shots";
+import { eventText, type FollowReply, idleText, restText } from "./follow-text";
 
 const POLL_MS = 1000;
-const BEAT_MS = 10_000;
+const REJOIN_MS = 5 * 60_000;
+export const IDLE_LIMIT_MS = 30 * 60_000;
 
 export interface FollowCall {
   env: RouteEnv;
@@ -26,6 +31,7 @@ export interface FollowCall {
   reply: FollowReply;
   report: FollowReport | null;
   waitMs: number;
+  workspace: string;
 }
 
 interface Turn {
@@ -34,12 +40,32 @@ interface Turn {
   heardAt: number;
 }
 
-async function beat(folder: string, now: number): Promise<void> {
-  const follower = await readFollower(folder);
-  await writeFollower(folder, {
+function idleSince(
+  follower: Follower | null,
+  isRecording: boolean,
+  now: number
+): number | null {
+  if (isRecording) {
+    return null;
+  }
+  const isBack = follower === null || now - follower.seenAt >= REJOIN_MS;
+  return isBack ? now : (follower.idleSince ?? now);
+}
+
+async function beat(folder: string, now: number): Promise<Follower> {
+  const [follower, session] = await Promise.all([
+    readFollower(folder),
+    followedSession(folder),
+  ]);
+  const next = {
+    handedAt: null,
+    idleSince: idleSince(follower, session !== null, now),
+    isInCall: true,
     seenAt: now,
     session: follower?.session ?? null,
-  });
+  };
+  await writeFollower(folder, next);
+  return next;
 }
 
 async function recordReport(
@@ -82,7 +108,8 @@ async function deliver(call: FollowCall, folder: string): Promise<Look> {
       ? { ...(stored ?? EMPTY_FOLLOW), closedAt: null }
       : stored;
   const now = call.now();
-  const delivery = nextDelivery({ follow: reopened, now, session });
+  const isFast = await readFollowMode(folder);
+  const delivery = nextDelivery({ follow: reopened, isFast, now, session });
   const follow = delivery?.follow ?? reopened;
   if (follow !== stored) {
     await writeFollow(session.folder, follow);
@@ -90,8 +117,15 @@ async function deliver(call: FollowCall, folder: string): Promise<Look> {
   if (delivery === null) {
     return { isRecording: true, text: null };
   }
-  await writeFollower(folder, { seenAt: now, session: session.id });
-  const text = eventText(delivery.event, session, call.reply);
+  await writeFollower(folder, {
+    handedAt: now,
+    idleSince: null,
+    isInCall: true,
+    seenAt: now,
+    session: session.id,
+  });
+  const shown = await withWorkspaceShots(session, call.workspace);
+  const text = eventText(delivery.event, shown, call.reply);
   return { isRecording: true, text };
 }
 
@@ -115,6 +149,13 @@ async function waitForEvent(call: FollowCall, turn: Turn): Promise<string> {
   });
 }
 
+async function endCall(folder: string, now: number): Promise<void> {
+  const follower = await readFollower(folder);
+  if (follower !== null) {
+    await writeFollower(folder, { ...follower, isInCall: false, seenAt: now });
+  }
+}
+
 export async function followNext(
   call: FollowCall
 ): Promise<RouteOutcome<string>> {
@@ -129,12 +170,17 @@ export async function followNext(
   if (recorded?.ok === false) {
     return recorded;
   }
-  const deadline = call.now() + call.waitMs;
-  const text = await waitForEvent(call, {
-    deadline,
-    folder,
-    heardAt: -BEAT_MS,
-  });
+  const now = call.now();
+  const { idleSince: idleFrom } = await beat(folder, now);
+  const text =
+    idleFrom !== null && now - idleFrom >= IDLE_LIMIT_MS
+      ? restText(IDLE_LIMIT_MS / 60_000)
+      : await waitForEvent(call, {
+          deadline: now + call.waitMs,
+          folder,
+          heardAt: now,
+        });
+  await endCall(folder, call.now());
   const value = recorded === null ? text : `${recorded.value}\n\n${text}`;
   return { ok: true, value };
 }

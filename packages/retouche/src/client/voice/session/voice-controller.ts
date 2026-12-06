@@ -4,7 +4,7 @@ import { VoiceRecorder } from "../record/voice-recorder";
 import type {
   CaptureProblem,
   HaltedPhase,
-  ListeningActions,
+  PanelActions,
   VoiceActions,
   VoicePreferences,
 } from "../voice";
@@ -27,10 +27,7 @@ export interface VoiceSettings {
   preferences: VoicePreferences;
 }
 
-export type ControllerActions = Omit<
-  VoiceActions,
-  keyof ListeningActions | "newSession" | "openSession" | "setPreferences"
->;
+export type ControllerActions = Omit<VoiceActions, keyof PanelActions>;
 
 export class VoiceController {
   readonly recorder: VoiceRecorder;

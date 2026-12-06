@@ -2,15 +2,12 @@ import { useEffect } from "react";
 
 import type { VoiceAnalysisPreview } from "../../../../protocol";
 import { AlertIcon, RetryIcon } from "../../../shell/icons";
-import { type ReviewCopy, useReviewCopy } from "../../feedback/use-review-copy";
 import { PreviewText } from "../../follow/follow-tray";
 import type { Voice } from "../../voice";
 import { RETRY_NAME } from "../voice-problem";
 import { type NextRunAnswer, useNextRun } from "./use-next-run";
 
 export const NEXT_RUN_NAME = "What the next run sends";
-export const COPY_INSTRUCTIONS_NAME = "Copy the instructions";
-export const COPY_MATERIAL_NAME = "Copy the session text";
 
 const COUNT = new Intl.NumberFormat();
 
@@ -47,11 +44,9 @@ function SentShot({
 }
 
 function SentPreview({
-  copier,
   preview,
   voice,
 }: {
-  copier: ReviewCopy;
   preview: VoiceAnalysisPreview;
   voice: Voice;
 }) {
@@ -71,29 +66,19 @@ function SentPreview({
           ))}
         </ul>
       )}
-      <PreviewText
-        copy={{ copier, label: COPY_INSTRUCTIONS_NAME }}
-        label="Instructions"
-        text={system}
-      />
-      <PreviewText
-        copy={{ copier, label: COPY_MATERIAL_NAME }}
-        label="Session"
-        text={material}
-      />
+      <PreviewText label="Instructions for writing cards" text={system} />
+      <PreviewText label="Session" text={material} />
     </>
   );
 }
 
 function SentBody({
   answer,
-  copier,
   isBusy,
   onRetry,
   voice,
 }: {
   answer: NextRunAnswer | null;
-  copier: ReviewCopy;
   isBusy: boolean;
   onRetry: () => void;
   voice: Voice;
@@ -118,7 +103,7 @@ function SentBody({
   if (answer.preview.passages === 0) {
     return <p className="dt-voice-note">Nothing to send yet.</p>;
   }
-  return <SentPreview copier={copier} preview={answer.preview} voice={voice} />;
+  return <SentPreview preview={answer.preview} voice={voice} />;
 }
 
 export function hasNextRun({ agents, analysis, session }: Voice): boolean {
@@ -133,7 +118,6 @@ export function hasNextRun({ agents, analysis, session }: Voice): boolean {
 
 export function NextRunTray({ voice }: { voice: Voice }) {
   const { answer, isBusy, ref, retry } = useNextRun(voice);
-  const copier = useReviewCopy(voice);
   return (
     <section
       aria-busy={isBusy}
@@ -142,13 +126,7 @@ export function NextRunTray({ voice }: { voice: Voice }) {
       data-busy={isBusy}
       ref={ref}
     >
-      <SentBody
-        answer={answer}
-        copier={copier}
-        isBusy={isBusy}
-        onRetry={retry}
-        voice={voice}
-      />
+      <SentBody answer={answer} isBusy={isBusy} onRetry={retry} voice={voice} />
     </section>
   );
 }

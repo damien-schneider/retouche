@@ -83,6 +83,7 @@ function fakeActions(): FakeActions {
     resume: vi.fn<VoiceActions["resume"]>(),
     retrySync: vi.fn<VoiceActions["retrySync"]>(),
     saveKey: vi.fn<VoiceActions["saveKey"]>().mockResolvedValue(null),
+    setFollowFast: vi.fn<VoiceActions["setFollowFast"]>(),
     setPreferences: vi.fn<VoiceActions["setPreferences"]>(),
     start: vi.fn<VoiceActions["start"]>(),
     stop: vi.fn<VoiceActions["stop"]>(),

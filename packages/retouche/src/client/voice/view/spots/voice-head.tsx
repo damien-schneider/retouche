@@ -10,6 +10,7 @@ import { PHASE_TRAITS, type Voice } from "../../voice";
 import { dayAndTime, useNow } from "../history/time-ago";
 import { hasNextRun, NEXT_RUN_NAME, NextRunTray } from "../sent/next-run";
 import { NEW_SESSION_NAME } from "../session-actions";
+import { showsStart } from "../start/voice-start";
 import { HeadTool } from "./head-tool";
 
 export const SESSIONS_NAME = "Sessions";
@@ -77,7 +78,7 @@ export function VoiceHeadTools({
           <NextRunTray voice={voice} />
         </HeadTool>
       )}
-      {follow !== null && (
+      {follow !== null && !showsStart(voice) && (
         <HeadTool
           icon={<LinkIcon />}
           name={FOLLOW_GROUP_NAME}

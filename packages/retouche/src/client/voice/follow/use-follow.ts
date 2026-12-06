@@ -1,30 +1,35 @@
-import { useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
 import { ENDPOINTS } from "../../../protocol";
-import { voiceFollowSchema } from "../../../voice/follow-cards";
+import {
+  followModeSchema,
+  voiceFollowSchema,
+} from "../../../voice/follow-cards";
 import { callDevRoute } from "../../route/dev-route";
 import type { FollowView } from "../voice";
 
 const POLL_EVERY_MS = 2000;
-const FOLLOWING_MS = 120_000;
 
-interface FollowAnswer {
-  cards: FollowView["cards"];
-  isSeen: boolean;
+interface FollowAnswer extends FollowView {
   session: string;
 }
 
-export const UNFOLLOWED: FollowView = { cards: {}, isFollowing: false };
+interface Follow {
+  followed: FollowView;
+  setFast: (isFast: boolean) => void;
+}
 
-export function useFollow({
-  isOffered,
-  session,
-}: {
-  isOffered: boolean;
-  session: string;
-}): FollowView {
+export const UNFOLLOWED: FollowView = {
+  cards: {},
+  isFast: false,
+  isFollowing: false,
+};
+
+function usePolledFollow(
+  isOffered: boolean,
+  session: string
+): [FollowAnswer | null, Dispatch<SetStateAction<FollowAnswer | null>>] {
   const [answer, setAnswer] = useState<FollowAnswer | null>(null);
-
   useEffect(() => {
     if (!isOffered) {
       return;
@@ -40,9 +45,7 @@ export function useFollow({
       if (follow === null || aborter.signal.aborted) {
         return;
       }
-      const { cards, seenAt } = follow;
-      const isSeen = seenAt !== null && Date.now() - seenAt < FOLLOWING_MS;
-      setAnswer({ cards, isSeen, session });
+      setAnswer({ ...follow, session });
     };
     void poll();
     const timer = window.setInterval(() => {
@@ -53,13 +56,37 @@ export function useFollow({
       window.clearInterval(timer);
     };
   }, [isOffered, session]);
+  return [answer, setAnswer];
+}
 
-  if (!isOffered || answer === null) {
-    return UNFOLLOWED;
+async function saveFollowMode(isFast: boolean): Promise<void> {
+  try {
+    await callDevRoute({
+      body: { isFast },
+      endpoint: ENDPOINTS.voiceFollow,
+      schema: followModeSchema,
+    });
+  } catch {
+    // The next poll shows the mode the server kept.
   }
+}
+
+export function useFollow({
+  isOffered,
+  session,
+}: {
+  isOffered: boolean;
+  session: string;
+}): Follow {
+  const [answer, setAnswer] = usePolledFollow(isOffered, session);
+  const setFast = (isFast: boolean) => {
+    setAnswer((current) => current && { ...current, isFast });
+    void saveFollowMode(isFast);
+  };
+  if (!isOffered || answer === null) {
+    return { followed: UNFOLLOWED, setFast };
+  }
+  const { isFast, isFollowing } = answer;
   const cards = answer.session === session ? answer.cards : {};
-  const isWorking = Object.values(cards).some(
-    ({ state }) => state === "working"
-  );
-  return { cards, isFollowing: answer.isSeen || isWorking };
+  return { followed: { cards, isFast, isFollowing }, setFast };
 }

@@ -15,9 +15,14 @@ export const followCardSchema = z.object({
   state: z.enum(FOLLOW_STATES),
 });
 
+export const followModeSchema = z.object({ isFast: z.boolean() });
+
+export type FollowMode = z.infer<typeof followModeSchema>;
+
 export const voiceFollowSchema = z.object({
   cards: z.record(voiceIdSchema, followCardSchema),
-  seenAt: z.number().nullable(),
+  isFast: z.boolean(),
+  isFollowing: z.boolean(),
 });
 
 export type VoiceFollow = z.infer<typeof voiceFollowSchema>;

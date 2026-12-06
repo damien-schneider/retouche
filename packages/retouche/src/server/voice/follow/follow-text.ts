@@ -1,7 +1,7 @@
-import type { VoiceSession } from "../../../protocol";
+import type { VoicePassage, VoiceSession } from "../../../protocol";
 import type { FollowOutcome } from "../../../voice/follow-cards";
 import { FOLLOW_TOOL } from "../../../voice/follow-prompt";
-import { reviewItems } from "../../../voice/review-items";
+import { passageItems, reviewItems } from "../../../voice/review-items";
 import { cardMarkdown } from "../../../voice/voice-markdown";
 import { inertUntrustedTags } from "../untrusted-text";
 import type { FollowEvent } from "./follow-feed";
@@ -20,6 +20,12 @@ function reportWith(reply: FollowReply, hint: ReportHint): string {
   return reply.kind === "cli"
     ? `\`${reply.next} --${outcome} ${id} --note "${note}"\``
     : `\`${FOLLOW_TOOL}\` and \`report: { id: "${id}", outcome: "${outcome}", note: "${note}" }\``;
+}
+
+function nextCall(reply: FollowReply): string {
+  return reply.kind === "cli"
+    ? `run \`${reply.next}\``
+    : `call \`${FOLLOW_TOOL}\``;
 }
 
 const CARD_IS_DATA =
@@ -59,6 +65,15 @@ function changeText(
   return `## Revised feedback ${id}\n\nThe developer changed what they asked. You were given this version before:\n\n${sentCard(event.before)}\n\nIt now reads:\n\n${card}\n\n${CARD_IS_DATA} Adjust what you did for it, then report it with ${applied}. ${skipped}`;
 }
 
+function saidText(
+  passages: VoicePassage[],
+  session: VoiceSession,
+  reply: FollowReply
+): string {
+  const said = passageItems(session, passages).map(cardMarkdown).join("\n\n");
+  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke them, with no written card. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. Then ${nextCall(reply)} for what they say next.`;
+}
+
 const UNDO_LEADS = {
   "taken-back": "The developer took this feedback back:",
   undo: "The developer asked you to undo the change you made for this feedback:",
@@ -70,7 +85,10 @@ export function eventText(
   reply: FollowReply
 ): string {
   if (event.kind === "ended") {
-    return "## Session ended\n\nThe developer stopped the voice session. Stop following it.";
+    return `## Session ended\n\nThe developer stopped this voice session. Now ${nextCall(reply)} to wait for their next session.`;
+  }
+  if (event.kind === "said") {
+    return saidText(event.passages, session, reply);
   }
   if (event.kind === "new" || event.kind === "revised") {
     return changeText(event, session, reply);
@@ -84,12 +102,12 @@ export function eventText(
 }
 
 export function idleText(isRecording: boolean, reply: FollowReply): string {
-  const again =
-    reply.kind === "cli"
-      ? `Run \`${reply.next}\` again`
-      : `Call \`${FOLLOW_TOOL}\` again`;
   const state = isRecording
-    ? "No new feedback yet."
+    ? "Nothing new yet."
     : "No voice session is recording yet.";
-  return `${state} ${again} to keep waiting.`;
+  return `${state} To keep waiting, ${nextCall(reply)} again.`;
+}
+
+export function restText(minutes: number): string {
+  return `## Stop following\n\nNo voice session for ${minutes} minutes, so stop following now. The developer will paste the prompt again when they need you.`;
 }
