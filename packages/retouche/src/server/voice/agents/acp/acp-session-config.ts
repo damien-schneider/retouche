@@ -3,15 +3,16 @@ import {
   type ClientContext,
   methods,
   type NewSessionResponse,
+  type SetSessionConfigOptionResponse,
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
 
 import {
   AGENT_SETTING_CATEGORIES,
-  type AgentSetting,
+  type AgentChoices,
   type AgentSettingCategory,
-} from "../../../../voice/analysis-wire";
-import type { ChosenSettings } from "../agent-backend";
+} from "../../../../protocol";
+import type { AgentSetting } from "../../../../voice/analysis-wire";
 
 const READ_ONLY_MODE = /^(?:read[-_]?only|plan|ask)$/i;
 
@@ -85,29 +86,40 @@ interface Target {
 
 const SETTERS: Record<
   Setter,
-  (target: Target, change: { id: string; value: string }) => Promise<void>
+  (
+    target: Target,
+    change: { id: string; value: string }
+  ) => Promise<SessionOption[] | null>
 > = {
-  config: async ({ agent, sessionId }, { id, value }) => {
-    await agent.request(methods.agent.session.setConfigOption, {
-      configId: id,
-      sessionId,
-      value,
-    });
-  },
+  config: async ({ agent, sessionId }, { id, value }) =>
+    configOptions(
+      await agent.request(methods.agent.session.setConfigOption, {
+        configId: id,
+        sessionId,
+        value,
+      })
+    ),
   mode: async ({ agent, sessionId }, { value }) => {
     await agent.request(methods.agent.session.setMode, {
       modeId: value,
       sessionId,
     });
+    return null;
   },
   model: async ({ agent, sessionId }, { value }) => {
     await agent.request(SET_MODEL, { modelId: value, sessionId });
+    return null;
   },
 };
 
-function configOptions(response: NewSessionResponse): SessionOption[] {
+function configOptions(
+  response: NewSessionResponse | SetSessionConfigOptionResponse
+): SessionOption[] | null {
   const parsed = configOptionsSchema.safeParse(response);
-  return (parsed.success ? parsed.data.configOptions : []).flatMap((entry) => {
+  if (!parsed.success) {
+    return null;
+  }
+  return parsed.data.configOptions.flatMap((entry) => {
     const select = selectSchema.safeParse(entry);
     if (!select.success) {
       return [];
@@ -165,7 +177,7 @@ function legacyOptions(response: NewSessionResponse): SessionOption[] {
 }
 
 function sessionOptions(response: NewSessionResponse): SessionOption[] {
-  const configured = configOptions(response);
+  const configured = configOptions(response) ?? [];
   const legacy = legacyOptions(response).filter(
     (option) =>
       !configured.some(
@@ -175,78 +187,119 @@ function sessionOptions(response: NewSessionResponse): SessionOption[] {
   return [...configured, ...legacy];
 }
 
-function settingCategory(option: SessionOption): AgentSettingCategory | null {
-  return (
-    AGENT_SETTING_CATEGORIES.find((category) => category === option.category) ??
-    null
+function categoryOption(
+  options: SessionOption[],
+  category: AgentSettingCategory
+): SessionOption | undefined {
+  return options.find(
+    (option) => option.category === category && option.choices.length > 0
   );
 }
 
-export function agentSettings(response: NewSessionResponse): AgentSetting[] {
-  return sessionOptions(response).flatMap((option) => {
-    const category = settingCategory(option);
-    const { choices, id, name, value } = option;
-    return category === null || choices.length === 0
+function agentSettings(options: SessionOption[]): AgentSetting[] {
+  return AGENT_SETTING_CATEGORIES.flatMap((category) => {
+    const option = categoryOption(options, category);
+    return option === undefined
       ? []
-      : [{ category, id, name, options: choices, value }];
+      : [
+          {
+            category,
+            id: option.id,
+            name: option.name,
+            options: option.choices,
+            value: option.value,
+          },
+        ];
   });
 }
 
 async function setOption(
   target: Target,
-  option: SessionOption,
-  value: string
-): Promise<void> {
-  await SETTERS[option.setter](target, { id: option.id, value });
-  option.value = value;
+  options: SessionOption[],
+  change: { option: SessionOption; value: string }
+): Promise<SessionOption[]> {
+  const { option, value } = change;
+  const refreshed = await SETTERS[option.setter](target, {
+    id: option.id,
+    value,
+  });
+  const kept = options.map((candidate) =>
+    candidate === option ? { ...candidate, value } : candidate
+  );
+  return refreshed === null
+    ? kept
+    : [...refreshed, ...kept.filter(({ setter }) => setter !== "config")];
 }
+
+type Entered =
+  | { kind: "entered"; options: SessionOption[] }
+  | { available: string[]; kind: "unknown-mode" };
 
 async function enterMode(
   target: Target,
   options: SessionOption[],
   configured: string | undefined
-): Promise<string[] | null> {
+): Promise<Entered> {
   const modes = options.find((option) => option.category === "mode");
   const available = modes?.choices.map(({ value }) => value) ?? [];
   const wanted =
     configured ?? available.find((value) => READ_ONLY_MODE.test(value));
   if (modes === undefined || wanted === undefined) {
-    return configured === undefined ? null : available;
+    return configured === undefined
+      ? { kind: "entered", options }
+      : { available, kind: "unknown-mode" };
   }
   if (!available.includes(wanted)) {
-    return available;
+    return { available, kind: "unknown-mode" };
   }
-  if (configured !== undefined || modes.value !== wanted) {
-    await setOption(target, modes, wanted);
-  }
-  return null;
+  const isSet = configured === undefined && modes.value === wanted;
+  return {
+    kind: "entered",
+    options: isSet
+      ? options
+      : await setOption(target, options, { option: modes, value: wanted }),
+  };
 }
 
-async function applySettings(
+async function applyChoices(
   target: Target,
   options: SessionOption[],
-  chosen: ChosenSettings
-): Promise<void> {
-  for (const [id, value] of Object.entries(chosen)) {
-    const option = options.find(
-      (candidate) => candidate.id === id && settingCategory(candidate) !== null
-    );
-    const offered = option?.choices.some((choice) => choice.value === value);
-    if (option !== undefined && offered === true && option.value !== value) {
-      await setOption(target, option, value);
+  choices: AgentChoices
+): Promise<SessionOption[]> {
+  let current = options;
+  for (const category of AGENT_SETTING_CATEGORIES) {
+    const value = choices[category];
+    const option = categoryOption(current, category);
+    const isOffered =
+      option?.choices.some((choice) => choice.value === value) === true;
+    if (option !== undefined && isOffered && value !== undefined) {
+      current =
+        option.value === value
+          ? current
+          : await setOption(target, current, { option, value });
     }
   }
+  return current;
+}
+
+export function unknownMode(
+  name: string,
+  mode: string | undefined,
+  available: string[]
+): string {
+  const offered = available.length === 0 ? "none" : available.join(", ");
+  return `${name} has no mode "${mode ?? ""}". Modes it offers: ${offered}.`;
 }
 
 export interface SessionPreparation {
   agent: ClientContext;
+  choices: AgentChoices;
   mode: string | undefined;
   session: ActiveSession;
-  settings: ChosenSettings;
 }
 
 export type PreparedSession =
-  | { kind: "ready"; model: string | null }
+  | { kind: "ready"; model: string | null; settings: AgentSetting[] }
   | { available: string[]; kind: "unknown-mode" };
 
 export async function prepareSession(
@@ -254,15 +307,21 @@ export async function prepareSession(
 ): Promise<PreparedSession> {
   const { agent, session } = preparation;
   const target = { agent, sessionId: session.sessionId };
-  const options = sessionOptions(session.newSessionResponse);
-  const available = await enterMode(target, options, preparation.mode);
-  if (available !== null) {
-    return { available, kind: "unknown-mode" };
+  const entered = await enterMode(
+    target,
+    sessionOptions(session.newSessionResponse),
+    preparation.mode
+  );
+  if (entered.kind === "unknown-mode") {
+    return entered;
   }
-  await applySettings(target, options, preparation.settings);
-  const model = options.find((option) => option.category === "model")?.value;
+  const settings = agentSettings(
+    await applyChoices(target, entered.options, preparation.choices)
+  );
+  const model = settings.find(({ category }) => category === "model")?.value;
   return {
     kind: "ready",
     model: model === undefined || model === "" ? null : model,
+    settings,
   };
 }

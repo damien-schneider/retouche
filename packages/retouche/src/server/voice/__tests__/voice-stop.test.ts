@@ -42,6 +42,9 @@ function writeStubbornAgent(): string {
     `#!/usr/bin/env node
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+if (!process.argv.includes("--json-schema")) {
+  process.exit(1);
+}
 process.on("SIGTERM", () => {});
 const grandchild = spawn("sleep", ["60"], { stdio: ["ignore", "inherit", "inherit"] });
 fs.writeFileSync(${JSON.stringify(grandchildPid)}, String(grandchild.pid));

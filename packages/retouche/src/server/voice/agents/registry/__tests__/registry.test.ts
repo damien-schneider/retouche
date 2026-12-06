@@ -202,7 +202,6 @@ describe("registry agents not installed here", () => {
     expect(catalog).toStrictEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          adapterFor: null,
           id: "zed-agent",
           install: "npm install -g @fake-org/zed-agent",
           url: null,
@@ -212,8 +211,8 @@ describe("registry agents not installed here", () => {
           install: null,
           url: "https://binny.example",
         }),
-        expect.objectContaining({ adapterFor: "claude", id: "claude-acp" }),
-        expect.objectContaining({ adapterFor: "codex", id: "codex-acp" }),
+        expect.objectContaining({ id: "claude-acp" }),
+        expect.objectContaining({ id: "codex-acp" }),
       ])
     );
     const listed = catalog.map(({ id }) => id);

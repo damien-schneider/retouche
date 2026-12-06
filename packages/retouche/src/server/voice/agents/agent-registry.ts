@@ -14,7 +14,7 @@ import { agentIdOf, type ResolvedVoiceOptions } from "../voice-options";
 import { createAcpBackend } from "./acp/acp-backend";
 import type { AcpLaunch } from "./acp/acp-process";
 import { probeSettings } from "./acp/acp-settings";
-import type { AgentBackend } from "./agent-backend";
+import type { AgentBackend, SettingsReader } from "./agent-backend";
 import {
   agentOverride,
   findBuiltInAgent,
@@ -25,6 +25,7 @@ import { claudeCli } from "./cli/claude-cli";
 import { createCliBackend } from "./cli/cli-backend";
 import { codexCli } from "./cli/codex-cli";
 import { mastracodeCli } from "./cli/mastracode-cli";
+import { cliSettings } from "./cli/settings/cli-settings";
 import { signInState } from "./cli/sign-in-state";
 import type { DetectedLaunch } from "./registry/registry-detection";
 import { freeAgents, scanRegistry } from "./registry/registry-scan";
@@ -36,6 +37,7 @@ export interface RegisteredAgent {
   backend: AgentBackend;
   checkSignIn: (() => Promise<AgentState>) | null;
   kind: ListedAgent["kind"];
+  settings: SettingsReader | null;
 }
 
 export interface AgentRegistry {
@@ -43,7 +45,10 @@ export interface AgentRegistry {
   catalog: () => Promise<CatalogAgent[]>;
   known: VoiceAgent[];
   listed: () => Promise<ListedAgent[]>;
-  settings: (id: string) => Promise<AgentSettings | null>;
+  settings: (
+    id: string,
+    model: string | undefined
+  ) => Promise<AgentSettings | null>;
 }
 
 export interface RegistrySetting {
@@ -60,6 +65,13 @@ interface Found {
 
 type AgentConfig = ResolvedVoiceOptions["agents"][number];
 
+type RememberSettings = (id: string, read: SettingsReader) => SettingsReader;
+
+interface Reach {
+  env: RouteEnv;
+  remember: RememberSettings;
+}
+
 const CACHE_MS = 30_000;
 
 const SETTINGS_CACHE_MS = 5 * 60_000;
@@ -70,20 +82,29 @@ const BUILT_IN_CLIS: Record<BuiltInAgentId, AgentCli> = {
   mastracode: mastracodeCli,
 };
 
-function acpAgent(agent: VoiceAgent, launch: AcpLaunch): RegisteredAgent {
+function acpAgent(
+  agent: VoiceAgent,
+  launch: AcpLaunch,
+  { env, remember }: Reach
+): RegisteredAgent {
   return {
     acp: launch,
     agent,
     backend: createAcpBackend(launch),
     checkSignIn: null,
     kind: "command",
+    settings: remember(
+      agent.id,
+      async (model) => await probeSettings(launch, env, model)
+    ),
   };
 }
 
 async function builtInAgent(
   { id, name }: (typeof BUILT_IN_AGENTS)[number],
-  { adapter, env }: { adapter: DetectedLaunch | undefined; env: RouteEnv }
+  { adapter, reach }: { adapter: DetectedLaunch | undefined; reach: Reach }
 ): Promise<RegisteredAgent | null> {
+  const { env, remember } = reach;
   const command = await findBuiltInAgent(id, env);
   const agent = { id, name };
   const cli = BUILT_IN_CLIS[id];
@@ -98,22 +119,25 @@ async function builtInAgent(
       name,
       signInCommand: id,
     };
-    return { ...acpAgent(agent, launch), checkSignIn };
+    return { ...acpAgent(agent, launch, reach), checkSignIn };
   }
-  return command === null
-    ? null
-    : {
-        acp: null,
-        agent,
-        backend: createCliBackend({ agent, cli, command }),
-        checkSignIn,
-        kind: "command",
-      };
+  if (command === null) {
+    return null;
+  }
+  const settings = remember(id, cliSettings(cli, { command, env, name }));
+  return {
+    acp: null,
+    agent,
+    backend: createCliBackend({ agent, cli, command, settings }),
+    checkSignIn,
+    kind: "command",
+    settings,
+  };
 }
 
 async function configuredAgent(
   config: AgentConfig,
-  { env, spawnEnv }: Pick<RegistrySetting, "env" | "spawnEnv">
+  { env, reach }: { env: RouteEnv; reach: Reach }
 ): Promise<RegisteredAgent | null> {
   const agent = { id: agentIdOf(config.name), name: config.name };
   if (config.kind === "endpoint") {
@@ -124,11 +148,14 @@ async function configuredAgent(
           backend: createEndpointBackend(config, env),
           checkSignIn: null,
           kind: "endpoint",
+          settings: null,
         }
       : null;
   }
-  const command = await findCommand(config.command, spawnEnv);
-  return command === null ? null : acpAgent(agent, { ...config, command });
+  const command = await findCommand(config.command, reach.env);
+  return command === null
+    ? null
+    : acpAgent(agent, { ...config, command }, reach);
 }
 
 function knownAgents(setting: RegistrySetting): VoiceAgent[] {
@@ -140,20 +167,21 @@ function knownAgents(setting: RegistrySetting): VoiceAgent[] {
 
 async function findAvailable(
   setting: RegistrySetting,
-  entries: RegistryEntry[]
+  {
+    entries,
+    remember,
+  }: { entries: RegistryEntry[]; remember: RememberSettings }
 ): Promise<Found> {
   const { agents, env, spawnEnv } = setting;
+  const reach = { env: spawnEnv, remember };
   const scan = await scanRegistry(entries, spawnEnv);
   const found = await Promise.all([
     ...BUILT_IN_AGENTS.map(
       async (agent) =>
-        await builtInAgent(agent, {
-          adapter: scan.adapters[agent.id],
-          env: spawnEnv,
-        })
+        await builtInAgent(agent, { adapter: scan.adapters[agent.id], reach })
     ),
     ...agents.map(
-      async (config) => await configuredAgent(config, { env, spawnEnv })
+      async (config) => await configuredAgent(config, { env, reach })
     ),
   ]);
   const fixed = found.filter((entry) => entry !== null);
@@ -167,7 +195,8 @@ async function findAvailable(
       ...installed.map(({ entry, launch }) =>
         acpAgent(
           { id: entry.id, name: entry.name },
-          { ...launch, kind: "acp", name: entry.name }
+          { ...launch, kind: "acp", name: entry.name },
+          reach
         )
       ),
     ],
@@ -179,38 +208,38 @@ async function listAgents(
   registered: RegisteredAgent[]
 ): Promise<ListedAgent[]> {
   return await Promise.all(
-    registered.map(async ({ acp, agent, checkSignIn, kind }) => ({
+    registered.map(async ({ agent, checkSignIn, kind, settings }) => ({
       ...agent,
-      hasSettings: acp !== null,
+      hasSettings: settings !== null,
       kind,
       state: checkSignIn ? await checkSignIn() : "unchecked",
     }))
   );
 }
 
-function settingsCache(
-  spawnEnv: RouteEnv
-): (id: string, launch: AcpLaunch) => Promise<AgentSettings> {
+function settingsCache(): RememberSettings {
   const cache = new Map<
     string,
     { at: number; settings: Promise<AgentSettings> }
   >();
-  return async (id, launch) => {
-    const hit = cache.get(id);
+  return (id, read) => async (model) => {
+    const key = JSON.stringify([id, model ?? null]);
+    const hit = cache.get(key);
     if (hit !== undefined && Date.now() - hit.at <= SETTINGS_CACHE_MS) {
       return await hit.settings;
     }
-    const settings = probeSettings(launch, spawnEnv);
-    cache.set(id, { at: Date.now(), settings });
+    const settings = read(model);
+    cache.set(key, { at: Date.now(), settings });
     const answer = await settings;
     if (answer.kind !== "ready") {
-      cache.delete(id);
+      cache.delete(key);
     }
     return answer;
   };
 }
 
 function foundCache(setting: RegistrySetting): () => Promise<Found> {
+  const remember = settingsCache();
   let cached: {
     at: number;
     entries: RegistryEntry[];
@@ -226,7 +255,7 @@ function foundCache(setting: RegistrySetting): () => Promise<Found> {
       cached = {
         at: Date.now(),
         entries,
-        found: findAvailable(setting, entries),
+        found: findAvailable(setting, { entries, remember }),
       };
     }
     return await cached.found;
@@ -236,7 +265,6 @@ function foundCache(setting: RegistrySetting): () => Promise<Found> {
 
 export function createAgentRegistry(setting: RegistrySetting): AgentRegistry {
   const found = foundCache(setting);
-  const probe = settingsCache(setting.spawnEnv);
   const available = async (): Promise<RegisteredAgent[]> => {
     const { agents } = await found();
     return agents;
@@ -249,15 +277,15 @@ export function createAgentRegistry(setting: RegistrySetting): AgentRegistry {
     },
     known: knownAgents(setting),
     listed: async () => await listAgents(await available()),
-    settings: async (id) => {
+    settings: async (id, model) => {
       const agents = await available();
       const registered = agents.find(({ agent }) => agent.id === id);
       if (registered === undefined) {
         return null;
       }
-      return registered.acp === null
+      return registered.settings === null
         ? { kind: "ready", settings: [] }
-        : await probe(id, registered.acp);
+        : await registered.settings(model);
     },
   };
 }

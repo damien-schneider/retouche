@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { BackendReply } from "../../agent-backend";
 import { codexCli } from "../codex-cli";
 import { mastracodeCli } from "../mastracode-cli";
-import { type CliRun, FEEDBACK, runCli } from "./cli-fixture";
+import { type CliRun, FEEDBACK, optionValues, runCli } from "./cli-fixture";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-cli-"));
 const ANSWERED: BackendReply = { ok: true, output: FEEDBACK, usage: null };
@@ -19,12 +19,6 @@ afterAll(() => {
 
 async function run(cliRun: CliRun) {
   return await runCli(sandbox, cliRun);
-}
-
-function optionValues(args: string[], option: string): string[] {
-  return args.flatMap((arg, index) =>
-    args[index - 1] === option ? [arg] : []
-  );
 }
 
 describe("codex writing voice feedback", () => {

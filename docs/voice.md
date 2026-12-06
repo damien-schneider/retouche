@@ -16,7 +16,7 @@ Session, on the bar or in the panel's head, opens the voice place without record
 - **Language.**
 - **Listening.** Browser, On this device where Chrome offers it, then each speech-to-text key the dev server holds. A lone way is named rather than offered, and where the audio goes sits behind its `i`. While there is no key, Add a speech-to-text key opens a form for a Groq, Mistral or OpenAI key right there.
 - **Feedback.** While I talk or When I stop.
-- **Written by.** A dropdown of every agent found or added, which flags only the ones not signed in. Where the chosen one runs and what it gets sit behind its `i`; when it is signed out, the command that signs it in sits right under it. An agent run through ACP adds its own choices under it, as it lists them: its model, and its reasoning effort and speed where it has them. Claude Code and Codex get them once their ACP adapter is installed, and the line under them gives the command. Below, Agents you can install lists the registry's agents that aren't installed, each with what it is and how to install it; one shows up in the dropdown once installed.
+- **Written by.** A dropdown of every agent found or added, which flags only the ones not signed in. Where the chosen one runs and what it gets sit behind its `i`; when it is signed out, the command that signs it in sits right under it. Claude Code, Codex, Mastra Code and every ACP agent add their own choices under it, as they list them: the model, then the effort or thinking level and the speed that model offers. Picking another model lists its own efforts; until they arrive, the effort waits for it. Below, Agents you can install lists the registry's agents that aren't installed, each with what it is and how to install it; one shows up in the dropdown once installed.
 - **Start recording**, centered, with what keeps it from starting right under it.
 
 Each `i` opens its tip on hover, focus or tap, and `Esc` closes it.
@@ -63,7 +63,6 @@ Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq,
 | --- | --- |
 | Record, then copy what you said and the screenshots for any agent | Nothing beyond the dev route |
 | Have Claude Code, Codex or Mastra Code write the feedback | Install it and sign in once from a terminal; Retouche finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
-| Choose the model, reasoning effort or speed of Claude Code or Codex | Install its ACP adapter: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp` |
 | Have another agent write it | Install one from Agents you can install; Retouche finds it. Or an `acp` entry in `voice.agents` for one the registry doesn't list |
 | Have a model write it through its API, or a local one | An `endpoint` entry in `voice.agents` |
 | Listen on this device | Nothing: Chrome offers it per language and downloads it once |
@@ -168,11 +167,11 @@ There is one folder per project (its folder name and a short hash of its path) a
 
 The dev route runs the agent itself, in the background, on your existing login and subscription. None is asked to edit a file:
 
-- Claude Code and Codex through their ACP adapter when it is installed, switched to their read-only or plan mode; otherwise `claude -p` on Sonnet with no tools, and `codex exec` in a read-only sandbox;
+- Claude Code and Codex through their ACP adapter when it is installed, switched to their read-only or plan mode; otherwise `claude -p` with no tools, and `codex exec` in a read-only sandbox;
 - `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off;
 - any other ACP agent in its read-only, plan or ask mode when it has one.
 
-Of the permissions an ACP agent asks for, only reading and searching files are granted; what it does without asking is up to the agent. The model, effort and speed you chose are set before each run; a choice the agent no longer offers is skipped.
+Of the permissions an ACP agent asks for, only reading and searching files are granted; what it does without asking is up to the agent. Each run uses the model and effort shown under Written by: the model first, then an effort that model offers. Left alone, Claude Code runs Sonnet at low effort, and Codex and Mastra Code their default model at low effort; an agent that can't list its models runs on these too.
 
 It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH` and `RETOUCHE_MASTRACODE_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
 

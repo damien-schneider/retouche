@@ -31,9 +31,16 @@ function handlerWith(agents: AcpAgentConfig[]): RouteHandler {
   );
 }
 
-async function settingsOf(handler: RouteHandler, agent: string) {
+async function settingsOf(
+  handler: RouteHandler,
+  agent: string,
+  model?: string
+) {
+  const query = new URLSearchParams(
+    model === undefined ? { agent } : { agent, model }
+  );
   const response = await handler(
-    routeRequest(`${ENDPOINTS.voiceAgent}?agent=${agent}`)
+    routeRequest(`${ENDPOINTS.voiceAgent}?${query}`)
   );
   return {
     response,
@@ -41,11 +48,12 @@ async function settingsOf(handler: RouteHandler, agent: string) {
   };
 }
 
-async function fakeSettings(flags: FakeFlag[]) {
+async function fakeSettings(flags: FakeFlag[], model?: string) {
   const agent = fakeAcpAgent(sandbox, flags);
   const { settings } = await settingsOf(
     handlerWith([agent.config]),
-    "fake-agent"
+    "fake-agent",
+    model
   );
   return { agent, settings: settings.data };
 }
@@ -85,17 +93,40 @@ describe("choosing how an ACP agent runs", () => {
       ],
     });
   });
+});
 
-  it("asks the agent only once for a while", async () => {
+describe("choosing a model of an ACP agent", () => {
+  it("offers the efforts of the model asked about", async () => {
+    const { settings } = await fakeSettings(["--config-options"], "fake-large");
+
+    expect(settings).toMatchObject({
+      kind: "ready",
+      settings: [
+        { category: "model", value: "fake-large" },
+        {
+          category: "thought_level",
+          options: [
+            { value: "low" },
+            { value: "medium" },
+            { value: "high" },
+            { value: "max" },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("asks the agent only once a while for each model", async () => {
     const agent = fakeAcpAgent(sandbox, ["--config-options"]);
     const handler = handlerWith([agent.config]);
     await settingsOf(handler, "fake-agent");
     await settingsOf(handler, "fake-agent");
+    await settingsOf(handler, "fake-agent", "fake-large");
 
     const opened = agent
       .received()
       .filter((message) => message.method === "session/new");
-    expect(opened).toHaveLength(1);
+    expect(opened).toHaveLength(2);
   });
 });
 
@@ -119,15 +150,18 @@ describe("an ACP agent whose settings can't be read", () => {
     const { settings } = await settingsOf(handler, "fake-agent");
     expect(settings.data?.kind).toBe("failed");
   });
+
+  it("says when an agent run through its own command line can't list its models", async () => {
+    const { settings } = await settingsOf(handlerWith([]), "claude");
+    const answer = settings.data;
+
+    expect(answer?.kind === "failed" ? answer.error : null).toMatch(
+      /^Claude Code didn't list its models/u
+    );
+  });
 });
 
-describe("agents with nothing to choose", () => {
-  it("offers nothing to choose for an agent run through its own command line", async () => {
-    const { settings } = await settingsOf(handlerWith([]), "claude");
-
-    expect(settings.data).toStrictEqual({ kind: "ready", settings: [] });
-  });
-
+describe("which agents have settings", () => {
   it("answers not found for an agent that is not here, and rejects an unnamed one", async () => {
     const handler = handlerWith([]);
 
@@ -146,7 +180,7 @@ describe("agents with nothing to choose", () => {
     expect(
       agents.map(({ hasSettings, id }) => [id, hasSettings])
     ).toStrictEqual([
-      ["claude", false],
+      ["claude", true],
       ["fake-agent", true],
     ]);
   });

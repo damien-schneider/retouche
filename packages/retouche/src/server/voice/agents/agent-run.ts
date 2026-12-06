@@ -4,14 +4,10 @@ import { join } from "node:path";
 
 import type { z } from "zod";
 
-import type { VoiceUsage } from "../../../protocol";
+import type { AgentChoices, VoiceUsage } from "../../../protocol";
 import type { VoiceRunStep } from "../../../voice/analysis-wire";
 import type { RouteEnv } from "../../options";
-import {
-  type AgentPrompt,
-  type ChosenSettings,
-  unreadableAnswer,
-} from "./agent-backend";
+import { type AgentPrompt, unreadableAnswer } from "./agent-backend";
 import type { RegisteredAgent } from "./agent-registry";
 
 export interface AgentCall<T> {
@@ -20,7 +16,7 @@ export interface AgentCall<T> {
   onStep: (step: VoiceRunStep) => void;
   output: z.ZodType<T>;
   prompt: AgentPrompt;
-  settings: ChosenSettings;
+  settings: AgentChoices;
   signal: AbortSignal;
 }
 

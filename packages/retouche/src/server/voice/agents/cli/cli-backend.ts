@@ -1,8 +1,11 @@
-import type { VoiceAgent } from "../../../../protocol";
+import type { AgentChoices, VoiceAgent } from "../../../../protocol";
+import { pickedChoices } from "../../../../voice/analysis-wire";
+import { deferred } from "../../../deferred";
 import {
   type AgentBackend,
   CANCELLED,
   notSignedIn,
+  type SettingsReader,
   tookTooLong,
   unreadableAnswer,
 } from "../agent-backend";
@@ -13,6 +16,7 @@ export interface CliAgent {
   agent: VoiceAgent;
   cli: AgentCli;
   command: string;
+  settings: SettingsReader;
 }
 
 const SIGN_IN =
@@ -48,14 +52,43 @@ function processError(
   return unreadableAnswer(name);
 }
 
-export function createCliBackend({
-  agent,
-  cli,
-  command,
-}: CliAgent): AgentBackend {
+async function runChoices(
+  { cli, settings }: CliAgent,
+  { chosen, signal }: { chosen: AgentChoices; signal: AbortSignal }
+): Promise<AgentChoices | null> {
+  const stopped = deferred<null>();
+  const onAbort = (): void => {
+    stopped.resolve(null);
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
+  if (signal.aborted) {
+    onAbort();
+  }
+  try {
+    const answer = await Promise.race([
+      settings(chosen.model),
+      stopped.promise,
+    ]);
+    if (answer === null) {
+      return null;
+    }
+    return answer.kind === "ready"
+      ? pickedChoices(answer.settings, chosen)
+      : { ...cli.defaults, ...chosen };
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+export function createCliBackend(cliAgent: CliAgent): AgentBackend {
+  const { agent, cli, command } = cliAgent;
   return {
-    run: async ({ env, onStep, prompt, signal, workdir }) => {
-      const invocation = await cli.prepare(prompt, workdir);
+    run: async ({ env, onStep, prompt, settings, signal, workdir }) => {
+      const choices = await runChoices(cliAgent, { chosen: settings, signal });
+      if (choices === null) {
+        return { error: CANCELLED, ok: false, usage: null };
+      }
+      const invocation = await cli.prepare(prompt, workdir, choices);
       const readSteps = cli.stepReader();
       const result = await runProcess({
         ...invocation,

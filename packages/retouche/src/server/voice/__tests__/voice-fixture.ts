@@ -251,10 +251,17 @@ export function writeFakeAgent(
     path,
     `#!/usr/bin/env node
 const fs = require("node:fs");
+const args = process.argv.slice(2);
+if (args.includes("--acp") || args[0] === "debug") {
+  process.exit(1);
+}
 let stdin = "";
 process.stdin.on("data", (chunk) => { stdin += chunk; });
 process.stdin.on("end", () => {
-  fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2), env: Object.keys(process.env), stdin }) + "\\n");
+  if (stdin.includes('"control_request"')) {
+    return;
+  }
+  fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, env: Object.keys(process.env), stdin }) + "\\n");
   process.stdout.write(${JSON.stringify(reply.stdout.map((line) => `${line}\n`).join(""))});
   process.stderr.write(${JSON.stringify(reply.stderr ?? "")});
   process.exitCode = ${reply.exitCode ?? 0};

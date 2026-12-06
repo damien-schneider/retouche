@@ -1,4 +1,5 @@
 import type {
+  AgentChoices,
   CatalogAgent,
   FollowSetup,
   ListedAgent,
@@ -94,11 +95,9 @@ export type VoiceAnalysis =
   | { agent: VoiceAgent; kind: "running" }
   | { agent: VoiceAgent; error: string; kind: "failed" };
 
-export type AgentChoices = Record<string, Record<string, string>>;
-
 export interface VoicePreferences {
   agent: string | null;
-  agentSettings: AgentChoices;
+  agentSettings: Record<string, AgentChoices>;
   hearing: Hearing;
   images: number;
   isLive: boolean;

@@ -1,7 +1,15 @@
 import { z } from "zod";
 
-import type { VoiceUsage } from "../../../../protocol";
-import type { VoiceRunStep } from "../../../../voice/analysis-wire";
+import {
+  AGENT_SETTING_CATEGORIES,
+  type AgentChoices,
+  type AgentSettingCategory,
+  type VoiceUsage,
+} from "../../../../protocol";
+import type {
+  AgentSettings,
+  VoiceRunStep,
+} from "../../../../voice/analysis-wire";
 import type { RouteEnv } from "../../../options";
 import type { AgentPrompt } from "../agent-backend";
 
@@ -22,11 +30,39 @@ export interface SignInCheck {
 
 export type StepReader = (line: string) => VoiceRunStep[];
 
+export interface SettingsReach {
+  command: string;
+  env: RouteEnv;
+  model: string | undefined;
+  name: string;
+}
+
 export interface AgentCli {
-  prepare: (prompt: AgentPrompt, workdir: string) => Promise<AgentInvocation>;
+  defaults: AgentChoices;
+  prepare: (
+    prompt: AgentPrompt,
+    workdir: string,
+    choices: AgentChoices
+  ) => Promise<AgentInvocation>;
   read: (stdout: string) => AgentReply;
+  settings: (reach: SettingsReach) => Promise<AgentSettings>;
   signIn: SignInCheck | null;
   stepReader: () => StepReader;
+}
+
+export type ChoiceFlags = Partial<
+  Record<AgentSettingCategory, (value: string) => string[]>
+>;
+
+export function choiceArgs(
+  choices: AgentChoices,
+  flags: ChoiceFlags
+): string[] {
+  return AGENT_SETTING_CATEGORIES.flatMap((category) => {
+    const value = choices[category];
+    const flag = flags[category];
+    return value === undefined || flag === undefined ? [] : flag(value);
+  });
 }
 
 const TITLE_MAX = 80;

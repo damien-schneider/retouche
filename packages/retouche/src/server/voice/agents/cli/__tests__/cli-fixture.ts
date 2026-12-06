@@ -7,10 +7,16 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { vi } from "vitest";
 import { z } from "zod";
 
+import type { AgentChoices } from "../../../../../protocol";
 import type { VoiceRunStep } from "../../../../../voice/analysis-wire";
-import type { BackendCall, BackendReply } from "../../agent-backend";
+import type {
+  BackendCall,
+  BackendReply,
+  SettingsReader,
+} from "../../agent-backend";
 import type { AgentCli } from "../agent-cli";
 import { createCliBackend } from "../cli-backend";
 
@@ -30,9 +36,22 @@ const spawnSchema = z.object({
 type Spawn = z.infer<typeof spawnSchema>;
 
 export interface CliRun {
+  choices?: AgentChoices;
   cli: AgentCli;
   holdsUntilStep?: boolean;
+  settings?: SettingsReader;
   stdout: string;
+}
+
+const UNLISTED = vi.fn<SettingsReader>().mockResolvedValue({
+  error: "The agent didn't list its models.",
+  kind: "failed",
+});
+
+export function optionValues(args: string[], option: string): string[] {
+  return args.flatMap((arg, index) =>
+    args[index - 1] === option ? [arg] : []
+  );
 }
 
 export interface CliRunResult {
@@ -96,7 +115,7 @@ export async function runCli(
       schemaJson: JSON.stringify({ type: "object" }),
       system: "You write feedback cards.",
     },
-    settings: {},
+    settings: run.choices ?? {},
     signal: new AbortController().signal,
     workdir: mkdtempSync(join(sandbox, "work-")),
   };
@@ -104,6 +123,7 @@ export async function runCli(
     agent: { id: "agent", name: "Agent" },
     cli: run.cli,
     command: fakeCommand(sandbox, run, files),
+    settings: run.settings ?? UNLISTED,
   }).run(call);
   const spawned = spawnSchema.parse(
     JSON.parse(readFileSync(files.log, "utf-8"))

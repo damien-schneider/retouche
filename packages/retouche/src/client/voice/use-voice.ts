@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 
 import {
+  agentChoicesSchema,
   type CatalogAgent,
   VOICE_MAX_IMAGES,
   type VoiceAgent,
@@ -58,9 +59,7 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
   kind: "local",
   schema: z.object({
     agent: z.string().nullable(),
-    agentSettings: z
-      .record(z.string(), z.record(z.string().min(1), z.string().min(1)))
-      .default({}),
+    agentSettings: z.record(z.string(), agentChoicesSchema).default({}),
     hearing: z.enum(HEARINGS).default("browser"),
     images: z
       .number()

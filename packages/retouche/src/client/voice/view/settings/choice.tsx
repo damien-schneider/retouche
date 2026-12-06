@@ -21,6 +21,7 @@ interface ChoiceProps<T> {
 interface SelectFieldProps {
   about: ReactNode;
   describedBy?: string | undefined;
+  isDisabled?: boolean;
   name: string;
   onPick: (value: string) => void;
   options: ChoiceOption<string>[];
@@ -55,6 +56,7 @@ function ChoiceName({
 export function SelectField({
   about,
   describedBy,
+  isDisabled = false,
   name,
   onPick,
   options,
@@ -78,6 +80,7 @@ export function SelectField({
       <span className="dt-voice-select">
         <select
           aria-describedby={description === "" ? undefined : description}
+          disabled={isDisabled}
           id={id}
           onChange={(event) => {
             onPick(event.target.value);

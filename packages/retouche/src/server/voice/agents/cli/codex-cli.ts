@@ -13,6 +13,7 @@ import { copyImagesInto } from "../workdir-images";
 import {
   type AgentCli,
   type AgentReply,
+  choiceArgs,
   jsonLines,
   parseJson,
   parseLine,
@@ -20,9 +21,9 @@ import {
   type StepReader,
   textSteps,
 } from "./agent-cli";
+import { codexSettings } from "./settings/codex-settings";
 
 const CONFIG = [
-  'model_reasoning_effort="low"',
   "features.shell_tool=false",
   "features.view_image=false",
   "features.multi_agent=false",
@@ -210,7 +211,8 @@ function read(stdout: string): AgentReply {
 }
 
 export const codexCli: AgentCli = {
-  prepare: async (prompt, workdir) => {
+  defaults: { thought_level: "low" },
+  prepare: async (prompt, workdir, choices) => {
     const schemaFile = join(workdir, "feedback.schema.json");
     await writeFile(schemaFile, prompt.schemaJson);
     const imageFiles = await copyImagesInto(workdir, prompt.images);
@@ -226,6 +228,13 @@ export const codexCli: AgentCli = {
         schemaFile,
         "--json",
         ...CONFIG.flatMap((setting) => ["-c", setting]),
+        ...choiceArgs(choices, {
+          model: (model) => ["-m", model],
+          thought_level: (effort) => [
+            "-c",
+            `model_reasoning_effort=${JSON.stringify(effort)}`,
+          ],
+        }),
         ...imageFiles.map((file) => `--image=${file}`),
         "-C",
         workdir,
@@ -235,6 +244,7 @@ export const codexCli: AgentCli = {
     };
   },
   read,
+  settings: codexSettings,
   signIn: { args: ["login", "status"], keyEnv: "CODEX_API_KEY" },
   stepReader: codexSteps,
 };

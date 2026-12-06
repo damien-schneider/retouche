@@ -6,9 +6,9 @@ import {
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
 
-import type { VoiceUsage } from "../../../../protocol";
+import type { AgentChoices, VoiceUsage } from "../../../../protocol";
 import type { VoiceRunStep } from "../../../../voice/analysis-wire";
-import type { AgentPrompt, ChosenSettings } from "../agent-backend";
+import type { AgentPrompt } from "../agent-backend";
 import { lenient, tokenCount, usdAmount } from "../usage";
 import { promptBlocks } from "./acp-prompt";
 import { prepareSession } from "./acp-session-config";
@@ -39,7 +39,7 @@ export interface TurnRequest {
   onSession: (sessionId: string) => void;
   onStep: (step: VoiceRunStep) => void;
   prompt: AgentPrompt;
-  settings: ChosenSettings;
+  settings: AgentChoices;
   workdir: string;
 }
 
@@ -141,9 +141,9 @@ export async function takeTurn(request: TurnRequest): Promise<TurnOutcome> {
   request.onSession(session.sessionId);
   const prepared = await prepareSession({
     agent: request.agent,
+    choices: request.settings,
     mode: request.mode,
     session,
-    settings: request.settings,
   });
   if (prepared.kind === "unknown-mode") {
     return prepared;

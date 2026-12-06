@@ -64,10 +64,7 @@ const listedAgentSchema = voiceAgentSchema.extend({
 
 export type ListedAgent = z.infer<typeof listedAgentSchema>;
 
-const builtInAgentIdSchema = z.enum(BUILT_IN_AGENTS.map(({ id }) => id));
-
 const catalogAgentSchema = z.object({
-  adapterFor: builtInAgentIdSchema.nullable(),
   description: z.string(),
   id: voiceIdSchema,
   install: z.string().nullable(),
@@ -76,6 +73,24 @@ const catalogAgentSchema = z.object({
 });
 
 export type CatalogAgent = z.infer<typeof catalogAgentSchema>;
+
+export const AGENT_SETTING_CATEGORIES = [
+  "model",
+  "thought_level",
+  "speed",
+] as const;
+
+export type AgentSettingCategory = (typeof AGENT_SETTING_CATEGORIES)[number];
+
+const choiceSchema = z.string().min(1).optional();
+
+export const agentChoicesSchema = z.object({
+  model: choiceSchema,
+  speed: choiceSchema,
+  thought_level: choiceSchema,
+} satisfies Record<AgentSettingCategory, typeof choiceSchema>);
+
+export type AgentChoices = z.infer<typeof agentChoicesSchema>;
 
 export const TRANSCRIBER_PROVIDERS = ["groq", "mistral", "openai"] as const;
 
@@ -339,7 +354,7 @@ export const voiceAnalysisRequestSchema = z.object({
   agent: voiceIdSchema,
   images: imageCountSchema,
   session: voiceIdSchema,
-  settings: z.record(z.string().min(1), z.string().min(1)).default({}),
+  settings: agentChoicesSchema.default({}),
 });
 
 export type VoiceAnalysisRequest = z.infer<typeof voiceAnalysisRequestSchema>;

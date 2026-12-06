@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { voiceIdSchema, voiceSessionSchema } from "../protocol";
+import {
+  AGENT_SETTING_CATEGORIES,
+  type AgentChoices,
+  voiceIdSchema,
+  voiceSessionSchema,
+} from "../protocol";
 
 export const RUN_TOOL_STATES = ["running", "done", "failed"] as const;
 
@@ -32,27 +37,19 @@ export const voiceAnalysisLineSchema = z.discriminatedUnion("kind", [
 
 export type VoiceAnalysisLine = z.infer<typeof voiceAnalysisLineSchema>;
 
-export const AGENT_SETTING_CATEGORIES = [
-  "model",
-  "thought_level",
-  "speed",
-] as const;
+const agentSettingOptionSchema = z.object({
+  description: z.string().nullable(),
+  name: z.string().min(1),
+  value: z.string().min(1),
+});
 
-export type AgentSettingCategory = (typeof AGENT_SETTING_CATEGORIES)[number];
+export type AgentSettingOption = z.infer<typeof agentSettingOptionSchema>;
 
 const agentSettingSchema = z.object({
   category: z.enum(AGENT_SETTING_CATEGORIES),
   id: z.string().min(1),
   name: z.string().min(1),
-  options: z
-    .array(
-      z.object({
-        description: z.string().nullable(),
-        name: z.string().min(1),
-        value: z.string().min(1),
-      })
-    )
-    .min(1),
+  options: z.array(agentSettingOptionSchema).min(1),
   value: z.string(),
 });
 
@@ -69,4 +66,32 @@ export const agentSettingsSchema = z.discriminatedUnion("kind", [
 
 export type AgentSettings = z.infer<typeof agentSettingsSchema>;
 
-export const agentSettingsQuerySchema = z.object({ agent: voiceIdSchema });
+export const agentSettingsQuerySchema = z.object({
+  agent: voiceIdSchema,
+  model: z.string().min(1).optional(),
+});
+
+export function pickedOption(
+  setting: AgentSetting,
+  choices: AgentChoices
+): AgentSettingOption | undefined {
+  const offered = (value: string | undefined) =>
+    setting.options.find((option) => option.value === value);
+  return (
+    offered(choices[setting.category]) ??
+    offered(setting.value) ??
+    setting.options[0]
+  );
+}
+
+export function pickedChoices(
+  settings: AgentSetting[],
+  choices: AgentChoices
+): AgentChoices {
+  return Object.fromEntries(
+    settings.flatMap((setting) => {
+      const picked = pickedOption(setting, choices);
+      return picked === undefined ? [] : [[setting.category, picked.value]];
+    })
+  );
+}

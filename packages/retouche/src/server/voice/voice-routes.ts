@@ -245,9 +245,10 @@ async function getAgentSettings(
   if (!query.success) {
     return failure(`Invalid request: ${z.prettifyError(query.error)}`, 400);
   }
-  const settings = await agents.settings(query.data.agent);
+  const { agent, model } = query.data;
+  const settings = await agents.settings(agent, model);
   return settings === null
-    ? failure(`No coding agent "${query.data.agent}" runs here.`, 404)
+    ? failure(`No coding agent "${agent}" runs here.`, 404)
     : { ok: true, value: settings };
 }
 

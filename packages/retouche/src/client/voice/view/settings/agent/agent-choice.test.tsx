@@ -9,12 +9,16 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type AgentChoices,
   type CatalogAgent,
   ENDPOINTS,
   type ListedAgent,
   voiceAnalysisRequestSchema,
 } from "../../../../../protocol";
-import type { AgentSettings } from "../../../../../voice/analysis-wire";
+import type {
+  AgentSetting,
+  AgentSettings,
+} from "../../../../../voice/analysis-wire";
 import type {
   DevRouteState,
   RefreshRoute,
@@ -43,19 +47,21 @@ const CLAUDE = listed("claude", "Claude Code", true);
 const CODEX = listed("codex", "Codex", true);
 const PLAIN_CLAUDE = listed("claude", "Claude Code", false);
 
+const CLAUDE_MODEL: AgentSetting = {
+  category: "model",
+  id: "model",
+  name: "Model",
+  options: [
+    { description: null, name: "Sonnet", value: "sonnet" },
+    { description: "Slower, sharper", name: "Opus", value: "opus" },
+  ],
+  value: "sonnet",
+};
+
 const CLAUDE_SETTINGS: AgentSettings = {
   kind: "ready",
   settings: [
-    {
-      category: "model",
-      id: "model",
-      name: "Model",
-      options: [
-        { description: null, name: "Sonnet", value: "sonnet" },
-        { description: "Slower, sharper", name: "Opus", value: "opus" },
-      ],
-      value: "sonnet",
-    },
+    CLAUDE_MODEL,
     {
       category: "thought_level",
       id: "effort",
@@ -64,6 +70,24 @@ const CLAUDE_SETTINGS: AgentSettings = {
         { description: null, name: "Low", value: "low" },
         { description: null, name: "High", value: "high" },
       ],
+      value: "low",
+    },
+  ],
+};
+
+const OPUS_SETTINGS: AgentSettings = {
+  kind: "ready",
+  settings: [
+    { ...CLAUDE_MODEL, value: "opus" },
+    {
+      category: "thought_level",
+      id: "effort",
+      name: "Effort",
+      options: ["Low", "High", "Max"].map((name) => ({
+        description: null,
+        name,
+        value: name.toLowerCase(),
+      })),
       value: "low",
     },
   ],
@@ -95,7 +119,6 @@ function catalogAgent(
   overrides: Partial<CatalogAgent> = {}
 ): CatalogAgent {
   return {
-    adapterFor: null,
     description: `${id} writes code`,
     id,
     install: `npm install -g ${id}`,
@@ -109,10 +132,6 @@ const GEMINI = catalogAgent("gemini");
 const BINARY_ONLY = catalogAgent("goose", {
   install: null,
   url: "https://example.com/goose",
-});
-const CLAUDE_ADAPTER = catalogAgent("claude-acp", {
-  adapterFor: "claude",
-  install: "npm install -g @agentclientprotocol/claude-agent-acp",
 });
 
 function VoicePlace({ state }: { state: DevRouteState }) {
@@ -162,7 +181,7 @@ async function recordAndStop(sentence: string): Promise<void> {
   await wait(3000);
 }
 
-function sentSettings(): Record<string, string>[] {
+function sentSettings(): AgentChoices[] {
   return route
     .server()
     .calls.filter(
@@ -220,7 +239,50 @@ describe("an agent that offers settings", () => {
       screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" }).value
     ).toBe("opus");
   });
+});
 
+describe("picking another model", () => {
+  it("offers the efforts of the model picked", async () => {
+    route.server().agentSettings.set("claude/opus", OPUS_SETTINGS);
+    await showPlace([CLAUDE, CODEX]);
+    choose("Model", "opus");
+    await wait(50);
+
+    const effort = screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Effort",
+    });
+    expect(
+      within(effort)
+        .getAllByRole("option")
+        .map(({ textContent }) => textContent)
+    ).toStrictEqual(["Low", "High", "Max"]);
+    expect(effort.disabled).toBeFalsy();
+  });
+
+  it("keeps the model choosable when a model's settings can't be read", async () => {
+    route.server().agentSettings.set("claude/opus", {
+      error: "Claude Code didn't list its models.",
+      kind: "failed",
+    });
+    await showPlace([CLAUDE, CODEX]);
+    choose("Model", "opus");
+    await wait(50);
+
+    expect(
+      screen.getByText("Claude Code didn't list its models.")
+    ).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" })
+        .disabled
+    ).toBeFalsy();
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: "Effort" })
+        .disabled
+    ).toBeTruthy();
+  });
+});
+
+describe("choices stored by an earlier version", () => {
   it("still reads choices stored before agents had settings", async () => {
     localStorage.setItem(
       "retouche-voice-preferences",
@@ -246,6 +308,20 @@ describe("running with the chosen settings", () => {
     expect(sentSettings().at(-1)).toStrictEqual({ model: "opus" });
   });
 
+  it("sends an effort only the picked model offers", async () => {
+    route.server().agentSettings.set("claude/opus", OPUS_SETTINGS);
+    await showPlace([CLAUDE, CODEX]);
+    choose("Model", "opus");
+    await wait(50);
+    choose("Effort", "max");
+    await recordAndStop("the title is too small");
+
+    expect(sentSettings().at(-1)).toStrictEqual({
+      model: "opus",
+      thought_level: "max",
+    });
+  });
+
   it("sends each agent's own values with a re-run", async () => {
     await showPlace([CLAUDE, CODEX]);
     pickAgent("Codex");
@@ -258,7 +334,7 @@ describe("running with the chosen settings", () => {
     await rerunWith("Codex");
 
     const sent = sentSettings();
-    expect(sent.at(0)).toStrictEqual({ effort: "high" });
+    expect(sent.at(0)).toStrictEqual({ thought_level: "high" });
     expect(sent.at(-1)).toStrictEqual({ speed: "fast" });
   });
 });
@@ -350,24 +426,5 @@ describe("finding an agent to install", () => {
         "listitem"
       )
     ).toHaveLength(1);
-  });
-
-  it("offers the adapter that adds model choice to a built-in agent, once", async () => {
-    await showPlace([PLAIN_CLAUDE], [CLAUDE_ADAPTER, GEMINI]);
-    fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
-    await wait(0);
-
-    expect(screen.getAllByText(CLAUDE_ADAPTER.install ?? "")).toHaveLength(1);
-    expect(
-      within(screen.getByRole("list", { name: CATALOG_NAME })).getAllByRole(
-        "listitem"
-      )
-    ).toHaveLength(1);
-  });
-
-  it("drops the adapter hint once the agent has settings", async () => {
-    await showPlace([CLAUDE], [CLAUDE_ADAPTER]);
-
-    expect(screen.queryByText(CLAUDE_ADAPTER.install ?? "")).toBeNull();
   });
 });

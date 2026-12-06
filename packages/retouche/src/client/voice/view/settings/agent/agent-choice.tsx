@@ -1,18 +1,11 @@
 import { useId } from "react";
 
-import {
-  BUILT_IN_AGENTS,
-  type CatalogAgent,
-  type ListedAgent,
-} from "../../../../../protocol";
+import { BUILT_IN_AGENTS, type ListedAgent } from "../../../../../protocol";
 import { AlertIcon } from "../../../../shell/icons";
-import {
-  type ReviewCopy,
-  useReviewCopy,
-} from "../../../feedback/use-review-copy";
+import { useReviewCopy } from "../../../feedback/use-review-copy";
 import type { Voice } from "../../../voice";
 import { OptionRows } from "../choice";
-import { AdapterHint, CatalogFold } from "./agent-catalog";
+import { CatalogFold } from "./agent-catalog";
 import { AgentSettingFields } from "./agent-settings";
 
 export const AGENT_NAME = "Written by";
@@ -67,14 +60,10 @@ function agentHint(agent: ListedAgent, isChosen: boolean): string | null {
 }
 
 function AgentExtras({
-  adapter,
   chosen,
-  copier,
   voice,
 }: {
-  adapter: CatalogAgent | null;
   chosen: ListedAgent;
-  copier: ReviewCopy;
   voice: Voice;
 }) {
   if (chosen.state === "signed-out") {
@@ -87,25 +76,9 @@ function AgentExtras({
       </p>
     );
   }
-  if (chosen.hasSettings) {
-    return <AgentSettingFields agent={chosen} voice={voice} />;
-  }
-  return adapter ? (
-    <AdapterHint agent={chosen} copier={copier} entry={adapter} />
+  return chosen.hasSettings ? (
+    <AgentSettingFields agent={chosen} voice={voice} />
   ) : null;
-}
-
-function adapterHinted(
-  catalog: CatalogAgent[],
-  chosen: ListedAgent | undefined
-): CatalogAgent | null {
-  if (!chosen || chosen.hasSettings) {
-    return null;
-  }
-  if (chosen.state === "signed-out") {
-    return null;
-  }
-  return catalog.find(({ adapterFor }) => adapterFor === chosen.id) ?? null;
 }
 
 export function AgentChoice({ agents, voice }: AgentChoiceProps) {
@@ -115,8 +88,6 @@ export function AgentChoice({ agents, voice }: AgentChoiceProps) {
   }
   const { catalog } = voice;
   const chosen = agents.find(({ id }) => id === voice.preferences.agent);
-  const adapter = adapterHinted(catalog, chosen);
-  const others = catalog.filter((entry) => entry !== adapter);
   return (
     <div className="dt-voice-choice">
       <OptionRows
@@ -131,15 +102,8 @@ export function AgentChoice({ agents, voice }: AgentChoiceProps) {
         }))}
         value={chosen?.id ?? null}
       />
-      {chosen && (
-        <AgentExtras
-          adapter={adapter}
-          chosen={chosen}
-          copier={copier}
-          voice={voice}
-        />
-      )}
-      {others.length > 0 && <CatalogFold copier={copier} entries={others} />}
+      {chosen && <AgentExtras chosen={chosen} voice={voice} />}
+      {catalog.length > 0 && <CatalogFold copier={copier} entries={catalog} />}
     </div>
   );
 }

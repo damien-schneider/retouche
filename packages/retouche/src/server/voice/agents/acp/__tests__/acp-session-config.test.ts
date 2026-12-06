@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
+import type { AgentChoices } from "../../../../../protocol";
 import type { VoiceRunStep } from "../../../../../voice/analysis-wire";
-import type { ChosenSettings } from "../../agent-backend";
 import { createAcpBackend } from "../acp-backend";
 import {
   type FakeAcpAgent,
@@ -23,7 +23,7 @@ afterAll(() => {
 
 async function run(
   flags: FakeFlag[],
-  options: { mode?: string; settings?: ChosenSettings } = {}
+  options: { mode?: string; settings?: AgentChoices } = {}
 ) {
   const steps: VoiceRunStep[] = [];
   const agent = fakeAcpAgent(sandbox, flags);
@@ -91,24 +91,45 @@ describe("an ACP agent left to pick its own mode", () => {
 });
 
 describe("an ACP agent run with the developer's chosen settings", () => {
-  it("switches model and effort before the prompt, and names the chosen model", async () => {
+  it("switches model then effort before the prompt, and names the chosen model", async () => {
     const { agent, steps } = await run(["--config-options"], {
-      settings: { effort: "high", model: "fake-large" },
+      settings: { model: "fake-large", thought_level: "high" },
     });
 
-    expect(paramsSent(agent, "session/set_config_option")).toStrictEqual(
-      expect.arrayContaining([
-        { configId: "effort", sessionId: "s1", value: "high" },
-        { configId: "model", sessionId: "s1", value: "fake-large" },
-      ])
-    );
+    expect(paramsSent(agent, "session/set_config_option")).toStrictEqual([
+      { configId: "mode", sessionId: "s1", value: "read-only" },
+      { configId: "model", sessionId: "s1", value: "fake-large" },
+      { configId: "effort", sessionId: "s1", value: "high" },
+    ]);
     expect(sentBeforePrompt(agent, "session/set_config_option")).toBeTruthy();
     expect(steps[0]).toStrictEqual({ kind: "model", model: "fake-large" });
   });
 
+  it("sets an effort only the chosen model offers", async () => {
+    const { agent } = await run(["--config-options"], {
+      settings: { model: "fake-large", thought_level: "max" },
+    });
+
+    expect(paramsSent(agent, "session/set_config_option")).toContainEqual({
+      configId: "effort",
+      sessionId: "s1",
+      value: "max",
+    });
+  });
+
+  it("skips an effort the chosen model does not offer", async () => {
+    const { agent } = await run(["--config-options"], {
+      settings: { model: "fake-small", thought_level: "max" },
+    });
+
+    expect(paramsSent(agent, "session/set_config_option")).toStrictEqual([
+      { configId: "mode", sessionId: "s1", value: "read-only" },
+    ]);
+  });
+
   it("leaves alone the settings it does not offer or already has", async () => {
     const { agent } = await run(["--config-options"], {
-      settings: { effort: "medium", model: "gpt-9", speed: "fast", web: "on" },
+      settings: { model: "gpt-9", speed: "fast", thought_level: "medium" },
     });
 
     expect(paramsSent(agent, "session/set_config_option")).toStrictEqual([

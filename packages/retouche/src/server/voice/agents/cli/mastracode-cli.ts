@@ -11,6 +11,7 @@ import { copiedImagesInstruction, copyImagesInto } from "../workdir-images";
 import {
   type AgentCli,
   type AgentReply,
+  choiceArgs,
   jsonLines,
   parseLine,
   type StepReader,
@@ -18,6 +19,10 @@ import {
   toolInputSchema,
   toolTitle,
 } from "./agent-cli";
+import {
+  MASTRACODE_MODE,
+  mastracodeSettings,
+} from "./settings/mastracode-settings";
 
 const usageSchema = z.object({
   inputTokens: tokenCount,
@@ -134,7 +139,8 @@ function instructions(prompt: AgentPrompt): string {
 }
 
 export const mastracodeCli: AgentCli = {
-  prepare: async (prompt, workdir) => {
+  defaults: { thought_level: "low" },
+  prepare: async (prompt, workdir, choices) => {
     await copyImagesInto(workdir, prompt.images);
     return {
       args: [
@@ -143,11 +149,13 @@ export const mastracodeCli: AgentCli = {
         "--output",
         "jsonl",
         "--mode",
-        "fast",
+        MASTRACODE_MODE,
         "--permission-mode",
         "deny",
-        "--thinking-level",
-        "low",
+        ...choiceArgs(choices, {
+          model: (model) => ["--model", model],
+          thought_level: (level) => ["--thinking-level", level],
+        }),
         "--resource-id",
         `retouche-voice-${randomUUID()}`,
         "--title",
@@ -163,6 +171,7 @@ export const mastracodeCli: AgentCli = {
     };
   },
   read,
+  settings: mastracodeSettings,
   signIn: null,
   stepReader: mastracodeSteps,
 };

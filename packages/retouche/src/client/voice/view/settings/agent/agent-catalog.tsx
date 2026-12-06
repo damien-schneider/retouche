@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 
-import type { CatalogAgent, ListedAgent } from "../../../../../protocol";
+import type { CatalogAgent } from "../../../../../protocol";
 import { glideIn } from "../../../../motion/height-glide";
 import { ChevronDownIcon } from "../../../../shell/icons";
 import { CopyButton } from "../../../feedback/feedback-card";
@@ -38,26 +38,6 @@ function InstallCommand({
     </span>
   );
 }
-
-export function AdapterHint({
-  agent,
-  copier,
-  entry,
-}: {
-  agent: ListedAgent;
-  copier: ReviewCopy;
-  entry: CatalogAgent;
-}) {
-  return (
-    <div className="dt-voice-adapter">
-      <p className="dt-voice-hint">
-        Install {entry.name} to choose {agent.name}’s model and effort here.
-      </p>
-      <InstallCommand copier={copier} entry={entry} />
-    </div>
-  );
-}
-
 function CatalogList({
   copier,
   entries,

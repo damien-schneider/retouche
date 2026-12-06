@@ -9,6 +9,7 @@ import { addTokens, lenient, tokenCount, usdAmount } from "../usage";
 import {
   type AgentCli,
   type AgentReply,
+  choiceArgs,
   jsonLines,
   parseJson,
   parseLine,
@@ -17,6 +18,7 @@ import {
   toolInputSchema,
   toolTitle,
 } from "./agent-cli";
+import { claudeSettings } from "./settings/claude-settings";
 
 const STRUCTURED_OUTPUT = "StructuredOutput";
 
@@ -200,7 +202,8 @@ function read(stdout: string): AgentReply {
 }
 
 export const claudeCli: AgentCli = {
-  prepare: async (prompt) => ({
+  defaults: { model: "sonnet", thought_level: "low" },
+  prepare: async (prompt, _workdir, choices) => ({
     args: [
       "-p",
       "--input-format",
@@ -213,8 +216,10 @@ export const claudeCli: AgentCli = {
       prompt.schemaJson,
       "--tools",
       "",
-      "--model",
-      "sonnet",
+      ...choiceArgs(choices, {
+        model: (model) => ["--model", model],
+        thought_level: (effort) => ["--effort", effort],
+      }),
       "--no-session-persistence",
       "--setting-sources",
       "",
@@ -226,6 +231,7 @@ export const claudeCli: AgentCli = {
     stdin: await userMessage(prompt),
   }),
   read,
+  settings: claudeSettings,
   signIn: { args: ["auth", "status"], keyEnv: null },
   stepReader: claudeSteps,
 };

@@ -19,6 +19,7 @@ import {
   exitMessage,
   startAgentProcess,
 } from "./acp-process";
+import { unknownMode } from "./acp-session-config";
 import { type StopReason, takeTurn, type TurnOutcome } from "./acp-turn";
 
 const AUTH_REQUIRED = -32_000;
@@ -103,11 +104,7 @@ async function exitReply(
 
 function turnReply(config: AcpLaunch, turn: TurnOutcome): BackendReply {
   if (turn.kind === "unknown-mode") {
-    const offered =
-      turn.available.length === 0 ? "none" : turn.available.join(", ");
-    return failure(
-      `${config.name} has no mode "${config.mode ?? ""}". Modes it offers: ${offered}.`
-    );
+    return failure(unknownMode(config.name, config.mode, turn.available));
   }
   return turn.stopReason === "end_turn"
     ? jsonAnswer(turn.text, turn.usage)

@@ -102,9 +102,7 @@ export function catalogAgent(entry: RegistryEntry): CatalogAgent | null {
   if (binary === undefined && npx === undefined) {
     return null;
   }
-  const adapter = ADAPTERS.find(({ registryId }) => registryId === entry.id);
   return {
-    adapterFor: adapter?.agent ?? null,
     description: entry.description,
     id: entry.id,
     install:

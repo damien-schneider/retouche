@@ -18,7 +18,6 @@ export const VIEW_STYLES = `
 .dt-voice-fold-toggle[aria-expanded="true"] svg { rotate: 180deg; }
 .dt-voice-fold-body { align-self: stretch; padding-top: 4px; }
 .dt-voice-agent-pending { display: flex; align-items: center; min-height: 32px; }
-.dt-voice-adapter { display: flex; flex-direction: column; gap: 2px; }
 .dt-voice-install { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .dt-voice-catalog { display: flex; flex-direction: column; gap: 10px; }
 .dt-voice-catalog ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -77,6 +76,7 @@ export const VIEW_STYLES = `
   background: transparent; color: var(--rt-text); font: inherit; font-weight: 500;
 }
 .dt-voice-select svg { justify-self: end; width: 14px; height: 14px; margin-right: 10px; color: var(--rt-text-muted); pointer-events: none; }
+.dt-voice-select select:disabled { color: var(--rt-text-muted); cursor: default; }
 @supports (appearance: base-select) {
   .dt-voice-select select, .dt-voice-select ::picker(select) { appearance: base-select; }
   .dt-voice-select select::picker-icon { display: none; }

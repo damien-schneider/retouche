@@ -113,7 +113,10 @@ const configOptions = () => [
     { group: "fast", name: "Fast", options: [{ value: "fake-small", name: "Fake Small", description: "Quick answers" }] },
     { group: "smart", name: "Smart", options: [{ value: "fake-large", name: "Fake Large" }] },
   ]),
-  select("effort", "Effort", "thought_level", [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" }]),
+  select("effort", "Effort", "thought_level", [
+    { value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" },
+    ...(state.model === "fake-large" ? [{ value: "max", name: "Max" }] : []),
+  ]),
   { id: "web", name: "Web search", type: "boolean", currentValue: false },
 ];
 const modesOf = () => has("--write-modes")

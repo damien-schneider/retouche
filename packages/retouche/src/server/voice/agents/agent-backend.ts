@@ -1,5 +1,5 @@
-import type { VoiceUsage } from "../../../protocol";
-import type { VoiceRunStep } from "../../../voice/analysis-wire";
+import type { AgentChoices, VoiceUsage } from "../../../protocol";
+import type { AgentSettings, VoiceRunStep } from "../../../voice/analysis-wire";
 import type { RouteEnv } from "../../options";
 
 export const AGENT_TIMEOUT_MS = 180_000;
@@ -30,13 +30,13 @@ export interface AgentPrompt {
   system: string;
 }
 
-export type ChosenSettings = Readonly<Record<string, string>>;
+export type SettingsReader = (model?: string) => Promise<AgentSettings>;
 
 export interface BackendCall {
   env: RouteEnv;
   onStep: (step: VoiceRunStep) => void;
   prompt: AgentPrompt;
-  settings: ChosenSettings;
+  settings: AgentChoices;
   signal: AbortSignal;
   workdir: string;
 }
