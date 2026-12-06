@@ -94,4 +94,78 @@ describe("controls that only paint while the developer uses them", () => {
     renderBareButton("tab");
     expect(measureCorners(cornerConfig)).toMatchObject([MISFIT]);
   });
+
+  it.each([
+    ["focused", "chip", ".chip:focus-visible"],
+    ["pressed", "chip", ".chip:active"],
+    ["toggled on", "chip", '.chip[aria-pressed="true"]'],
+    ["selected", "chip", '.chip[aria-selected="true"]'],
+    ["picked in a command list", "chip", '.chip[data-selected="true"]'],
+    ["highlighted in a menu", "chip", ".chip[data-highlighted]"],
+    ["the current page", "chip", '.chip[aria-current="page"]'],
+    ["expanded", "chip", '.chip[aria-expanded="true"]'],
+    ["open", "chip", '.chip[data-state="open"]'],
+    [
+      "open, through Tailwind's open variant",
+      "open:bg-wash",
+      String.raw`.open\:bg-wash:is([open], :popover-open, :open)`,
+    ],
+  ])(
+    "reports a control that paints only while %s",
+    (_state, className, selector) => {
+      addPageSheet(`${selector} { background-color: rgb(240, 240, 240) }`);
+      renderBareButton(className);
+      expect(measureCorners(cornerConfig)).toMatchObject([MISFIT]);
+    }
+  );
+});
+
+describe("controls that draw only an edge", () => {
+  it.each([
+    ["a border", { border: "1px solid rgb(0, 0, 0)" }],
+    ["a shadow", { boxShadow: "0 1px 2px rgb(0 0 0 / 0.1)" }],
+  ])("reports a chip drawn by %s alone", (_edge, edge) => {
+    const view = render(
+      <Card>
+        <Button radius={10} style={{ ...UNPAINTED, ...edge }} />
+      </Card>
+    );
+    placeChip(view, CARD_PLACE, CHIP_PLACE);
+    expect(measureCorners(cornerConfig)).toMatchObject([MISFIT]);
+  });
+});
+
+function addCrossOriginSheet(css: string): void {
+  addPageSheet(css);
+  const sheet = document.styleSheets.item(document.styleSheets.length - 1);
+  Object.defineProperty(sheet, "cssRules", {
+    get() {
+      throw new DOMException("Cannot access rules", "SecurityError");
+    },
+  });
+}
+
+describe("stylesheets served from another origin", () => {
+  it("counts nothing their states paint, since their rules can't be read", () => {
+    addCrossOriginSheet(
+      ".ghost:hover { background-color: rgb(240, 240, 240) }"
+    );
+    renderBareButton("ghost");
+    expect(measureCorners(cornerConfig)).toStrictEqual([]);
+  });
+
+  it("still measures what they paint at rest", () => {
+    addCrossOriginSheet(".solid { background-color: rgb(240, 240, 240) }");
+    const view = render(
+      <Card>
+        <Button
+          className="solid"
+          radius={10}
+          style={{ backgroundColor: undefined }}
+        />
+      </Card>
+    );
+    placeChip(view, CARD_PLACE, CHIP_PLACE);
+    expect(measureCorners(cornerConfig)).toMatchObject([MISFIT]);
+  });
 });

@@ -115,6 +115,7 @@ async function builtInAgent(
   if (adapter !== undefined && agentOverride(id, env) === "") {
     const launch = {
       ...adapter,
+      defaults: cli.defaults,
       kind: "acp" as const,
       name,
       signInCommand: id,

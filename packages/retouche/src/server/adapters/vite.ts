@@ -2,10 +2,9 @@ import type { ServerResponse } from "node:http";
 
 import { type Connect, loadEnv, type Plugin } from "vite";
 
-import { isLoopbackAddress } from "../../host/loopback-host";
 import { ROUTE_BASE } from "../../protocol";
+import { machineAddresses, rejectOtherMachine } from "../guard/request-guard";
 import { createRouteHandler, type RouteHandler } from "../handler";
-import { errorResponse } from "../json-response";
 import { appEnvs, type ServerOptions } from "../options";
 import { sendWebResponse, toWebRequest } from "./node-http";
 
@@ -22,8 +21,12 @@ async function answer(
   exchange: Exchange
 ): Promise<Response> {
   const { request, response } = exchange;
-  if (!isLoopbackAddress(request.socket.remoteAddress)) {
-    return errorResponse("Retouche only answers this machine.", 403);
+  const otherMachine = rejectOtherMachine(
+    request.socket.remoteAddress,
+    machineAddresses()
+  );
+  if (otherMachine) {
+    return otherMachine;
   }
   const webRequest = await toWebRequest(request, response);
   return webRequest instanceof Request ? await handler(webRequest) : webRequest;

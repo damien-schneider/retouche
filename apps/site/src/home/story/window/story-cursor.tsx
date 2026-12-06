@@ -7,10 +7,11 @@ import {
   ActiveBeat,
   BEATS,
   codeScroll,
-  CodeScrollEnd,
+  CodeScrollStops,
   CURSOR_PATH,
   CURSOR_TARGETS,
   type CursorTarget,
+  type ScrollStops,
   StoryProgress,
   useStoryEase,
 } from "../story-timeline";
@@ -72,9 +73,9 @@ function useSpots(viewport: RefObject<HTMLElement | null>): Spots | null {
 function cursorPath(
   spots: Spots,
   ease: EasingFunction,
-  end: number
+  stops: ScrollStops
 ): ((progress: number) => string) | null {
-  const scroll = codeScroll(ease, end);
+  const scroll = codeScroll(ease, stops);
   const xs: number[] = [];
   const ys: number[] = [];
   for (const { at, target } of CURSOR_PATH) {
@@ -136,7 +137,7 @@ export function StoryCursor({
 }) {
   const spots = useSpots(viewport);
   const ease = useStoryEase();
-  const path = spots && cursorPath(spots, ease, use(CodeScrollEnd));
+  const path = spots && cursorPath(spots, ease, use(CodeScrollStops));
   const style = {
     transform: useTransform(use(StoryProgress), (progress) =>
       path ? path(progress) : "none"

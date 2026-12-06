@@ -3,9 +3,9 @@ import * as m from "motion/react-m";
 import { type ReactNode, use } from "react";
 
 import { cn } from "../../../ui/class-names";
-import { CodeScrollEnd } from "../story-timeline";
+import { CodeScrollStops } from "../story-timeline";
 
-const EDGE = 24;
+export const EDGE = 24;
 
 const RAMP = [0, 0.16, 0.5, 0.84, 1] as const;
 
@@ -36,7 +36,7 @@ export function ScrollEdges({
   children: ReactNode;
   offset: MotionValue<number>;
 }) {
-  const end = use(CodeScrollEnd);
+  const { end } = use(CodeScrollStops);
   const top = useTransform(offset, (y) => edgeShare(-y));
   const bottom = useTransform(offset, (y) => edgeShare(y - end));
   const maskImage = useTransform(offset, (y) => {

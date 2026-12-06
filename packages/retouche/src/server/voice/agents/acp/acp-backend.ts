@@ -167,7 +167,7 @@ async function runAcp(
       },
       onStep: call.onStep,
       prompt: call.prompt,
-      settings: call.settings,
+      settings: { ...config.defaults, ...call.settings },
       workdir: call.workdir,
     }),
   };

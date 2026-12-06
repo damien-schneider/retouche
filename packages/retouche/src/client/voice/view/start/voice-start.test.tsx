@@ -74,6 +74,17 @@ describe("where a session is kept", () => {
     expect(panel.escapesPassedOn()).toBe(0);
   });
 
+  it("lets a second Escape close what it sits in", async () => {
+    const panel = showStart();
+    act(() => {
+      keptIcon().focus();
+    });
+    await screen.findByRole("tooltip");
+    fireEvent.keyDown(keptIcon(), { key: "Escape" });
+    fireEvent.keyDown(keptIcon(), { key: "Escape" });
+    expect(panel.escapesPassedOn()).toBe(1);
+  });
+
   it("describes the list of what a session keeps", () => {
     showStart();
     const list = screen.getByRole("list");

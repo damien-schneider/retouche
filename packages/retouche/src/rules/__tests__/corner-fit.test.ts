@@ -57,6 +57,24 @@ function box({
 
 const card = box({ radius: 14, size: [300, 200] });
 
+function misfitWithRadius(radius: number) {
+  return cornerMisfit({
+    inner: box({ at: [4, 4], radius, size: [80, 32] }),
+    outer: card,
+  });
+}
+
+describe("the pixel of slack a nested corner gets", () => {
+  it("fits within a pixel either way, and no further", () => {
+    expect([misfitWithRadius(9), misfitWithRadius(11)]).toStrictEqual([
+      null,
+      null,
+    ]);
+    expect(misfitWithRadius(8.5)?.wanted).toStrictEqual({ x: 10, y: 10 });
+    expect(misfitWithRadius(11.5)?.wanted).toStrictEqual({ x: 10, y: 10 });
+  });
+});
+
 describe("a rounded element in the corner of a rounded container", () => {
   it("fits when its radius is the container's minus the inset", () => {
     const inner = box({ at: [4, 4], radius: 10, size: [80, 32] });

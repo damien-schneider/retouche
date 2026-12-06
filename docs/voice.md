@@ -10,22 +10,24 @@ Voice sessions are experimental and off by default. Turn them on with the `voice
 
 ## Start screen
 
-Session, on the bar or in the panel's head, opens the voice place without recording. The microphone stays off until Start recording. Before the first recording the place shows the start screen:
+Session, on the bar or in the panel's head, opens the voice place without recording. Before the first recording the place shows the start screen: what a session keeps (what you say, what you point at and click, and screenshots of what you point at), Kept on this computer with where behind its `i`, then [Apply as you talk](#apply-as-you-talk).
 
-- **What a session keeps**, with where it is kept behind its `i`.
-- **Language.**
-- **Listening.** Browser, On this device where Chrome offers it, then each speech-to-text key the dev server holds. A lone way is named rather than offered, and where the audio goes sits behind its `i`. While there is no key, Add a speech-to-text key opens a form for a Groq, Mistral or OpenAI key right there.
-- **Feedback.** While I talk or When I stop.
-- **Written by.** A dropdown of every agent found or added, which flags only the ones not signed in. Where the chosen one runs and what it gets sit behind its `i`; when it is signed out, the command that signs it in sits right under it. Claude Code, Codex, Mastra Code and every ACP agent add their own choices under it, as they list them: the model, then the effort or thinking level and the speed that model offers. Picking another model lists its own efforts; until they arrive, the effort waits for it. Below, Agents you can install lists the registry's agents that aren't installed, each with what it is and how to install it; one shows up in the dropdown once installed.
-- **Start recording**, centered, with what keeps it from starting right under it.
+The recorder sits at the foot of the place:
 
-Each `i` opens its tip on hover, focus or tap, and `Esc` closes it.
+- **Settings.** Language, then, once there is an agent to write, Feedback (While I talk or When I stop) and Screenshots per run, from None to up to 8 screenshots of the elements you talked about per run; fewer cost fewer tokens.
+- **Listening**, on the left. The microphone, with Test microphone, then Browser, On this device where Chrome offers it, the local models on an Apple Silicon Mac, and each speech-to-text key the dev server holds. Each row says where the audio goes. While there is no key, Add a speech-to-text key opens a form for a Groq, Mistral or OpenAI key right there.
+- **Start recording**, in the middle, with what keeps it from starting right under it.
+- **Written by**, on the right. A list of every agent found or added, which flags only the ones not signed in. The chosen one says where it runs and what it gets; when it is signed out, the command that signs it in sits right under it. Claude Code, Codex, Mastra Code and every ACP agent add their own choices under it, as they list them: the model, then the effort or thinking level and the speed that model offers. Picking another model lists its own efforts; until they arrive, the effort waits for it. Below, Agents you can install lists the registry's agents that aren't installed, each with what it is and how to install it; one shows up in the list once installed.
+
+The microphone stays off until Start recording. The one exception is the level meter in Listening, which shows the microphone live once the browser already lets the page use it.
+
+Each `i` opens its tip on hover, focus or tap, and `Esc` closes it; a second `Esc` closes the tray it sits in.
 
 ## While recording
 
 An outline names the element you point at. Hold `Space` to hide it while you keep pointing, and let go to bring it back. A space typed in a field still types, and a held `Space` neither scrolls the page nor presses the focused button.
 
-The voice place, ringed in red, shows Recording, the time, Pause and Stop, what you are saying, the element you point at and the `Space` hint, then the same choices as the start screen, which you can change as you talk.
+The voice place, ringed in red, shows Recording, the time, Pause and Stop, what you are saying, the element you point at and the `Space` hint. Settings stays at hand: Written by, Language, Feedback and Screenshots per run change as you talk, and Listening once you pause.
 
 On the bar, Session turns red, its dot pulsing, and becomes the time, your voice level and the last words heard, or, while you say nothing, how to hide the outline, with Stop.
 
@@ -33,25 +35,25 @@ On the bar, Session turns red, its dot pulsing, and becomes the time, your voice
 
 Each card has its quote, the time you said it, the component and the annotated screenshot, which a click zooms out to the whole screen. Copy a card, open its call site in your editor or dismiss it.
 
-Above the cards:
+The panel's title says when the session was recorded, and Sessions beside it lists the others. Under the title, the agent that wrote the cards and when; its arrow opens the model, the tokens it used and Re-run with any agent, which then stays the agent under Written by.
 
-- one line says when the session was recorded and for how long, and opens History;
-- under it, the agent that wrote the cards and when, with Re-run and, behind its arrow, the other agents;
-- then Copy all, Record more and New session, which opens the start screen and keeps this session in History.
+Copy all hands the session over; once your agent has handled some cards, it becomes Copy what's left. Record more is the recorder's button, and Back to start, the arrow in the head, opens the start screen and keeps this session in Sessions.
 
-What you say and the screenshots are saved as they come, whatever the agent does. After a failed run, While I talk asks the agent again only when you re-run it or stop. The full transcript folds away under the cards.
+What you said and the cards read as one conversation, each card under the sentence it came from. What you say and the screenshots are saved as they come, whatever the agent does. After a failed run, While I talk asks the agent again only when you re-run it or stop.
 
-## History
+## Sessions
 
-History, at the top of the voice place once a session is saved, lists this project's sessions newest first, each with what was said first, its date, length, item count and page. Open one to get its cards, Copy all and Record more. Delete asks before it discards one.
+Sessions, in the head of the voice place once a session is saved and while nothing records, lists this project's sessions newest first, each with what was said first, its date, length, item count and page. Open one to get its cards, Copy all and Record more; when the dev server can't be reached, the session on screen and the list stay as they were. Delete asks before it discards one.
+
+Coming back to a tab left alone for more than 15 minutes opens a new session, and the last one stays in Sessions.
 
 ## Apply as you talk
 
 While you record, your own coding agent can make each change as you say it.
 
-1. Copy the prompt from the voice place into Claude Code, Codex, Cursor or any agent that runs commands. Agents that prefer MCP get the same feed from `retouche mcp`. Preview, under the copy buttons, shows exactly what each one copies.
+1. Copy prompt, in the voice place, copies the prompt for Claude Code, Codex, Cursor or any agent that runs commands. Agents that prefer MCP get the same feed from `retouche mcp`. Preview, under Copy prompt, shows exactly what it copies.
 2. The agent loops on `retouche next`, which hands it each card once you have moved on from it or gone quiet, and takes back its report.
-3. Each card then shows what the agent did with it (working, applied, skipped or undone) with its note. Ask the agent to undo sends an applied card back, and Copy all hands over only what is left.
+3. Each card then shows what the agent did with it (working, applied, skipped or reverted) with its note. Ask the agent to undo sends an applied card back, and Copy what's left hands over only what is left.
 
 Retouche still edits nothing: your agent does, on its own permissions, and the feed goes through files in your data folder, never the dev route.
 
@@ -125,25 +127,26 @@ On Next.js, pass the same options to the route: `export const { GET, POST } = cr
 | Field | Purpose |
 | --- | --- |
 | `voice.agents` | Writers offered next to the built-in ones, in this order. Each `name` is shown in the panel and must differ from the others and from the built-in agents |
-| `kind: "acp"` | Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) on stdio, started with `command` and `args`: `copilot --acp`, `gemini --acp`, `opencode acp` and others. It is listed when `command` is found. It runs in a temporary folder, gets no file system or terminal from Retouche, and of the permissions it asks for, only reading and searching files are granted; what it does without asking is up to the agent |
+| `kind: "acp"` | Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) on stdio, started with `command` and `args`: `copilot --acp`, `gemini --acp`, `opencode acp` and others. It is listed when `command` is found. It runs in a temporary folder, gets no file system or terminal from Retouche, and of the permissions it asks for, only reading and searching files inside that folder are granted; what it does without asking is up to the agent |
 | `mode` | Optional, ACP only: the id of one of the agent's session modes to switch to before the run. A mode the agent does not offer fails the run with the ones it does. Without it, the agent is switched to its mode named read-only, plan or ask when it has one |
 | `kind: "endpoint"` | Any OpenAI-compatible Chat Completions API: Mastra Gateway, OpenRouter, OpenAI, Ollama or LM Studio. `baseUrl` is the part before `/chat/completions`; the model needs image input and structured output |
 | `apiKeyEnv` | The environment variable holding the key, sent as a Bearer token. An agent or transcriber whose variable is empty is not offered. Leave it out for a local server |
 | `voice.transcriber` | An OpenAI-compatible `/audio/transcriptions` API. Each sentence is sent as one short clip; the audio is never written to disk |
 
-Invalid voice options stop the dev server at startup with every issue listed.
+Invalid voice options stop the dev server at startup with every issue listed under Vite. Under Next.js and Bun, the route builds on its first request, which answers with them, and the overlay shows them.
 
 ## How a session works
 
 ### Listening
 
-Voice sessions listen in one of three ways:
+Voice sessions listen in one of four ways:
 
-- **Browser** uses the browser's speech recognition, in Chrome, Edge or Safari. Chrome sends the audio to Google's speech service.
+- **Browser** uses the browser's speech recognition, in Chrome, Edge or Safari. Chrome sends the audio to Google's speech service. Chromium forks without that service, such as Brave or Dia, aren't offered it.
 - **On this device** uses Chrome's on-device recognition, offered when Chrome can run it for the language, after downloading the language once. The audio stays on the computer.
+- **A local model**, on an Apple Silicon Mac: Local small, medium or large, downloaded once from Listening into your data folder, where Local models also deletes them. The dev route runs it and gets the audio as you speak, so the words show while you talk, and the audio stays on the computer.
 - **A speech-to-text key**, from the start screen, the environment or the `voice` options, gets one clip per sentence, cut after 1.5 s of silence or at 60 s, through the dev route, which never stores it. A Mistral key gets the same sentences as they are said, streamed through the dev route, so the words show while you talk.
 
-Recognition is primed with the page's own words, up to 60 short headings, buttons, links and labels plus the components you point at, where the browser supports it; they go nowhere else. Outside a speech-to-text key, the microphone itself only drives the level meter.
+Recognition is primed with the page's own words, up to 60 short headings, buttons, links and labels plus the components you point at, where the browser supports it; they go nowhere else. With Browser or On this device, the microphone itself only drives the level meter.
 
 ### Pointing and screenshots
 
@@ -161,7 +164,7 @@ The dev route keeps the session, its transcript and screenshots in your user dat
 | Linux   | `$XDG_DATA_HOME/retouche/` or `~/.local/share/retouche/` |
 | Windows | `%LOCALAPPDATA%\retouche\`                               |
 
-There is one folder per project (its folder name and a short hash of its path) and one per session inside it, readable by you only. `XDG_DATA_HOME`, when set, wins on every system. Sessions are kept until you delete them from History; sessions saved by earlier versions in `node_modules/.cache/retouche/voice/` are not moved.
+There is one folder per project (its folder name and a short hash of its path) and one per session inside it, readable by you only. `XDG_DATA_HOME`, when set, wins on every system. Sessions are kept until you delete them from Sessions; sessions saved by earlier versions in `node_modules/.cache/retouche/voice/` are not moved.
 
 ### The agent run
 
@@ -171,11 +174,11 @@ The dev route runs the agent itself, in the background, on your existing login a
 - `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off;
 - any other ACP agent in its read-only, plan or ask mode when it has one.
 
-Of the permissions an ACP agent asks for, only reading and searching files are granted; what it does without asking is up to the agent. Each run uses the model and effort shown under Written by: the model first, then an effort that model offers. Left alone, Claude Code runs Sonnet at low effort, and Codex and Mastra Code their default model at low effort; an agent that can't list its models runs on these too.
+Of the permissions an ACP agent asks for, only reading and searching files inside its temporary folder are granted; what it does without asking is up to the agent. Each run uses the model and effort shown under Written by: the model first, then an effort that model offers. Left alone, Claude Code runs Sonnet at low effort, and Codex and Mastra Code their default model at low effort, whether through their CLI or their ACP adapter; an agent that can't list its models runs on these too.
 
 It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH` and `RETOUCHE_MASTRACODE_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
 
-Retouche finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `RETOUCHE_ACP_REGISTRY` points it at another URL, or `off` turns it off.
+Retouche finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `RETOUCHE_ACP_REGISTRY` points it at another URL, read on the next start without waiting for the day to pass, or `off` turns it off.
 
 Each run rewrites the whole list, keeps the ids of the cards it keeps, and leaves out the ones you dismissed. While I talk runs the agent 1.5 s after each new sentence, one run at a time.
 

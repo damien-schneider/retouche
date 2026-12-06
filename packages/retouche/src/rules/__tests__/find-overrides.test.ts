@@ -58,6 +58,15 @@ describe("finding call-site overrides", () => {
     ).toStrictEqual([]);
   });
 
+  it("leaves truncation, wrapping and scrolling utilities alone", () => {
+    expect(
+      labelsFound("Text", {
+        className:
+          "truncate line-clamp-2 text-ellipsis text-clip whitespace-nowrap text-nowrap break-words overflow-x-auto scroll-mt-4 snap-start",
+      })
+    ).toStrictEqual([]);
+  });
+
   it("reads variants and important marks before classifying", () => {
     expect(
       labelsFound("Text", { className: "md:!text-xl hover:text-red-500" })
@@ -145,6 +154,38 @@ describe("overrides the team has allowed", () => {
     expect(labelsFound("Text", { className: "font-bold" })).toStrictEqual([
       ["font-bold", ["font-weight"]],
     ]);
+  });
+});
+
+describe("how an allow entry matches an override", () => {
+  it("matches an allowed class by its name, whatever variants or important mark it carries", () => {
+    expect(
+      labelsFound("Button", {
+        className: "md:hover:!text-muted-foreground dark:text-muted-ink/80",
+      })
+    ).toStrictEqual([]);
+  });
+
+  it("lets an override through when it matches either list of an entry", () => {
+    const mixed = compileConfig({
+      allow: [
+        {
+          classes: ["tracking-*"],
+          component: "Heading",
+          properties: ["font-size"],
+        },
+      ],
+      components: ["Heading"],
+    });
+    expect(
+      findOverrides(mixed, {
+        component: "Heading",
+        props: {
+          className: "tracking-wide text-lg font-bold",
+          style: { fontSize: 18 },
+        },
+      }).map(({ label }) => label)
+    ).toStrictEqual(["font-bold"]);
   });
 });
 

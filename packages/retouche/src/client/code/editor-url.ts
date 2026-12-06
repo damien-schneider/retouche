@@ -6,13 +6,17 @@ type EditorLink = (
   column: number
 ) => string;
 
-// VS Code-family links want `/c:/dir/file.tsx` on Windows.
+// VS Code-family links want `/c:/dir/file.tsx` on Windows. `encodeURI` keeps
+// `#` and `?`, which would cut the path at a fragment or a query.
 const fileSchemeLink =
   (scheme: string): EditorLink =>
   (absolutePath, line, column) => {
     const slashed = absolutePath.replaceAll("\\", "/");
     const rooted = slashed.startsWith("/") ? slashed : `/${slashed}`;
-    return `${scheme}://file${encodeURI(rooted)}:${line}:${column}`;
+    const encoded = encodeURI(rooted)
+      .replaceAll("#", "%23")
+      .replaceAll("?", "%3F");
+    return `${scheme}://file${encoded}:${line}:${column}`;
   };
 
 const EDITOR_LINKS: Record<EditorId, EditorLink> = {

@@ -15,9 +15,17 @@ import {
   vi,
 } from "vitest";
 
-import { REQUEST_HEADER, ROUTE_BASE } from "../../protocol";
+import { version } from "../../../package.json";
+import {
+  EDITORS,
+  REQUEST_HEADER,
+  ROUTE_BASE,
+  statusSchema,
+} from "../../protocol";
 import { createRoute } from "../adapters/next";
 import { createRouteHandler } from "../handler";
+import type { RouteEnv, ServerOptions } from "../options";
+import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const ORIGIN = "http://localhost:3000";
@@ -87,23 +95,105 @@ describe("request guard", () => {
     );
     expect(response.status).toBe(403);
   });
+});
 
-  it("answers a dev hostname listed in allowedHosts", async () => {
-    const custom = createRouteHandler(
-      { allowedHosts: ["app.test"], root: sandbox },
-      {}
+async function statusOn(
+  origin: string,
+  env: RouteEnv,
+  options: ServerOptions = {}
+): Promise<number> {
+  const handler = createRouteHandler({ ...options, root: sandbox }, env);
+  const response = await handler(
+    new Request(`${origin}${ROUTE_BASE}/status`, {
+      headers: { [REQUEST_HEADER]: PAIR_TOKEN },
+    })
+  );
+  return response.status;
+}
+
+describe("dev hostnames besides localhost", () => {
+  it("answers every name RETOUCHE_HOSTS lists, comma-separated, and no other", async () => {
+    const env = { RETOUCHE_HOSTS: "app.test, Admin.Test" };
+
+    await expect(statusOn("http://app.test:3000", env)).resolves.toBe(200);
+    await expect(statusOn("http://admin.test:3000", env)).resolves.toBe(200);
+    await expect(statusOn("http://other.test:3000", env)).resolves.toBe(403);
+  });
+
+  it("answers a name copied with its scheme and port", async () => {
+    const env = { RETOUCHE_HOSTS: "http://app.test:5173/" };
+
+    await expect(statusOn("http://app.test:5173", env)).resolves.toBe(200);
+  });
+
+  it("answers the subdomains of a name written the way Vite and Next.js write them", async () => {
+    const options = { allowedHosts: [".vite.test", "*.next.test"] };
+
+    await expect(statusOn("http://vite.test", {}, options)).resolves.toBe(200);
+    await expect(statusOn("http://a.vite.test", {}, options)).resolves.toBe(
+      200
     );
-    const response = await custom(
+    await expect(statusOn("http://a.next.test", {}, options)).resolves.toBe(
+      200
+    );
+    await expect(statusOn("http://next.test", {}, options)).resolves.toBe(403);
+    await expect(statusOn("http://avite.test", {}, options)).resolves.toBe(403);
+  });
+
+  it("answers the team's names in allowedHosts and a developer's own in RETOUCHE_HOSTS", async () => {
+    const env = { RETOUCHE_HOSTS: "mine.test" };
+    const options = { allowedHosts: ["team.test"] };
+
+    await expect(statusOn("http://team.test", env, options)).resolves.toBe(200);
+    await expect(statusOn("http://mine.test", env, options)).resolves.toBe(200);
+  });
+
+  it("names the refused hostname and where to add it", async () => {
+    const handler = createRouteHandler({ root: sandbox }, {});
+    const response = await handler(
       new Request(`http://app.test:3000${ROUTE_BASE}/status`, {
         headers: { [REQUEST_HEADER]: PAIR_TOKEN },
       })
     );
-    expect(response.status).toBe(200);
+
+    await expect(response.json()).resolves.toStrictEqual({
+      error:
+        "Retouche does not answer on app.test. Add it to RETOUCHE_HOSTS or allowedHosts.",
+    });
+  });
+
+  it("refuses to start on a name it cannot read", () => {
+    expect(() =>
+      createRouteHandler({ root: sandbox }, { RETOUCHE_HOSTS: "my app.test" })
+    ).toThrow('Retouche cannot read "my app.test" as a hostname');
+  });
+});
+
+describe("the editor code opens in", () => {
+  it.each(EDITORS)(
+    "opens code in %s when RETOUCHE_EDITOR names it",
+    async (editor) => {
+      const handler = createRouteHandler(
+        { root: sandbox },
+        { RETOUCHE_EDITOR: ` ${editor.toUpperCase()} ` }
+      );
+      const response = await handler(routeRequest("/status"));
+
+      expect(statusSchema.parse(await response.json()).editor).toBe(editor);
+    }
+  );
+
+  it("refuses to start on an editor it cannot open, naming the ones it can", () => {
+    expect(() =>
+      createRouteHandler({ root: sandbox }, { RETOUCHE_EDITOR: "code" })
+    ).toThrow(
+      'Retouche cannot open code in "code": set RETOUCHE_EDITOR to cursor, vscode, webstorm, windsurf, zed.'
+    );
   });
 });
 
 describe("route endpoints", () => {
-  it("reports the editor and the coding agents installed", async () => {
+  it("reports the editor, the coding agents installed and its own release", async () => {
     const missing = join(sandbox, "missing-agent");
     const handler = createRouteHandler(
       { root: sandbox },
@@ -123,6 +213,7 @@ describe("route endpoints", () => {
       follow: null,
       marker: "retouche",
       transcribers: [],
+      version,
     });
   });
 
@@ -193,13 +284,15 @@ describe("voice options", () => {
   });
 });
 
+function stubRouteData(): void {
+  vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
+  vi.stubEnv("XDG_DATA_HOME", join(sandbox, "data"));
+}
+
 describe("Next route", () => {
   const route = createRoute({ root: sandbox });
 
-  beforeEach(() => {
-    vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
-    vi.stubEnv("XDG_DATA_HOME", join(sandbox, "data"));
-  });
+  beforeEach(stubRouteData);
 
   it("answers with an empty 404 outside next dev", async () => {
     vi.stubEnv("NODE_ENV", "production");
@@ -213,6 +306,28 @@ describe("Next route", () => {
     const response = await route.GET(routeRequest("/status"));
     expect(response.status).toBe(200);
   });
+
+  it("tells the overlay why it can't start on options it can't read", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("RETOUCHE_EDITOR", "code");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const misconfigured = createRoute({ root: sandbox });
+
+    const response = await misconfigured.GET(routeRequest("/status"));
+    logged.mockRestore();
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toStrictEqual({
+      error:
+        'Retouche cannot open code in "code": set RETOUCHE_EDITOR to cursor, vscode, webstorm, windsurf, zed.',
+    });
+  });
+});
+
+describe("Next route requests", () => {
+  const route = createRoute({ root: sandbox });
+
+  beforeEach(stubRouteData);
 
   it("accepts posted voice requests under next dev", async () => {
     vi.stubEnv("NODE_ENV", "development");
@@ -239,5 +354,37 @@ describe("Next route", () => {
       })
     );
     expect(response.status).toBe(413);
+  });
+});
+
+describe("Next route environment", () => {
+  beforeEach(stubRouteData);
+
+  it("keeps RETOUCHE_ variables next dev loaded from .env.local and hands no other to a spawned agent", async () => {
+    const project = mkdtempSync(join(tmpdir(), "retouche-next-env-"));
+    writeFileSync(
+      join(project, ".env.local"),
+      "DATABASE_URL=postgres://secret\nRETOUCHE_EDITOR=zed\n"
+    );
+    const fake = writeFakeAgent(project, "claude", { stdout: [] });
+    const missing = join(project, "missing-agent");
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("XDG_CONFIG_HOME", project);
+    vi.stubEnv("RETOUCHE_CLAUDE_PATH", fake.path);
+    vi.stubEnv("RETOUCHE_CODEX_PATH", missing);
+    vi.stubEnv("RETOUCHE_MASTRACODE_PATH", missing);
+    vi.stubEnv("DATABASE_URL", "postgres://secret");
+    vi.stubEnv("RETOUCHE_EDITOR", "zed");
+
+    const response = await createRoute({ root: project }).GET(
+      routeRequest(VOICE_STATUS)
+    );
+    const { editor } = statusSchema.parse(await response.json());
+    const [call] = fake.calls();
+    rmSync(project, { force: true, recursive: true });
+
+    expect(editor).toBe("zed");
+    expect(call?.env).toContain("PATH");
+    expect(call?.env).not.toContain("DATABASE_URL");
   });
 });

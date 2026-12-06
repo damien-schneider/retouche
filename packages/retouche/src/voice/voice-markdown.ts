@@ -1,7 +1,14 @@
 import { clock, recordedMs } from "../clock";
 import { headingOf, locationText } from "../element-markdown";
-import type { VoiceSession } from "../protocol";
+import type {
+  VoiceElement,
+  VoiceMoment,
+  VoicePassage,
+  VoiceSession,
+  VoiceStoredShot,
+} from "../protocol";
 import type { ReviewItem } from "./review-items";
+import { passageRuns, type SpokenRun } from "./spoken-timeline";
 
 const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -15,11 +22,18 @@ function itemHeading(item: ReviewItem): string {
   return item.kind === "feedback" ? item.title : `"${item.quote}"`;
 }
 
+function siteLines(element: VoiceElement | null): string[] {
+  const callSite = locationText(element?.callSite ?? null);
+  const component = locationText(element?.componentSite ?? null);
+  return [
+    ...(callSite === null ? [] : [`Call site: ${callSite}`]),
+    ...(component === null ? [] : [`Component: ${component}`]),
+  ];
+}
+
 function factLines(item: ReviewItem): string[] {
   const element = item.moment?.element ?? null;
   const said = `Said at ${clock(item.saidAtMs)}`;
-  const callSite = locationText(element?.callSite ?? null);
-  const component = locationText(element?.componentSite ?? null);
   const isFeedback = item.kind === "feedback";
   const screenshot =
     isFeedback && item.figure !== null ? item.figure : item.screenshot;
@@ -27,11 +41,49 @@ function factLines(item: ReviewItem): string[] {
     isFeedback && item.detail && `Change: ${item.detail}`,
     isFeedback ? `${said}: "${item.quote}"` : said,
     element && `Element: ${headingOf(element)}`,
-    callSite !== null && `Call site: ${callSite}`,
-    component !== null && `Component: ${component}`,
+    ...siteLines(element),
     item.page && `Page: ${item.page}`,
     screenshot !== null && `Screenshot: ${screenshot}`,
   ].filter((line): line is string => Boolean(line));
+}
+
+function share(part: number, whole: number): string {
+  return `${Math.round((part / whole) * 100)}%`;
+}
+
+function shotLine({ rect }: VoiceMoment, shot: VoiceStoredShot): string {
+  return `Screenshot: ${shot.path}, the element ${share(rect.x, shot.width)} from the left and ${share(rect.y, shot.height)} from the top`;
+}
+
+function runLines(run: SpokenRun, session: VoiceSession): string[] {
+  const said = `- "${run.text}"`;
+  const moment = session.moments.find(({ id }) => id === run.momentId);
+  if (moment === undefined) {
+    return [said];
+  }
+  const shot = session.shots.find(({ id }) => id === moment.shotId);
+  const facts = [
+    ...siteLines(moment.element),
+    ...(shot === undefined ? [] : [shotLine(moment, shot)]),
+  ];
+  return [
+    `${said}, pointing at ${headingOf(moment.element)}`,
+    ...facts.map((line) => `  - ${line}`),
+  ];
+}
+
+/** Splits a passage where the developer pointed elsewhere, so "this" and "that" keep their element. */
+export function saidMarkdown(
+  session: VoiceSession,
+  passage: VoicePassage
+): string {
+  const page = passage.page === "" ? "" : ` on ${passage.page}`;
+  return [
+    `### Said at ${clock(passage.startMs)}${page}`,
+    ...passageRuns(passage, session.moments).flatMap((run) =>
+      runLines(run, session)
+    ),
+  ].join("\n");
 }
 
 export function itemMarkdown(item: ReviewItem, number: number): string {

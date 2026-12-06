@@ -93,15 +93,17 @@ describe("after recording", () => {
     ]);
   });
 
-  it("names the agent and the model that wrote the feedback, after the conversation", () => {
+  it("names the agent that wrote the feedback after the conversation, and its model behind the arrow", () => {
     const { voice } = fakeVoice({ session: written });
     render(<VoiceView editor={null} voice={voice} />);
 
     const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
-    expect(writerLine().textContent).toContain("claude-sonnet-5-5");
     expect(conversation.compareDocumentPosition(writerLine())).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
+    expect(screen.queryByText("claude-sonnet-5-5")).toBeNull();
+    fireEvent.click(writerLine());
+    expect(screen.getByText("claude-sonnet-5-5")).toBeTruthy();
   });
 });
 

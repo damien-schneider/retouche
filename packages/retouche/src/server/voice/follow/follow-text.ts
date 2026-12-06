@@ -1,8 +1,8 @@
 import type { VoicePassage, VoiceSession } from "../../../protocol";
 import type { FollowOutcome } from "../../../voice/follow-cards";
 import { FOLLOW_TOOL } from "../../../voice/follow-prompt";
-import { passageItems, reviewItems } from "../../../voice/review-items";
-import { cardMarkdown } from "../../../voice/voice-markdown";
+import { reviewItems } from "../../../voice/review-items";
+import { cardMarkdown, saidMarkdown } from "../../../voice/voice-markdown";
 import { inertUntrustedTags } from "../untrusted-text";
 import type { FollowEvent } from "./follow-feed";
 import type { SentCard } from "./follow-files";
@@ -70,8 +70,10 @@ function saidText(
   session: VoiceSession,
   reply: FollowReply
 ): string {
-  const said = passageItems(session, passages).map(cardMarkdown).join("\n\n");
-  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke them, with no written card. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. Then ${nextCall(reply)} for what they say next.`;
+  const said = passages
+    .map((passage) => saidMarkdown(session, passage))
+    .join("\n\n");
+  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke them, with no written card. Each quote names the element they pointed at while saying it, so "this" and "that" mean that element. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. Then ${nextCall(reply)} for what they say next.`;
 }
 
 const UNDO_LEADS = {

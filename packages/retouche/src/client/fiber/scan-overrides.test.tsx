@@ -60,6 +60,10 @@ function Text({
   return <p className={className}>{children}</p>;
 }
 
+function Caption({ className }: { className: string }) {
+  return <small className={className}>Billed yearly</small>;
+}
+
 function Card({ title }: { title: string }) {
   return (
     <section>
@@ -136,6 +140,11 @@ describe("scanning the page for call-site overrides", () => {
     expect(scanned()).toStrictEqual([
       { component: "Button", node: "Save", overrides: ["text-lg"] },
     ]);
+  });
+
+  it("leaves components the config does not list alone", () => {
+    render(<Caption className="text-lg font-bold" />);
+    expect(scanned()).toStrictEqual([]);
   });
 
   it("trusts the design system's own composition", () => {

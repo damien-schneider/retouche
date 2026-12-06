@@ -63,14 +63,11 @@ const STYLES = [
 
 function stepperOf(state: LayerState): Stepper | null {
   const { selectedSite, shownSites } = state;
-  if (!selectedSite) {
+  const index = selectedSite ? shownSites.indexOf(selectedSite) : -1;
+  if (index === -1) {
     return null;
   }
-  return {
-    index: shownSites.indexOf(selectedSite),
-    onStep: state.stepBy,
-    total: shownSites.length,
-  };
+  return { index, onStep: state.stepBy, total: shownSites.length };
 }
 
 function LayerTools({ state, voice }: { state: LayerState; voice: Voice }) {
@@ -112,13 +109,13 @@ function LayerToolbar({
     navigation.isVoice;
   return (
     <Toolbar
+      findings={state.sites.length + state.corners.length}
       grip={grip}
       hasConfigError={state.layerConfig.config === null}
       isOpen={navigation.isOpen}
       onOpen={() => {
         navigation.open({ resume });
       }}
-      sites={state.sites}
     >
       <LayerTools state={state} voice={voice} />
     </Toolbar>

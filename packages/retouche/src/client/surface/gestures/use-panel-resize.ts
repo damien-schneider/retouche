@@ -9,6 +9,7 @@ import { clampPanelWidth, PANEL_WIDTH } from "../dock-geometry";
 import type { Dock } from "../use-dock";
 
 export interface ResizeProps {
+  "aria-keyshortcuts": string;
   onDoubleClick: () => void;
   onKeyDown: (event: KeyboardEvent) => void;
   onLostPointerCapture: () => void;
@@ -22,6 +23,7 @@ const KEY_DIRECTIONS = new Map([
   ["ArrowLeft", -1],
   ["ArrowRight", 1],
 ]);
+const RESIZE_KEYS = [...KEY_DIRECTIONS.keys()].join(" ");
 
 interface ResizeDrag {
   pointerX: number;
@@ -54,6 +56,7 @@ export function usePanelResize(options: {
   };
 
   return {
+    "aria-keyshortcuts": RESIZE_KEYS,
     onDoubleClick: () => {
       dock.resizeTo(PANEL_WIDTH.default);
     },

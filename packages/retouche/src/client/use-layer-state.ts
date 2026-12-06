@@ -194,6 +194,26 @@ function sitesInView(
   };
 }
 
+function stepAction(
+  navigation: LayerNavigation,
+  instances: OverrideInstance[],
+  { selectedSite, shownSites }: Pick<LayerState, "selectedSite" | "shownSites">
+): LayerState["stepBy"] {
+  return (delta) => {
+    if (!(selectedSite && shownSites.includes(selectedSite))) {
+      const end = shownSites.at(delta > 0 ? 0 : -1);
+      if (end) {
+        navigation.select(end.lead, instances);
+      }
+      return;
+    }
+    const next = siteBeside(shownSites, selectedSite, delta);
+    if (next) {
+      navigation.step(next.lead, instances);
+    }
+  };
+}
+
 function instanceActions(
   navigation: LayerNavigation,
   instances: OverrideInstance[]
@@ -233,7 +253,6 @@ export function useLayerState(
   const selection = layerConfig.config ? resolved : null;
   const picked = selection?.kind === "live" ? selection.instance : null;
   const siteView = sitesInView(instances, navigation.propertyFilter, picked);
-  const { selectedSite, shownSites } = siteView;
 
   return {
     ...toggles,
@@ -250,11 +269,6 @@ export function useLayerState(
     setHovered,
     setIsHolding,
     shownCorners: cornersInLens(corners, navigation.propertyFilter),
-    stepBy: (delta) => {
-      const next = selectedSite && siteBeside(shownSites, selectedSite, delta);
-      if (next) {
-        navigation.step(next.lead, instances);
-      }
-    },
+    stepBy: stepAction(navigation, instances, siteView),
   };
 }

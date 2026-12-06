@@ -93,6 +93,17 @@ describe("pairing a page with the machine running the dev server", () => {
     expect(response.status).toBe(200);
   });
 
+  it("hands the token to a subdomain of a name written the way Next.js writes it", async () => {
+    const custom = createRouteHandler(
+      { allowedHosts: ["*.billing.test"], root: sandbox },
+      {}
+    );
+
+    const response = await pairFrom(custom, "http://eu.billing.test:3000");
+
+    expect(response.status).toBe(200);
+  });
+
   it("refuses a hostname rebound onto the loopback listener", async () => {
     const port = await pairPort(handler);
 

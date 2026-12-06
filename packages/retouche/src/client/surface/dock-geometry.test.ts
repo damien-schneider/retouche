@@ -6,8 +6,11 @@ import {
   nearestPlacement,
   PANEL_WIDTH,
   recentSamples,
+  restingSheet,
   rubberBand,
+  sheetShare,
   throwVelocity,
+  type SheetDetent,
 } from "./dock-geometry";
 
 const viewport = { height: 800, width: 1000 };
@@ -83,5 +86,30 @@ describe("resizing the panel", () => {
     expect(clampPanelWidth(10)).toBe(PANEL_WIDTH.min);
     expect(clampPanelWidth(5000)).toBe(PANEL_WIDTH.max);
     expect(clampPanelWidth(500)).toBe(500);
+  });
+});
+
+function heightOf(detent: SheetDetent, screen: number): number {
+  return Math.round(sheetShare(detent, screen) * screen);
+}
+
+describe("the half sheet on a phone", () => {
+  it("takes half of a tall screen", () => {
+    expect(heightOf("half", 844)).toBe(422);
+  });
+
+  it("keeps enough room to scroll on a short screen", () => {
+    expect(heightOf("half", 568)).toBe(420);
+  });
+
+  it("never grows past the full sheet", () => {
+    expect(heightOf("half", 400)).toBe(heightOf("full", 400));
+  });
+
+  it("settles a release on the detent nearest to the floored half", () => {
+    const half = sheetShare("half", 568);
+    expect(restingSheet(half + 0.05, 568)).toBe("half");
+    expect(restingSheet(half / 2 - 0.01, 568)).toBeNull();
+    expect(restingSheet(0.88, 568)).toBe("full");
   });
 });

@@ -1,3 +1,4 @@
+import { REPOSITORY } from "../credits";
 import { Heading } from "../ui/heading";
 import { Text } from "../ui/text";
 import { CopyPrompt } from "./copy-prompt";
@@ -37,9 +38,18 @@ export function Intro() {
         typography, whatever styles them. Then open localhost.
       </Text>
       <Text>
-        Obs: React 19 with Vite, or Next.js 16 with the App Router and
-        Turbopack. Retouche runs only in development; the agent installs it from
-        npm, where it is named retouche-dev.
+        Requires React 19 with Vite, Next.js 16 on the App Router and Turbopack,
+        or Bun. Retouche runs only in development. Its npm package is named
+        retouche-dev, and you can read{" "}
+        <a
+          className="text-ink decoration-ink/30 hover:decoration-ink underline underline-offset-2 transition-colors duration-150"
+          href={`https://github.com/${REPOSITORY}`}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          its source on GitHub
+        </a>
+        .
       </Text>
     </section>
   );

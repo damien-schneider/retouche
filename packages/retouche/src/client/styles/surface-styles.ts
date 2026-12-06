@@ -4,20 +4,20 @@ import {
   PIN_MIN_VIEWPORT,
   pinnedWidth,
   SHEET_HEIGHT_VAR,
-  SHEET_SHARE,
+  sheetHeight,
   SURFACE_GAP,
 } from "../surface/dock-geometry";
 import { HOVER_CAPABLE, Z_INDEX } from "./tokens";
 
 const FLOATING_INSET = SURFACE_GAP * 2;
 const SEAM_REACH = 6;
-const SHEET_HEIGHT = `var(${SHEET_HEIGHT_VAR}, ${SHEET_SHARE.half * 100}dvh)`;
+const SHEET_HEIGHT = `var(${SHEET_HEIGHT_VAR}, ${sheetHeight("half")})`;
 
 export const SURFACE_STYLES = `
 .dt-stage { --r: 32px; position: fixed; inset: 0; z-index: ${Z_INDEX.surface}; pointer-events: none; container-type: size; }
 .dt-stage [data-side="right"] { --seam-dir: -1; }
 .dt-stage [data-side="left"] { --seam-dir: 1; }
-.dt-frame { position: absolute; inset: 0; isolation: isolate; overflow: hidden; color: var(--rt-canvas); transition: color 200ms var(--rt-ease); }
+.dt-frame { position: absolute; inset: 0; isolation: isolate; overflow: clip; color: var(--rt-canvas); transition: color 200ms var(--rt-ease); }
 .dt-frame-under {
   position: absolute; top: 0; bottom: 0; width: ${pinnedWidth("100%")}; background: currentColor; visibility: hidden;
   transition: translate 220ms var(--rt-ease-morph), visibility 0s linear 220ms;
@@ -45,7 +45,7 @@ export const SURFACE_STYLES = `
 .dt-frame[data-side="right"] .dt-frame-under::before, .dt-frame[data-side="right"] .dt-frame-under::after { right: 100%; --x: 0; }
 .dt-surface {
   --rt-gap: ${SURFACE_GAP}px; --rt-morph: 240ms;
-  position: absolute; display: flex; align-items: flex-start; overflow: hidden; pointer-events: auto;
+  position: absolute; display: flex; align-items: flex-start; overflow: clip; pointer-events: auto;
   width: var(--rt-bar-w, auto); height: var(--rt-bar-h, auto); border-radius: calc(var(--rt-bar-h, 42px) / 2);
   transition:
     width var(--rt-morph) var(--rt-ease-morph), height var(--rt-morph) var(--rt-ease-morph),
@@ -193,6 +193,7 @@ ${HOVER_CAPABLE} {
   .dt-surface[data-state="panel"][data-edge="top"] { border-radius: 0 0 var(--rt-radius-surface) var(--rt-radius-surface); }
   .dt-surface[data-resizing="true"] * { cursor: grabbing; }
   .dt-panel { width: 100cqw; height: ${SHEET_HEIGHT}; }
+  .dt-surface .dt-renders { max-height: 30%; }
   .dt-surface[data-edge="bottom"] .dt-panel { padding-bottom: env(safe-area-inset-bottom, 0px); }
   .dt-surface[data-edge="bottom"] .dt-head { margin-top: 12px; }
   .dt-surface[data-edge="bottom"] .dt-sheet-handle { top: 0; }

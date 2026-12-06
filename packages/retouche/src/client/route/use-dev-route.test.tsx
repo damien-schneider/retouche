@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ListedTranscriber,
   REQUEST_HEADER,
+  RETOUCHE_VERSION,
   STATUS_MARKER,
 } from "../../protocol";
 import { network } from "../testing/network";
@@ -14,12 +15,12 @@ function serverAnswers(answer: () => Response): void {
   network.use(http.all("*", answer));
 }
 
-async function routeFound(): Promise<DevRouteState["kind"]> {
+async function routeFound(): Promise<DevRouteState> {
   const { result } = renderHook(() => useDevRoute(false));
   await waitFor(() => {
     expect(result.current[0].kind).not.toBe("checking");
   });
-  return result.current[0].kind;
+  return result.current[0];
 }
 
 describe("finding the dev route", () => {
@@ -37,22 +38,11 @@ describe("finding the dev route", () => {
         editor: "vscode",
         marker: STATUS_MARKER,
         transcribers: [],
+        version: RETOUCHE_VERSION,
       })
     );
 
-    await expect(routeFound()).resolves.toBe("ready");
-  });
-
-  it("tells a dev server still running another version of Retouche from one without it", async () => {
-    serverAnswers(() =>
-      Response.json({
-        agents: ["claude", "codex"],
-        editor: "vscode",
-        marker: STATUS_MARKER,
-      })
-    );
-
-    await expect(routeFound()).resolves.toBe("outdated");
+    await expect(routeFound()).resolves.toMatchObject({ kind: "ready" });
   });
 
   it("finds no route where the app answers with its own page", async () => {
@@ -63,7 +53,7 @@ describe("finding the dev route", () => {
         })
     );
 
-    await expect(routeFound()).resolves.toBe("missing");
+    await expect(routeFound()).resolves.toMatchObject({ kind: "missing" });
   });
 
   it("finds no route where nothing answers", async () => {
@@ -71,7 +61,72 @@ describe("finding the dev route", () => {
       Response.json({ error: "Not found." }, { status: 404 })
     );
 
-    await expect(routeFound()).resolves.toBe("missing");
+    await expect(routeFound()).resolves.toMatchObject({ kind: "missing" });
+  });
+});
+
+describe("a dev server still running another release", () => {
+  it("tells a dev server still running another version of Retouche from one without it", async () => {
+    serverAnswers(() =>
+      Response.json({
+        agents: ["claude", "codex"],
+        editor: "vscode",
+        marker: STATUS_MARKER,
+      })
+    );
+
+    await expect(routeFound()).resolves.toMatchObject({ kind: "outdated" });
+  });
+
+  it("tells a dev server still running another release with the same answers", async () => {
+    serverAnswers(() =>
+      Response.json({
+        editor: "vscode",
+        marker: STATUS_MARKER,
+        version: `${RETOUCHE_VERSION}-previous`,
+      })
+    );
+
+    await expect(routeFound()).resolves.toMatchObject({ kind: "outdated" });
+  });
+});
+
+describe("a dev route that cannot serve the page", () => {
+  it.each([
+    "Retouche does not answer on app.test. Add it to RETOUCHE_HOSTS or allowedHosts.",
+    "Retouche only answers this machine.",
+  ])(
+    "passes on the route's reason for turning the page away: %s",
+    async (reason) => {
+      serverAnswers(() => Response.json({ error: reason }, { status: 403 }));
+
+      await expect(routeFound()).resolves.toStrictEqual({
+        kind: "refused",
+        message: reason,
+      });
+    }
+  );
+
+  it("passes on the route's reason for failing on invalid options", async () => {
+    const reason = 'Retouche editor "vim" is not one of cursor, vscode.';
+    serverAnswers(() => Response.json({ error: reason }, { status: 500 }));
+
+    await expect(routeFound()).resolves.toStrictEqual({
+      kind: "refused",
+      message: reason,
+    });
+  });
+
+  it("finds no route where the app fails with its own error page", async () => {
+    serverAnswers(
+      () =>
+        new Response("<!doctype html><title>Error</title>", {
+          headers: { "content-type": "text/html" },
+          status: 500,
+        })
+    );
+
+    await expect(routeFound()).resolves.toMatchObject({ kind: "missing" });
   });
 });
 
@@ -96,6 +151,7 @@ function pairingServer(server: PairingServer) {
               name: id,
               source: "saved",
             })),
+            version: RETOUCHE_VERSION,
           })
         : Response.json({ error: "Unpaired.", pair: 41_234 })
     )
@@ -106,7 +162,7 @@ describe("pairing with the machine running the dev server", () => {
   it("gets the token from the dev server's own machine, then uses the route", async () => {
     pairingServer({ token: "first-token", transcribers: [] });
 
-    await expect(routeFound()).resolves.toBe("ready");
+    await expect(routeFound()).resolves.toMatchObject({ kind: "ready" });
   });
 
   it("says the page cannot pair where it cannot reach the dev server's loopback", async () => {
@@ -117,7 +173,7 @@ describe("pairing with the machine running the dev server", () => {
       )
     );
 
-    await expect(routeFound()).resolves.toBe("unpaired");
+    await expect(routeFound()).resolves.toMatchObject({ kind: "unpaired" });
   });
 
   it("pairs again when the dev server restarts with a new token", async () => {
@@ -152,6 +208,7 @@ describe("checking the dev route again", () => {
         editor: "vscode",
         marker: STATUS_MARKER,
         transcribers: [],
+        version: RETOUCHE_VERSION,
       })
     );
     const { result } = renderHook(() => useDevRoute(true));
@@ -177,6 +234,7 @@ describe("checking the dev route again", () => {
         editor: "vscode",
         marker: STATUS_MARKER,
         transcribers,
+        version: RETOUCHE_VERSION,
       })
     );
     const { result } = renderHook(() => useDevRoute(true));
@@ -204,6 +262,7 @@ describe("a check that fails once the route was found", () => {
             editor: "vscode",
             marker: STATUS_MARKER,
             transcribers: [],
+            version: RETOUCHE_VERSION,
           })
     );
     const { result } = renderHook(() => useDevRoute(false));

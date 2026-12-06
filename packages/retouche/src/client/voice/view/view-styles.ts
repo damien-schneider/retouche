@@ -70,6 +70,13 @@ export const VIEW_STYLES = `
 .dt-voice-keeps li:nth-child(3) { animation-delay: 120ms; }
 .dt-voice-kept { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--rt-text-faint); font-size: 12px; animation: dt-keep-in 240ms 180ms var(--rt-ease) both; }
 @keyframes dt-keep-in { from { opacity: 0; translate: 0 6px; } }
+/* A phone sheet leaves the start screen a short strip, so the picture gives
+   way to what a session keeps. */
+.dt-body:has(.dt-voice-start) { container: dt-voice-start / size; }
+@container dt-voice-start (max-height: 400px) {
+  .dt-voice-empty { flex: none; gap: 12px; padding-block: 8px 0; }
+  .dt-voice-picture { display: none; }
+}
 .dt-crumb:has(.dt-voice-day) { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; }
 .dt-crumb:has(.dt-voice-day) > .dt-crumb-trail { display: contents; }
 .dt-crumb:has(.dt-voice-day) .dt-back { grid-column: 1; justify-self: start; }

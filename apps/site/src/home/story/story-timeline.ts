@@ -105,13 +105,18 @@ export const CURSOR_PATH: readonly { at: number; target: CursorTarget }[] = [
   { at: 1, target: "pin" },
 ];
 
-const CODE_SCROLL: readonly { at: number; y: number | "end" }[] = [
+export interface ScrollStops {
+  callSite: number;
+  end: number;
+}
+
+const CODE_SCROLL: readonly { at: number; y: 0 | keyof ScrollStops }[] = [
   { at: at("compare", 0.78), y: 0 },
-  { at: at("compare", 0.98), y: -40 },
-  { at: at("code-trace", 0.62), y: -40 },
+  { at: at("compare", 0.98), y: "callSite" },
+  { at: at("code-trace", 0.62), y: "callSite" },
   { at: at("code-trace", 0.74), y: "end" },
   { at: at("code-trace", 0.84), y: "end" },
-  { at: at("code-trace", 0.96), y: -40 },
+  { at: at("code-trace", 0.96), y: "callSite" },
 ];
 
 const GLIDE = cubicBezier(0.77, 0, 0.175, 1);
@@ -128,7 +133,10 @@ export const ActiveBeat = createContext(0);
 
 export const StoryProgress = createContext<MotionValue<number>>(motionValue(0));
 
-export const CodeScrollEnd = createContext(0);
+export const CodeScrollStops = createContext<ScrollStops>({
+  callSite: 0,
+  end: 0,
+});
 
 export function beatAt(progress: number): number {
   return Math.max(
@@ -157,11 +165,11 @@ export function useIsAt(id: BeatId): boolean {
 
 export function codeScroll(
   ease: EasingFunction,
-  end: number
+  stops: ScrollStops
 ): (progress: number) => number {
   return transform(
     CODE_SCROLL.map((stop) => stop.at),
-    CODE_SCROLL.map((stop) => (stop.y === "end" ? end : stop.y)),
+    CODE_SCROLL.map((stop) => (stop.y === 0 ? 0 : stops[stop.y])),
     { ease }
   );
 }

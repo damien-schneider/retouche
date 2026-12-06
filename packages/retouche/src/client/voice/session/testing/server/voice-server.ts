@@ -5,6 +5,7 @@ import {
   type CatalogAgent,
   ENDPOINTS,
   type ListedTranscriber,
+  RETOUCHE_VERSION,
   ROUTE_BASE,
   STATUS_MARKER,
   STATUS_VOICE_PARAM,
@@ -240,6 +241,7 @@ function statusRoute(server: ServerState, call: RouteCall): Response {
     follow: withVoice ? { command: "node retouche", project: "app" } : null,
     marker: STATUS_MARKER,
     transcribers: withVoice ? server.transcribers : [],
+    version: RETOUCHE_VERSION,
   });
 }
 

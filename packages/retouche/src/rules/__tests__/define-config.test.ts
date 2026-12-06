@@ -58,6 +58,23 @@ describe("checking a config written by hand or by an agent", () => {
   });
 });
 
+describe("a field the config does not know", () => {
+  it("points at a misspelled field instead of dropping it", () => {
+    expect(
+      issuesOf(
+        retoucheConfigSchema.safeParse({
+          allow: [{ classes: ["text-lg"], componet: "Text" }],
+          components: ["Button"],
+          prop: { fz: "font-size" },
+        })
+      )
+    ).toMatchObject([
+      ["allow.0", expect.stringContaining("componet")],
+      ["", expect.stringContaining("prop")],
+    ]);
+  });
+});
+
 describe("props a library sets type through", () => {
   it("accepts a prop read as one property, several, a style object or a conditional one", () => {
     expect(

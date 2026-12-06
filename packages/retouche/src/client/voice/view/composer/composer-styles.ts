@@ -21,6 +21,10 @@ export const COMPOSER_STYLES = `
 .dt-voice-picker[aria-expanded="true"] { background: var(--rt-bg-hover); color: var(--rt-text); }
 .dt-voice-picker[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
 .dt-voice-picker-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Beside the orb on the narrowest phones, the label is what tells the pickers apart. */
+@media (max-width: 359px) {
+  .dt-voice-composer-row .dt-voice-picker > svg:first-child { display: none; }
+}
 .dt-voice-composer-controls { display: flex; flex-direction: column; gap: 8px; }
 .dt-voice-tray {
   display: flex; flex-direction: column; gap: 10px; width: var(--anchor-width); max-height: min(50vh, 380px, var(--available-height)); padding: 6px;

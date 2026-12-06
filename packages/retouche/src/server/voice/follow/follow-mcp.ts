@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 
 import { z } from "zod";
 
+import { voiceIdSchema } from "../../../protocol";
 import { FOLLOW_OUTCOMES } from "../../../voice/follow-cards";
 import {
   FOLLOW_PROMPT,
@@ -114,12 +115,16 @@ const callSchema = namedSchema.extend({ arguments: paramsSchema });
 
 type ToolCall = z.infer<typeof callSchema>;
 
+function reportedNote(note: string | undefined): string | null {
+  return note === undefined || note === "" ? null : note;
+}
+
 const followArgumentsSchema = z
   .object({
     report: z
       .object({
-        id: z.string().min(1),
-        note: z.string().optional(),
+        id: voiceIdSchema,
+        note: z.string().trim().optional().transform(reportedNote),
         outcome: z.enum(FOLLOW_OUTCOMES),
       })
       .optional(),
@@ -193,7 +198,7 @@ async function callTool(
     now: Date.now,
     project: options.project,
     reply: { kind: "mcp" },
-    report: report ? { ...report, note: report.note ?? null } : null,
+    report: report ?? null,
     waitMs: MCP_WAIT_MS,
     workspace: process.cwd(),
   });

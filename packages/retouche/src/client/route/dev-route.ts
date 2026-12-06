@@ -5,6 +5,7 @@ import {
   errorBodySchema,
   pairTokenSchema,
   REQUEST_HEADER,
+  RETOUCHE_VERSION,
   ROUTE_BASE,
   type RouteStatus,
   routeMarkerSchema,
@@ -20,6 +21,7 @@ export type RouteProbe =
   | { kind: "missing" }
   | { kind: "outdated" }
   | { kind: "ready"; status: RouteStatus }
+  | { kind: "refused"; message: string }
   | { kind: "unpaired" };
 
 const MISSING: RouteProbe = { kind: "missing" };
@@ -32,11 +34,13 @@ export interface SourceRequest {
 }
 
 export class DevRouteError extends Error {
+  readonly isRouteReason: boolean;
   readonly status: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, isRouteReason = true) {
     super(message);
     this.name = "DevRouteError";
+    this.isRouteReason = isRouteReason;
     this.status = status;
   }
 }
@@ -114,11 +118,13 @@ async function requestDevRoute(request: DevRouteRequest): Promise<Response> {
   }
   const body: unknown = await response.json().catch(() => null);
   const failure = errorBodySchema.safeParse(body);
+  if (failure.success) {
+    throw new DevRouteError(failure.data.error, response.status);
+  }
   throw new DevRouteError(
-    failure.success
-      ? failure.data.error
-      : `The Retouche dev route answered ${response.status}.`,
-    response.status
+    `The Retouche dev route answered ${response.status}.`,
+    response.status,
+    false
   );
 }
 
@@ -185,15 +191,21 @@ export async function probeDevRoute(isVoiceOn: boolean): Promise<RouteProbe> {
       }),
     });
     const status = statusSchema.safeParse(body);
-    if (status.success) {
+    if (status.success && status.data.version === RETOUCHE_VERSION) {
       return { kind: "ready", status: status.data };
     }
     return routeMarkerSchema.safeParse(body).success
       ? { kind: "outdated" }
       : MISSING;
   } catch (error) {
-    return error instanceof PairingBlockedError
-      ? { kind: "unpaired" }
+    if (error instanceof PairingBlockedError) {
+      return { kind: "unpaired" };
+    }
+    // A 404, or an answer without an error body, comes from the app itself.
+    return error instanceof DevRouteError &&
+      error.isRouteReason &&
+      error.status !== 404
+      ? { kind: "refused", message: error.message }
       : MISSING;
   }
 }

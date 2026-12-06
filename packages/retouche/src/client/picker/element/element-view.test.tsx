@@ -10,7 +10,12 @@ import {
 import { http } from "msw";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ENDPOINTS, ROUTE_BASE, STATUS_MARKER } from "../../../protocol";
+import {
+  ENDPOINTS,
+  RETOUCHE_VERSION,
+  ROUTE_BASE,
+  STATUS_MARKER,
+} from "../../../protocol";
 import Layer from "../../layer";
 import type { DevRouteState } from "../../route/use-dev-route";
 import {
@@ -39,6 +44,7 @@ const READY: DevRouteState = {
     follow: null,
     marker: STATUS_MARKER,
     transcribers: [],
+    version: RETOUCHE_VERSION,
   },
 };
 
@@ -51,6 +57,7 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function Hero() {
@@ -124,5 +131,52 @@ describe("the code of an element inspected in the panel", () => {
     await expect(
       within(codeStep(steps, COMPONENT_STEP)).findByTitle(TEXT_PATH)
     ).resolves.toBeTruthy();
+  });
+});
+
+const CORNER_PLACES = new Map([
+  ["card", new DOMRect(0, 0, 300, 200)],
+  ["swatch", new DOMRect(12, 12, 80, 32)],
+]);
+
+function roundedBy(radius: number, backgroundColor: string) {
+  return {
+    backgroundColor,
+    borderBottomLeftRadius: `${radius}px`,
+    borderBottomRightRadius: `${radius}px`,
+    borderTopLeftRadius: `${radius}px`,
+    borderTopRightRadius: `${radius}px`,
+  };
+}
+
+describe("an element without text inspected for its corner", () => {
+  it("shows its corner without saying it has no typography", () => {
+    serveDevRoute();
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function placed(this: Element) {
+        const place = this instanceof HTMLElement ? this.dataset.place : "";
+        return CORNER_PLACES.get(place ?? "") ?? new DOMRect();
+      }
+    );
+    render(
+      <section data-place="card" style={roundedBy(14, "white")}>
+        <div
+          data-place="swatch"
+          data-testid="swatch"
+          style={roundedBy(10, "rgb(240, 240, 240)")}
+        />
+      </section>
+    );
+
+    render(
+      <ElementView
+        components={NO_COMPONENTS}
+        element={screen.getByTestId("swatch")}
+        route={READY}
+      />
+    );
+
+    expect(screen.getByRole("region", { name: /corner/i })).toBeTruthy();
+    expect(screen.queryByText(/renders no text/)).toBeNull();
   });
 });

@@ -38,16 +38,13 @@ function readingOf(
   );
 }
 
-function keyGroupsOf(
-  { exact }: CompiledProps,
-  groupsOf: GroupsOfKey
-): GroupsOfKey {
+function keyGroupsOf(props: CompiledProps, groupsOf: GroupsOfKey): GroupsOfKey {
   return (key: string): readonly WatchedGroup[] => {
     const declared = groupsOf(key);
     if (declared.length > 0) {
       return declared;
     }
-    const reading = exact.get(key);
+    const reading = readingOf(props, key);
     return reading === undefined ||
       reading === "condition" ||
       reading === "style"

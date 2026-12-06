@@ -147,6 +147,7 @@ export function fakeVoice(
       },
       problem: null,
       recordStarts: 0,
+      routeError: null,
       run: run.feed satisfies RunFeed,
       session: null,
       shotUrls: new Map(),

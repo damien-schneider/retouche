@@ -299,6 +299,28 @@ describe("past sessions", () => {
   });
 });
 
+describe("opening a past session while the dev server is down", () => {
+  it("stays on the session shown", async () => {
+    await record("the avatar is stretched");
+    await stop();
+    route.server().goDown();
+    let opening: Promise<SessionLoad> | null = null;
+    await press(() => {
+      opening = voice().actions.openSession("session-2");
+    });
+    await wait(100);
+
+    await expect(opening).resolves.toBe("failed");
+    expect(voice().session?.id).toBe("session-1");
+    expect(voice().problem).toBeNull();
+
+    route.server().comeBack();
+    await reload();
+
+    expect(voice().session?.id).toBe("session-1");
+  });
+});
+
 describe("reloading the page", () => {
   it("picks the recording back up after a quick reload", async () => {
     await record("the hero image is cropped");

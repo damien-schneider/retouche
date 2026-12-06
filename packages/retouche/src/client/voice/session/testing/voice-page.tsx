@@ -12,6 +12,7 @@ import {
   type CatalogAgent,
   type ListedAgent,
   type ListedTranscriber,
+  RETOUCHE_VERSION,
   STATUS_MARKER,
 } from "../../../../protocol";
 import { probeDevRoute } from "../../../route/dev-route";
@@ -97,6 +98,7 @@ export function readyRoute(
       follow: null,
       marker: STATUS_MARKER,
       transcribers,
+      version: RETOUCHE_VERSION,
     },
   };
 }

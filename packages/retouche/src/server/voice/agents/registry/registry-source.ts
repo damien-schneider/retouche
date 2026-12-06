@@ -60,6 +60,7 @@ type Registry = z.infer<typeof registrySchema>;
 const cacheSchema = z.object({
   fetchedAt: z.number(),
   registry: registrySchema,
+  url: z.string().default(REGISTRY_URL),
 });
 
 interface Cached {
@@ -95,12 +96,13 @@ function locationOf(env: RouteEnv): Location | null {
   };
 }
 
-async function readCache(path: string): Promise<Cached | null> {
+async function readCache(location: Location): Promise<Cached | null> {
   try {
     const parsed = cacheSchema.safeParse(
-      JSON.parse(await readFile(path, "utf-8"))
+      JSON.parse(await readFile(location.cachePath, "utf-8"))
     );
-    return parsed.success
+    // A registry kept from another URL is not the one the developer points at.
+    return parsed.success && parsed.data.url === location.url
       ? {
           entries: entriesOf(parsed.data.registry),
           fetchedAt: parsed.data.fetchedAt,
@@ -138,7 +140,11 @@ async function refresh(
   if (registry === null) {
     return null;
   }
-  const saved = JSON.stringify({ fetchedAt: Date.now(), registry });
+  const saved = JSON.stringify({
+    fetchedAt: Date.now(),
+    registry,
+    url: location.url,
+  });
   await replacePrivateFile(location.cachePath, saved).catch(() => null);
   return entriesOf(registry);
 }
@@ -148,7 +154,7 @@ export function createRegistrySource(env: RouteEnv): RegistrySource {
   if (location === null) {
     return { entries: async () => await Promise.resolve(NO_ENTRIES) };
   }
-  const cached = readCache(location.cachePath);
+  const cached = readCache(location);
   let fetched: RegistryEntry[] | null = null;
   const refreshing = async (): Promise<void> => {
     fetched = await refresh(location, cached);

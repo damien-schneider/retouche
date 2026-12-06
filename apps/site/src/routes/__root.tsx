@@ -10,7 +10,7 @@ import styles from "../styles.css?url";
 
 const FONTS =
   "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,100..900;1,100..900&family=Petrona:wght@400..700&display=swap";
-const TITLE = "Retouche — typography overrides, marked in place";
+const TITLE = "Retouche: typography overrides, marked in place";
 const DESCRIPTION =
   "A React dev overlay that marks every call site overriding your design system's typography, and every nested corner that doesn't fit, right where it renders.";
 const SITE = import.meta.env.SITE_URL;
@@ -28,6 +28,7 @@ export const Route = createRootRoute({
       { href: styles, rel: "stylesheet" },
       { href: FAVICON, rel: "icon", type: "image/svg+xml" },
       { href: "/index.md", rel: "alternate", type: "text/markdown" },
+      { href: `${SITE}/`, rel: "canonical" },
     ],
     meta: [
       { charSet: "utf-8" },

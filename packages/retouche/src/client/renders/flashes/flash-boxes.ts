@@ -34,7 +34,6 @@ interface ViewportSize {
 
 interface BoxGroup {
   counts: Map<string, number>;
-  isNamed: boolean;
   isPinned: boolean;
   leader: LitComponent;
   radius: string;
@@ -51,6 +50,8 @@ interface LayerOrigins {
 interface PlacedLabel {
   counts: Map<string, number>;
   rect: DOMRect;
+  // Null once a folded label added names to it, until it is spelled out again.
+  text: string | null;
 }
 
 export const FLASH_MS = 1200;
@@ -116,7 +117,6 @@ function groupBoxes({
     const key = `${isPinned} ${rect.x} ${rect.y} ${rect.width} ${rect.height}`;
     const group = groups.get(key) ?? {
       counts: new Map<string, number>(),
-      isNamed: false,
       isPinned,
       leader: component,
       radius: component.radius,
@@ -125,9 +125,9 @@ function groupBoxes({
       view,
     };
     group.renderedAt = Math.max(group.renderedAt, component.renderedAt);
-    group.isNamed ||= component.isOwnRender;
-    const { count, name } = component;
-    if (name !== null && name !== "") {
+    // Only the component whose own update started the render is named: the ones it re-rendered sharing its box stay unnamed.
+    const { count, isOwnRender, name } = component;
+    if (isOwnRender && name !== null && name !== "") {
       group.counts.set(name, Math.max(group.counts.get(name) ?? 0, count));
     }
     groups.set(key, group);
@@ -144,26 +144,27 @@ function labelOffsetOf({ view }: BoxGroup): number {
   return Math.round(Math.min(Math.max(-view.top, 0), room)) + gap;
 }
 
-function labelRectOf(group: BoxGroup): DOMRect {
+function labelRectOf(group: BoxGroup, text: string): DOMRect {
   const { height, maxWidth, size } = FLASH_LABEL;
   const y = group.view.y + labelOffsetOf(group);
-  const width = labelOf(group.counts).length * size * MONO_ADVANCE;
+  const width = text.length * size * MONO_ADVANCE;
   return new DOMRect(group.view.x, y, Math.min(width, maxWidth), height);
 }
 
-function foldLabels(groups: BoxGroup[]): Map<BoxGroup, Map<string, number>> {
+function foldLabels(groups: BoxGroup[]): Map<BoxGroup, PlacedLabel> {
   const placed: PlacedLabel[] = [];
-  const labels = new Map<BoxGroup, Map<string, number>>();
+  const labels = new Map<BoxGroup, PlacedLabel>();
   const largestFirst = groups.toSorted(
     (first, second) =>
       second.view.width * second.view.height -
       first.view.width * first.view.height
   );
   for (const group of largestFirst) {
-    if (!group.isNamed || group.counts.size === 0) {
+    if (group.counts.size === 0) {
       continue;
     }
-    const rect = labelRectOf(group);
+    const text = labelOf(group.counts);
+    const rect = labelRectOf(group, text);
     const under = placed.find(
       ({ rect: other }) =>
         other.left < rect.right &&
@@ -175,11 +176,12 @@ function foldLabels(groups: BoxGroup[]): Map<BoxGroup, Map<string, number>> {
       for (const [name, count] of group.counts) {
         under.counts.set(name, Math.max(under.counts.get(name) ?? 0, count));
       }
+      under.text = null;
       continue;
     }
-    const counts = new Map(group.counts);
-    placed.push({ counts, rect });
-    labels.set(group, counts);
+    const label = { counts: group.counts, rect, text };
+    placed.push(label);
+    labels.set(group, label);
   }
   return labels;
 }
@@ -199,7 +201,7 @@ export function flashBoxes({
   const labels = foldLabels(groups);
   return groups.map((group) => {
     const age = now - group.renderedAt;
-    const counts = labels.get(group);
+    const label = labels.get(group);
     const { view } = group;
     return {
       isInnermost: !groups.some(
@@ -212,7 +214,7 @@ export function flashBoxes({
       ),
       isLabelInside: view.top < LABEL_ROOM,
       isPinned: group.isPinned,
-      label: counts ? labelOf(counts) : "",
+      label: label ? (label.text ??= labelOf(label.counts)) : "",
       labelY: labelOffsetOf(group),
       leader: group.leader,
       opacity: Math.max(1 - age / FLASH_MS, 0),

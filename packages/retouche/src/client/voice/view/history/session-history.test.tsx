@@ -130,6 +130,17 @@ describe("reopening a past session", () => {
     expect(screen.getByRole("status").textContent).toMatch(/\S/);
     expect(savedRows()).toHaveLength(1);
   });
+
+  it("keeps the list in place when the dev server can't be reached to open one", async () => {
+    await showPlace(HEADER, BUTTON);
+    await openHistory();
+    route.server().goDown();
+    await openSaying("the header feels heavy");
+
+    expect(screen.getByRole("status").textContent).toMatch(/dev server/u);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(savedRows()).toHaveLength(2);
+  });
 });
 
 describe("deleting from the history", () => {

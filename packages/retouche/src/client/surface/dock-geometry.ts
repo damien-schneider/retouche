@@ -37,10 +37,12 @@ export const SURFACE_GAP = 12;
 export const SNAP_MS = 280;
 export const PIN_MIN_VIEWPORT = 720;
 export const SHEET_HEIGHT_VAR = "--retouche-sheet-h";
-export const SHEET_SHARE: Record<SheetDetent, number> = {
+const SHEET_SHARE: Record<SheetDetent, number> = {
   full: 0.9,
   half: 0.5,
 };
+// Half of a short phone leaves too little panel to scroll, so the half sheet never drops below this unless the full sheet is shorter.
+const HALF_SHEET_FLOOR = 420;
 
 const PINNED_SHARE = 0.6;
 const DECELERATION = 0.998;
@@ -63,11 +65,36 @@ export function clampPanelWidth(width: number): number {
   return Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, width));
 }
 
-export function restingSheet(share: number): SheetDetent | null {
-  if (share < SHEET_SHARE.half / 2) {
+export function sheetShare(
+  detent: SheetDetent,
+  viewportHeight: number
+): number {
+  if (detent === "full") {
+    return SHEET_SHARE.full;
+  }
+  const floor = Math.min(HALF_SHEET_FLOOR / viewportHeight, SHEET_SHARE.full);
+  return Math.max(SHEET_SHARE.half, floor);
+}
+
+export function sheetHeight(detent: SheetDetent): string {
+  const full = `${SHEET_SHARE.full * 100}dvh`;
+  if (detent === "full") {
+    return full;
+  }
+  return `max(${SHEET_SHARE.half * 100}dvh, min(${HALF_SHEET_FLOOR}px, ${full}))`;
+}
+
+export function restingSheet(
+  share: number,
+  viewportHeight: number
+): SheetDetent | null {
+  const half = sheetShare("half", viewportHeight);
+  if (share < half / 2) {
     return null;
   }
-  return share < (SHEET_SHARE.half + SHEET_SHARE.full) / 2 ? "half" : "full";
+  return share < (half + sheetShare("full", viewportHeight)) / 2
+    ? "half"
+    : "full";
 }
 
 export function recentSamples(samples: Sample[], latest: Sample): Sample[] {

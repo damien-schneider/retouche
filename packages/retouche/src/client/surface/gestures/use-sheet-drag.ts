@@ -13,7 +13,7 @@ import {
   restingSheet,
   rubberBand,
   type Sample,
-  SHEET_SHARE,
+  sheetShare,
   type SheetDetent,
   throwVelocity,
 } from "../dock-geometry";
@@ -21,6 +21,7 @@ import type { Dock } from "../use-dock";
 import { releaseSamples, sampleOf } from "./use-snap-drag";
 
 export interface SheetHandleProps {
+  "aria-keyshortcuts": string;
   "aria-label": string;
   onClick: (event: MouseEvent) => void;
   onKeyDown: (event: KeyboardEvent) => void;
@@ -70,7 +71,7 @@ function followHandle(
   const travel = (event.clientY - drag.pointerY) * growth;
   const height = window.innerHeight;
   const grown = rubberBand(drag.from * height + travel, {
-    max: SHEET_SHARE.full * height,
+    max: sheetShare("full", height) * height,
     min: 0,
   });
   drag.share = grown / height;
@@ -89,7 +90,7 @@ function landingShare(
 
 function startDrag(event: PointerEvent, dock: Dock): SheetDrag {
   event.currentTarget.setPointerCapture(event.pointerId);
-  const share = SHEET_SHARE[dock.sheet];
+  const share = sheetShare(dock.sheet, window.innerHeight);
   return {
     from: share,
     hasMoved: false,
@@ -106,7 +107,8 @@ function settle(
   const { dock, onClose } = options;
   const samples = releaseSamples(released.samples, event);
   const detent = restingSheet(
-    landingShare(released, samples, GROWTH[dock.edge])
+    landingShare(released, samples, GROWTH[dock.edge]),
+    window.innerHeight
   );
   dock.fitSheet(detent ?? dock.sheet);
   if (!detent) {
@@ -162,6 +164,7 @@ export function useSheetDrag(options: SheetOptions): SheetHandleProps {
   const { dock } = options;
   const { handlers, wasDragged } = useHandlePointer(options);
   return {
+    "aria-keyshortcuts": "ArrowUp ArrowDown",
     "aria-label": dock.sheet === "full" ? "Shrink panel" : "Expand panel",
     onClick: (event) => {
       if (event.detail === 0 || !wasDragged.current) {

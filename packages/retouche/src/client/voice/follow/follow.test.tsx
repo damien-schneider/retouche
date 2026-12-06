@@ -8,7 +8,12 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ENDPOINTS, STATUS_MARKER, type VoiceSession } from "../../../protocol";
+import {
+  ENDPOINTS,
+  RETOUCHE_VERSION,
+  STATUS_MARKER,
+  type VoiceSession,
+} from "../../../protocol";
 import type { VoiceFollow } from "../../../voice/follow-cards";
 import type { DevRouteState, RefreshRoute } from "../../route/use-dev-route";
 import { captureClipboard } from "../../testing/layer-page";
@@ -55,6 +60,7 @@ const FOLLOWABLE: DevRouteState = {
     follow: { command: "node retouche", project: "app" },
     marker: STATUS_MARKER,
     transcribers: [],
+    version: RETOUCHE_VERSION,
   },
 };
 

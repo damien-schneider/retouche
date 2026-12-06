@@ -30,6 +30,7 @@ interface Drag {
 }
 
 export interface GripProps {
+  "aria-keyshortcuts": string;
   onKeyDown: (event: KeyboardEvent) => void;
   onLostPointerCapture: () => void;
   onPointerDown: (event: PointerEvent) => void;
@@ -45,6 +46,8 @@ const KEY_SIDES = new Map<string, Side>([
   ["ArrowLeft", "left"],
   ["ArrowRight", "right"],
 ]);
+const SIDE_KEYS = [...KEY_SIDES.keys()].join(" ");
+const PLACE_KEYS = [...KEY_SIDES.keys(), ...KEY_EDGES.keys()].join(" ");
 
 function offsetOf(surface: HTMLElement): Point {
   const [x = 0, y = 0] = getComputedStyle(surface)
@@ -212,6 +215,7 @@ export function useSnapDrag(options: {
 
   return {
     gripProps: {
+      "aria-keyshortcuts": isOpen ? SIDE_KEYS : PLACE_KEYS,
       onKeyDown: (event) => {
         const placement = keyedPlacement(event.key, dock, isOpen);
         const surface = surfaceRef.current;

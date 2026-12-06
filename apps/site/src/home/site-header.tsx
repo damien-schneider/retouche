@@ -40,7 +40,7 @@ function useStars(): number | null {
 export function SiteCredits() {
   const stars = useStars();
   return (
-    <div className="absolute top-6 right-6 flex flex-col items-end whitespace-nowrap @2xl:right-8">
+    <footer className="absolute top-6 right-6 flex flex-col items-end whitespace-nowrap @2xl:right-8">
       {stars !== null && (
         <a
           aria-label={`Retouche on GitHub, ${stars} ${stars === 1 ? "star" : "stars"}`}
@@ -61,6 +61,6 @@ export function SiteCredits() {
       >
         by {AUTHOR.name}
       </a>
-    </div>
+    </footer>
   );
 }

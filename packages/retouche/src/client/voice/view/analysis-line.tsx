@@ -86,21 +86,11 @@ function RerunGroup({ agent, voice }: { agent: VoiceAgent; voice: Voice }) {
   );
 }
 
-function RunFacts({
-  agent,
-  at,
-  voice,
-}: {
-  agent: VoiceAgent;
-  at: number;
-  voice: Voice;
-}) {
+function RunFacts({ agent, at }: { agent: VoiceAgent; at: number }) {
   const now = useNow();
-  const model = voice.session?.analysis.runs.at(-1)?.model ?? null;
   return (
     <span className="dt-voice-run-facts">
       <span>{agent.name}</span>
-      {model !== null && <span>{model}</span>}
       <time dateTime={new Date(at).toISOString()}>{timeAgo(at, now)}</time>
     </span>
   );
@@ -116,11 +106,15 @@ function RunDetails({
   voice: Voice;
 }) {
   const runs = voice.session?.analysis.runs ?? [];
+  const model = runs.at(-1)?.model ?? null;
   return (
     <div className="dt-voice-fold-body dt-voice-run-details" id={id}>
       <RerunGroup agent={agent} voice={voice} />
       {runs.length > 0 && (
         <p className="dt-voice-usage">
+          {model !== null && (
+            <span className="dt-voice-usage-line">{model}</span>
+          )}
           <RunUsage runs={runs} />
         </p>
       )}
@@ -140,7 +134,7 @@ function DoneLine({
   const bodyId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const facts = <RunFacts agent={agent} at={at} voice={voice} />;
+  const facts = <RunFacts agent={agent} at={at} />;
   if (PHASE_TRAITS[voice.phase].isUnderway) {
     return (
       <div className="dt-voice-analysis" data-state="done">

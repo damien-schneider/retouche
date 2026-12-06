@@ -10,12 +10,12 @@ export function isLoopbackHostname(hostname: string): boolean {
   );
 }
 
-export function isLoopbackAddress(address: string | undefined): boolean {
-  if (address === undefined) {
-    return false;
-  }
-  const ipv4 = address.startsWith(IPV4_MAPPED_PREFIX)
+export function unmappedAddress(address: string): string {
+  return address.startsWith(IPV4_MAPPED_PREFIX)
     ? address.slice(IPV4_MAPPED_PREFIX.length)
     : address;
-  return address === "::1" || LOOPBACK_IPV4.test(ipv4);
+}
+
+export function isLoopbackAddress(address: string): boolean {
+  return address === "::1" || LOOPBACK_IPV4.test(unmappedAddress(address));
 }

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { REQUEST_HEADER, ROUTE_BASE } from "../../protocol";
 import { type BunRouteHandler, retoucheRoutes } from "../adapters/bun";
+import { machineAddresses } from "../guard/request-guard";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-bun-"));
@@ -48,5 +49,12 @@ describe("retouche bun routes", () => {
     await expect(statusFrom("127.0.0.1")).resolves.toBe(200);
     await expect(statusFrom("::1")).resolves.toBe(200);
     await expect(statusFrom("::ffff:127.0.0.1")).resolves.toBe(200);
+  });
+
+  it("answers every address this machine's network interfaces report", async () => {
+    const own = [...machineAddresses()];
+    await expect(
+      Promise.all(own.map(async (address) => await statusFrom(address)))
+    ).resolves.toStrictEqual(own.map(() => 200));
   });
 });

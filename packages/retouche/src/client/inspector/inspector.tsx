@@ -38,7 +38,8 @@ export function RenderCount({ renders }: { renders: number }) {
       className="dt-chip"
       title={`This call site renders ${renders} elements`}
     >
-      ×{renders}
+      <span aria-hidden="true">×{renders}</span>
+      <span className="dt-sr-only"> {renders} elements</span>
     </span>
   );
 }

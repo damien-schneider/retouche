@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import type {
   VoiceFeedback,
+  VoiceMoment,
   VoicePassage,
   VoiceSession,
 } from "../../../../protocol";
@@ -33,6 +34,30 @@ export function passage(id: string, startMs: number): VoicePassage {
     page: "/",
     startMs,
     text: "bigger",
+  };
+}
+
+export function pointing(
+  id: string,
+  atMs: number,
+  component: string | null = null
+): VoiceMoment {
+  return {
+    atMs,
+    durationMs: 1000,
+    element: {
+      callSite: null,
+      component,
+      componentSite: null,
+      role: null,
+      tag: "div",
+      text: "",
+    },
+    id,
+    kind: "point",
+    page: "/",
+    rect: { height: 1, width: 1, x: 0, y: 0 },
+    shotId: null,
   };
 }
 

@@ -8,7 +8,7 @@ import {
 } from "../../shell/stored-preference";
 import {
   onRenderReports,
-  renderedComponents,
+  renderedComponentCount,
   rendersSeen,
 } from "../record/render-recorder";
 import { RENDER_COUNT, RenderedList } from "./rendered-list";
@@ -39,7 +39,7 @@ function RenderedListToggle({
   isShown: boolean;
   onToggle: () => void;
 }) {
-  const { length } = useSyncExternalStore(onRenderReports, renderedComponents);
+  const length = useSyncExternalStore(onRenderReports, renderedComponentCount);
   return (
     <span className="dt-renders-slot" data-shown={isShown} inert={!isShown}>
       <span>
@@ -68,8 +68,10 @@ function RendersSwitch({
   onToggle: () => void;
 }) {
   const seen = useSyncExternalStore(onRenderReports, rendersSeen);
+  const seenId = useId();
   return (
     <button
+      aria-describedby={areShown ? seenId : undefined}
       aria-label="Highlight renders"
       aria-pressed={areShown}
       className="dt-renders-toggle"
@@ -91,6 +93,9 @@ function RendersSwitch({
         data-shown={areShown}
       >
         <span className="dt-renders-seen">{RENDER_COUNT.format(seen)}</span>
+        <span className="dt-sr-only" id={seenId}>
+          {`${RENDER_COUNT.format(seen)} ${seen === 1 ? "render" : "renders"} since it went on`}
+        </span>
       </span>
     </button>
   );

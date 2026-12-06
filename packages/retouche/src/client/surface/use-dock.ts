@@ -19,7 +19,7 @@ import {
   pinnedWidth,
   SHEET_DETENTS,
   SHEET_HEIGHT_VAR,
-  SHEET_SHARE,
+  sheetHeight,
   type SheetDetent,
   type Side,
   SIDES,
@@ -89,11 +89,8 @@ function showPanelWidth(width: number): void {
   document.documentElement.style.setProperty(PANEL_WIDTH_VAR, `${width}px`);
 }
 
-function showSheetHeight(share: number): void {
-  document.documentElement.style.setProperty(
-    SHEET_HEIGHT_VAR,
-    `${share * 100}dvh`
-  );
+function showSheetHeight(height: string): void {
+  document.documentElement.style.setProperty(SHEET_HEIGHT_VAR, height);
 }
 
 function usePageAttribute(name: string, value: string | null): void {
@@ -146,7 +143,7 @@ function usePageRoom(options: {
   }, [dock.width]);
 
   useEffect(() => {
-    showSheetHeight(SHEET_SHARE[dock.sheet]);
+    showSheetHeight(sheetHeight(dock.sheet));
     return () => {
       document.documentElement.style.removeProperty(SHEET_HEIGHT_VAR);
     };
@@ -164,13 +161,15 @@ export function useDock(isOpen: boolean): Dock {
   return {
     ...dock,
     fitSheet: (sheet) => {
-      showSheetHeight(SHEET_SHARE[sheet]);
+      showSheetHeight(sheetHeight(sheet));
       setDock((current) => ({ ...current, sheet }));
     },
     moveTo: (placement) => {
       setDock((current) => ({ ...current, ...placement }));
     },
-    previewSheet: showSheetHeight,
+    previewSheet: (share) => {
+      showSheetHeight(`${share * 100}dvh`);
+    },
     previewWidth: showPanelWidth,
     resizeTo: (width) => {
       setDock((current) => ({ ...current, width: clampPanelWidth(width) }));

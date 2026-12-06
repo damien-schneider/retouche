@@ -4,6 +4,7 @@ import { entryOfInstance } from "../../fiber/instance-identity";
 import {
   componentName,
   fiberOfNode,
+  isComponentType,
   type ReactOwner,
 } from "../../fiber/react-fiber";
 import {
@@ -25,9 +26,9 @@ export interface ComponentRenders {
   count: number;
   fiber: Fiber;
   id: number;
-  instances: number;
   isLatest: boolean;
   name: string | null;
+  places: number;
 }
 
 interface CountedComponent {
@@ -35,11 +36,12 @@ interface CountedComponent {
   fiber: Fiber;
   frame: number;
   id: number;
-  instances: number;
   name: string | null;
+  places: number;
 }
 
 interface Tally {
+  component: CountedComponent | null;
   count: number;
   fiber: Fiber;
   isOwnRender: boolean;
@@ -47,14 +49,19 @@ interface Tally {
   snapshot: RenderSnapshot | null;
 }
 
+// The list keeps the components that rendered most recently, so a page that keeps making new ones cannot grow it forever.
+export const MAX_LISTED_COMPONENTS = 500;
+const FORWARD_REF_TAG = 11;
+
 type FrameListener = (rendered: readonly RenderedComponent[]) => void;
 
 const frameListeners = new Set<FrameListener>();
 const reportListeners = new Set<() => void>();
 const recorders = new Set<() => void>();
+const definitions = new WeakMap<object, string>();
 const renderedThisFrame = new Set<Tally>();
 let tallies = new WeakMap<ReactOwner, Tally>();
-let componentRenders = new Map<unknown, CountedComponent>();
+let componentRenders = new Map<string, CountedComponent>();
 let componentsShown: readonly ComponentRenders[] | null = null;
 let componentIds = 0;
 let framesFlushed = 0;
@@ -86,6 +93,7 @@ function flushFrame(): void {
 
 function tallyOf(fiber: Fiber): Tally {
   return entryOfInstance(tallies, fiber, () => ({
+    component: null,
     count: 0,
     fiber,
     isOwnRender: false,
@@ -102,21 +110,80 @@ function inputsOf(fiber: Fiber): RenderInputs {
   };
 }
 
-function countComponent(fiber: Fiber, isNewInstance: boolean): void {
+// A component defined inside another's render is a new function each render: its name and code still tell it apart.
+function definitionOf(fiber: Fiber): string {
   const type: unknown = fiber.type;
-  const counted = componentRenders.get(type) ?? {
+  // Recorded fibers always hold a function, or a forwardRef object around one.
+  if (!isComponentType(type)) {
+    return "";
+  }
+  let definition = definitions.get(type);
+  if (definition === undefined) {
+    const code = fiber.tag === FORWARD_REF_TAG ? type.render : type;
+    definition = `${componentName(fiber)}\n${Function.prototype.toString.call(code)}`;
+    definitions.set(type, definition);
+  }
+  return definition;
+}
+
+function dropStalestComponent(): void {
+  let stalest: [string, CountedComponent] | null = null;
+  for (const entry of componentRenders) {
+    if (!stalest || entry[1].frame < stalest[1].frame) {
+      stalest = entry;
+    }
+  }
+  if (stalest) {
+    componentRenders.delete(stalest[0]);
+  }
+}
+
+function countedOf(fiber: Fiber): CountedComponent {
+  const definition = definitionOf(fiber);
+  const known = componentRenders.get(definition);
+  if (known) {
+    return known;
+  }
+  if (componentRenders.size >= MAX_LISTED_COMPONENTS) {
+    dropStalestComponent();
+  }
+  const counted = {
     count: 0,
     fiber,
     frame: framesFlushed,
     id: (componentIds += 1),
-    instances: 0,
     name: componentName(fiber),
+    places: 0,
   };
+  componentRenders.set(definition, counted);
+  return counted;
+}
+
+function leavePlace(tally: Tally): void {
+  if (tally.component) {
+    tally.component.places -= 1;
+    tally.component = null;
+  }
+}
+function countComponent(fiber: Fiber, tally: Tally): void {
+  const counted = countedOf(fiber);
   counted.count += 1;
-  counted.instances += isNewInstance ? 1 : 0;
   counted.fiber = fiber;
   counted.frame = framesFlushed;
-  componentRenders.set(type, counted);
+  if (tally.component !== counted) {
+    leavePlace(tally);
+    counted.places += 1;
+    tally.component = counted;
+  }
+}
+
+function forgetUnmounted(_rendererId: number, fiber: Fiber): void {
+  // A fiber that only bailed out since its last render was never seen, but its alternate was.
+  const tally =
+    tallies.get(fiber) ?? (fiber.alternate && tallies.get(fiber.alternate));
+  if (tally) {
+    leavePlace(tally);
+  }
 }
 
 function record(fiber: Fiber): void {
@@ -126,7 +193,7 @@ function record(fiber: Fiber): void {
     fiber.memoizedProps === fiber.alternate.memoizedProps;
   tally.isOwnRender =
     (renderedThisFrame.has(tally) && tally.isOwnRender) || isOwnRender;
-  countComponent(fiber, tally.count === 0);
+  countComponent(fiber, tally);
   tally.count += 1;
   seenRenders += 1;
   tally.fiber = fiber;
@@ -177,7 +244,10 @@ export function recordRenders(): () => void {
     seenRenders = 0;
   };
   recorders.add(stop);
-  stopInstrument ??= instrument({ onCommitFiberRoot: recordCommit });
+  stopInstrument ??= instrument({
+    onCommitFiberRoot: recordCommit,
+    onCommitFiberUnmount: forgetUnmounted,
+  });
   return stop;
 }
 
@@ -197,6 +267,10 @@ export function onRenderReports(listener: () => void): () => void {
 
 export function rendersSeen(): number {
   return seenRenders;
+}
+
+export function renderedComponentCount(): number {
+  return componentRenders.size;
 }
 
 export function renderedComponents(): readonly ComponentRenders[] {

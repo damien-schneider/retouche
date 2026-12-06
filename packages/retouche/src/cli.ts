@@ -69,9 +69,19 @@ function printPrompt(source: string): void {
   );
 }
 
-const [command = "", ...args] = process.argv.slice(2);
+const HELP_FLAGS = new Set(["--help", "-h"]);
 
-if (command === "prompt") {
+const [command = "", ...args] = process.argv.slice(2);
+const asksHelp = args.some((arg) => HELP_FLAGS.has(arg));
+const isFollowCommand = command === "next" || command === "mcp";
+
+if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
+  process.stdout.write(`${USAGE}\n${FOLLOW_USAGE}`);
+} else if (command === "prompt" && asksHelp) {
+  process.stdout.write(USAGE);
+} else if (isFollowCommand && asksHelp) {
+  process.stdout.write(FOLLOW_USAGE);
+} else if (command === "prompt") {
   const source = installSource(args[0]);
   if (source === null) {
     process.exitCode = 1;
@@ -83,6 +93,8 @@ if (command === "prompt") {
 } else if (command === "mcp") {
   process.exitCode = await runMcp(args);
 } else {
-  process.stdout.write(`${USAGE}\n${FOLLOW_USAGE}`);
-  process.exitCode = command === "" ? 0 : 1;
+  process.stderr.write(
+    `Unknown command: ${command}\n\n${USAGE}\n${FOLLOW_USAGE}`
+  );
+  process.exitCode = 1;
 }

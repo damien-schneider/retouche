@@ -36,6 +36,10 @@ export const PROBLEM_HINTS: Record<
     remedy: "blocked",
     text: ROUTE_FIXES.outdated,
   },
+  "route-refused": {
+    remedy: "blocked",
+    text: ROUTE_FIXES.refused,
+  },
   "route-unpaired": {
     remedy: "blocked",
     text: ROUTE_FIXES.unpaired,
@@ -83,7 +87,7 @@ export function isBlocker(problem: VoiceProblem): boolean {
 }
 
 export function ProblemReason({ id, voice }: { id: string; voice: Voice }) {
-  const { actions, problem } = voice;
+  const { actions, problem, routeError } = voice;
   if (problem === null) {
     return null;
   }
@@ -92,7 +96,7 @@ export function ProblemReason({ id, voice }: { id: string; voice: Voice }) {
     <p className="dt-voice-reason" id={id}>
       <AlertIcon />
       <span>
-        {text}
+        {problem === "route-refused" ? (routeError ?? text) : text}
         {remedy === "save" && (
           <button
             className="dt-voice-link"

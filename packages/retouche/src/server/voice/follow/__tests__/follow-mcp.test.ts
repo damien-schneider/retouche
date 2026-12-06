@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -8,9 +8,13 @@ import { PassThrough } from "node:stream";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { voiceFollowSchema } from "../../../../voice/follow-cards";
 import { FOLLOW_PROMPT, FOLLOW_TOOL } from "../../../../voice/follow-prompt";
+import { createRouteHandler } from "../../../handler";
+import { routeRequest } from "../../__tests__/voice-fixture";
+import { projectId } from "../../user-folders";
 import { serveMcp } from "../follow-mcp";
-import { card, passage, writeSession } from "./follow-fixture";
+import { card, passage, SESSION_ID, writeSession } from "./follow-fixture";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-follow-mcp-"));
 const env = { XDG_DATA_HOME: join(sandbox, "data") };
@@ -219,5 +223,38 @@ describe("an agent following a session", () => {
     expect(result.isError).toBeUndefined();
     expect(result.content[0]?.text).toContain("Make the price bigger");
     await client.close();
+  });
+});
+
+describe("an agent reporting a card it handled", () => {
+  it("leaves a blank note out of what the panel shows", async () => {
+    const project = projectId(realpathSync(sandbox));
+    writeSession(env.XDG_DATA_HOME, project, {
+      analysis: {
+        agent: null,
+        at: Date.now(),
+        error: null,
+        passageCount: 3,
+        runs: [],
+      },
+      feedback: [
+        card("f-1", "Make the price bigger", "p-1"),
+        card("f-2", "Bold the total", "p-2"),
+      ],
+      passages: [passage("p-1", 0), passage("p-2", 1500), passage("p-3", 3000)],
+    });
+    const client = connect(project);
+    await client.request("tools/call", { arguments: {}, name: FOLLOW_TOOL });
+    await client.request("tools/call", {
+      arguments: { report: { id: "f-1", note: "  ", outcome: "applied" } },
+      name: FOLLOW_TOOL,
+    });
+    await client.close();
+    const handler = createRouteHandler({ root: sandbox }, env);
+    const response = await handler(
+      routeRequest(`/voice/follow?session=${SESSION_ID}`)
+    );
+    const { cards } = voiceFollowSchema.parse(await response.json());
+    expect(cards["f-1"]).toStrictEqual({ note: null, state: "applied" });
   });
 });

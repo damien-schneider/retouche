@@ -6,7 +6,7 @@ import { cn } from "../../../ui/class-names";
 import { Icon, type IconName } from "../../../ui/icon";
 import {
   codeScroll,
-  CodeScrollEnd,
+  CodeScrollStops,
   StoryProgress,
   useHasReached,
   useIsAt,
@@ -371,7 +371,7 @@ function TraceStep({ block }: { block: CodeBlock }) {
 }
 
 export function FakeInspector() {
-  const scroll = codeScroll(useStoryEase(), use(CodeScrollEnd));
+  const scroll = codeScroll(useStoryEase(), use(CodeScrollStops));
   const y = useTransform(use(StoryProgress), scroll);
   return (
     <ScrollEdges offset={y}>

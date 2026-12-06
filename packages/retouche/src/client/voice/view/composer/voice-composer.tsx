@@ -135,7 +135,6 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
     >
       <EdgeGlow feed={feed} isOn={isGlowing} />
       <ComposerTrays trays={trays} voice={voice}>
-        <ProblemReason id={reasonId} voice={voice} />
         <div className="dt-voice-composer-row">
           <span className="dt-voice-composer-start">
             <SettingsButton trays={trays} />
@@ -157,6 +156,7 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
             )}
           </span>
         </div>
+        <ProblemReason id={reasonId} voice={voice} />
       </ComposerTrays>
     </div>
   );

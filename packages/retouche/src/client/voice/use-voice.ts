@@ -80,6 +80,7 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
 const ROUTE_PROBLEMS: Partial<Record<DevRouteState["kind"], VoiceProblem>> = {
   missing: "route-missing",
   outdated: "route-outdated",
+  refused: "route-refused",
   unpaired: "route-unpaired",
 };
 
@@ -248,25 +249,31 @@ function useVoiceController(settings: VoiceSettings) {
     controller.read,
     controller.read
   );
-  const leave = (): VoiceController => {
-    void controller.leave();
-    const next = new VoiceController(settings);
-    setController(next);
-    return next;
-  };
   const sessionActions = {
     newSession: () => {
-      leave();
+      void controller.leave();
+      setController(new VoiceController(settings));
     },
     openSession: async (id: string) => {
-      const next = leave();
-      storeSession({
+      const kept = readStoredSession();
+      const opened = {
         beatAt: Date.now(),
         elapsedMs: 0,
         id,
         isRecording: false,
-      });
-      return (await next.restore()) ?? "failed";
+      };
+      storeSession(opened);
+      const next = new VoiceController(settings);
+      const outcome = (await next.restore()) ?? "failed";
+      if (outcome !== "found") {
+        next.dispose();
+        storeSession(kept);
+        return outcome;
+      }
+      void controller.leave();
+      storeSession(opened);
+      setController(next);
+      return outcome;
     },
   } satisfies Pick<Voice["actions"], "newSession" | "openSession">;
   return { controller, sessionActions, state };
@@ -295,6 +302,15 @@ function useRouteFollow(
     session: session?.id ?? "",
   });
   return { follow, followed, setFast };
+}
+
+function routeFields(
+  route: DevRouteState
+): Pick<Voice, "catalog" | "routeError"> {
+  return {
+    catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
+    routeError: route.kind === "refused" ? route.message : null,
+  };
 }
 
 export function useVoice(options: {
@@ -336,7 +352,7 @@ export function useVoice(options: {
     isOffered,
     agents,
     ...sessionFields(state),
-    catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
+    ...routeFields(route),
     downloads: listening.downloads,
     feed: controller.recorder.feed,
     follow: routeFollow.follow,

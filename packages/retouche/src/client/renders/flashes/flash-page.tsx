@@ -69,7 +69,11 @@ export function rendersSwitch(): HTMLElement {
 }
 
 function shownText(node: Node): string {
-  if (node instanceof Element && node.getAttribute("aria-hidden") === "true") {
+  const isUnseen =
+    node instanceof Element &&
+    (node.getAttribute("aria-hidden") === "true" ||
+      node.classList.contains("dt-sr-only"));
+  if (isUnseen) {
     return "";
   }
   if (node.childNodes.length === 0) {

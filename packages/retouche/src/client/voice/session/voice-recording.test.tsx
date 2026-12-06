@@ -2,7 +2,6 @@ import "../../../instrument";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ListedAgent } from "../../../protocol";
 import { WIDGET_MARKER } from "../../shell/widget-events";
 import {
   denyMicrophone,
@@ -16,10 +15,8 @@ import {
   hover,
   moveOver,
   press,
-  readyRoute,
   scrollUnder,
   setUpVoicePage,
-  showVoicePage,
   startRecording,
   upgradeButton,
   voice,
@@ -46,74 +43,6 @@ async function recordWhileTheServerIsDown(): Promise<void> {
   });
   route.server().comeBack();
 }
-
-describe("before recording", () => {
-  it("explains that this browser cannot transcribe and refuses to start", async () => {
-    vi.stubGlobal("SpeechRecognition", null);
-    await startRecording();
-
-    expect(voice()).toMatchObject({ phase: "idle", problem: "unsupported" });
-  });
-
-  it("explains that nothing can be saved without the dev route", async () => {
-    showVoicePage({ kind: "missing" });
-    await press(() => {
-      voice().actions.start();
-    });
-
-    expect(voice()).toMatchObject({ phase: "idle", problem: "route-missing" });
-  });
-
-  it("refuses to start against a dev server still running another version of Retouche", async () => {
-    showVoicePage({ kind: "outdated" });
-    await press(() => {
-      voice().actions.start();
-    });
-
-    expect(voice()).toMatchObject({ phase: "idle", problem: "route-outdated" });
-  });
-});
-
-describe("the agents on offer", () => {
-  it("only offers the agents the dev server found", async () => {
-    const codex: ListedAgent = {
-      id: "codex",
-      hasSettings: false,
-      kind: "command",
-      name: "Codex",
-      state: "ready",
-    };
-    showVoicePage(readyRoute([codex]));
-    await wait(0);
-
-    expect(voice().agents).toStrictEqual([codex]);
-    expect(voice().preferences.agent).toBe("codex");
-  });
-
-  it("picks a signed-in agent until you choose one", async () => {
-    showVoicePage(
-      readyRoute([
-        {
-          id: "claude",
-          hasSettings: false,
-          kind: "command",
-          name: "Claude Code",
-          state: "signed-out",
-        },
-        {
-          id: "codex",
-          hasSettings: false,
-          kind: "command",
-          name: "Codex",
-          state: "ready",
-        },
-      ])
-    );
-    await wait(0);
-
-    expect(voice().preferences.agent).toBe("codex");
-  });
-});
 
 describe("saving to History", () => {
   it("saves nothing until something is said", async () => {

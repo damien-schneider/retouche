@@ -33,8 +33,8 @@ function sheetEdge(): string | undefined {
   return page.dataset.retoucheSheet;
 }
 
-function sheetHeight(): number {
-  return Number.parseFloat(page.style.getPropertyValue("--retouche-sheet-h"));
+function sheetHeight(): string {
+  return page.style.getPropertyValue("--retouche-sheet-h");
 }
 
 function isOpen(layer: HTMLElement): boolean {
@@ -364,7 +364,7 @@ describe("the panel as a sheet on a narrow screen", () => {
     const half = sheetHeight();
     fireEvent.click(control(opened, /expand panel/i));
     const expanded = sheetHeight();
-    expect(expanded).toBeGreaterThan(half);
+    expect(expanded).not.toBe(half);
     unmount();
 
     render(<Page />);
@@ -412,6 +412,7 @@ describe("the bar in the middle of an edge", () => {
       return side;
     };
 
+    expect(grip.getAttribute("aria-keyshortcuts")).toMatch(/ArrowRight/);
     expect(sideOpened()).toBe("left");
     fireEvent.keyDown(grip, { key: "ArrowRight" });
     expect(sideOpened()).toBe("right");

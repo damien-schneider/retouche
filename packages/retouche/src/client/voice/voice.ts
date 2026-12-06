@@ -67,6 +67,7 @@ export type VoiceProblem =
   | CaptureProblem
   | "route-missing"
   | "route-outdated"
+  | "route-refused"
   | "route-unpaired"
   | "save-failed";
 
@@ -193,6 +194,7 @@ export interface Voice extends VoiceListeningOffer {
   preferences: VoicePreferences;
   problem: VoiceProblem | null;
   recordStarts: number;
+  routeError: string | null;
   run: RunFeed;
   session: VoiceSession | null;
   shotUrls: ReadonlyMap<string, string>;

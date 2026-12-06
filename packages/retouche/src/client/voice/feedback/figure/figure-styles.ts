@@ -1,11 +1,8 @@
 export const FIGURE_STYLES = `
-.dt-voice-figure {
-  display: flex; justify-content: center; width: calc(100% + 2 * var(--dt-card-inline)); margin: 2px calc(-1 * var(--dt-card-inline));
-  background: var(--rt-bg-subtle); box-shadow: inset 0 1px 0 var(--rt-border), inset 0 -1px 0 var(--rt-border); cursor: zoom-in;
-}
+.dt-voice-figure { display: block; max-width: 100%; border-radius: 14px; cursor: zoom-in; }
 .dt-voice-figure:active > * { scale: none; }
-.dt-voice-figure:focus-visible { outline-offset: -2px; }
-.dt-voice-view { position: relative; display: block; width: 100%; overflow: hidden; }
+.dt-voice-view { position: relative; display: block; width: 100%; overflow: hidden; border-radius: inherit; background: var(--rt-bg-subtle); }
+.dt-voice-view::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--rt-border); pointer-events: none; }
 .dt-voice-view[data-hidden="true"] > * { visibility: hidden; }
 .dt-voice-shot { position: absolute; inset: 0; }
 .dt-voice-shot img { display: block; width: 100%; height: 100%; user-select: none; }
@@ -17,20 +14,29 @@ export const FIGURE_STYLES = `
 }
 .dt-voice-arrow path { fill: none; stroke: var(--rt-accent); stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .dt-voice-arrow [data-halo="true"] { stroke: var(--rt-card); stroke-width: 6px; }
-.dt-voice-card[data-landing] .dt-voice-shot {
-  transform-origin: var(--focus-x) var(--focus-y);
-  animation: dt-voice-focus 560ms var(--rt-ease) 240ms backwards;
+.dt-voice-develop { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--rt-accent); pointer-events: none; }
+.dt-voice-view[data-develop="developing"] .dt-voice-shot { visibility: hidden; }
+.dt-voice-view[data-develop="developing"]::before {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(34% 46% at var(--focus-x) var(--focus-y), color-mix(in oklab, var(--rt-accent) 55%, #ffe2c2), transparent),
+    radial-gradient(56% 66% at calc(var(--focus-x) + 12%) calc(var(--focus-y) + 16%), color-mix(in oklab, var(--rt-accent) 75%, var(--rt-error)), transparent);
+  filter: blur(18px); opacity: .5; transform-origin: var(--focus-x) var(--focus-y);
+  animation: dt-voice-brew 2.8s ease-in-out infinite alternate;
 }
-@keyframes dt-voice-focus { from { opacity: 0; scale: var(--focus-scale); filter: blur(8px); } 30% { opacity: 1; } }
-.dt-voice-card[data-landing] :is(.dt-voice-mark, .dt-voice-arrow path) {
-  stroke-dasharray: 1; animation: dt-voice-trace 360ms var(--rt-ease) 620ms backwards;
+@keyframes dt-voice-brew { from { opacity: .28; scale: .82; rotate: -10deg; } to { opacity: .6; scale: 1.12; rotate: 10deg; } }
+.dt-voice-view[data-develop="fade"] .dt-voice-shot img { animation: rt-fade 240ms var(--rt-ease); }
+.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"]) :is(.dt-voice-mark, .dt-voice-arrow path) {
+  stroke-dasharray: 1; animation: dt-voice-trace 360ms var(--rt-ease) backwards;
 }
-.dt-voice-card[data-landing] .dt-voice-mark { animation: dt-voice-trace 360ms var(--rt-ease) 620ms backwards, dt-voice-tint 280ms var(--rt-ease) 860ms backwards; }
-.dt-voice-card[data-landing] .dt-voice-arrow path { animation-duration: 280ms; animation-delay: 760ms; }
+.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"]) .dt-voice-mark {
+  animation: dt-voice-trace 360ms var(--rt-ease) backwards, dt-voice-tint 280ms var(--rt-ease) 240ms backwards;
+}
+.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"]) .dt-voice-arrow path { animation-duration: 280ms; animation-delay: 140ms; }
 @keyframes dt-voice-trace { from { stroke-dashoffset: 1; } }
 @keyframes dt-voice-tint { from { fill-opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .dt-voice-card[data-landing] :is(.dt-voice-shot, .dt-voice-mark, .dt-voice-arrow path) { animation: none; }
+  .dt-voice-view::before, .dt-voice-view :is(.dt-voice-mark, .dt-voice-arrow path) { animation: none; }
 }
 .dt-shot-viewer {
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 24px;

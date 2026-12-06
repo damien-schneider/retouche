@@ -3,6 +3,7 @@ import { type Readable, Writable } from "node:stream";
 
 import { ndJsonStream, type Stream } from "@agentclientprotocol/sdk";
 
+import type { AgentChoices } from "../../../../protocol";
 import { deferred } from "../../../deferred";
 import type { AcpAgentConfig } from "../../voice-options";
 import type { BackendCall } from "../agent-backend";
@@ -16,6 +17,8 @@ import {
 const STDIO_DRAIN_MS = 1000;
 
 export type AcpLaunch = AcpAgentConfig & {
+  /** What the agent runs on for each setting the developer left alone. */
+  defaults?: AgentChoices;
   env?: Readonly<Record<string, string>>;
   signInCommand?: string;
 };

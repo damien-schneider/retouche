@@ -167,9 +167,11 @@ export function FakeOverlay() {
       <style href="retouche-theme" precedence="default">
         {THEME}
       </style>
+      {/* On a short phone the panel rises over the balance card, below its
+      pins, rather than lose the code it walks through. */}
       <div
         className={cn(
-          "bg-rt-bg font-rt text-rt-text ease-rt-morph absolute inset-x-0 top-[194px] bottom-0 text-[13px]/5 tracking-[-0.003em] antialiased transition-[clip-path] [--bar-w:156px] @2xl:top-0 @2xl:left-auto @2xl:w-[320px] [&_svg]:[stroke-width:1.8]",
+          "bg-rt-bg font-rt text-rt-text ease-rt-morph absolute inset-x-0 top-[clamp(110px,100%_-_320px,194px)] bottom-0 text-[13px]/5 tracking-[-0.003em] antialiased transition-[clip-path] [--bar-w:156px] @2xl:top-0 @2xl:left-auto @2xl:w-[320px] [&_svg]:[stroke-width:1.8]",
           isOpen
             ? "duration-[280ms] [clip-path:inset(0_0_0_0_round_var(--rt-radius-surface))]"
             : "duration-[240ms] [clip-path:inset(calc(100%-40px)_0_0_calc(100%-var(--bar-w))_round_20px)]"

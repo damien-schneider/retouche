@@ -99,7 +99,11 @@ function useHistoryPlace(options: {
       return;
     }
     setNotice(OPEN_NOTICES[outcome]);
-    await history.reload();
+    // Reading the list again only helps when the files are gone; with the dev
+    // server down it would swap the list for a second error about the same cause.
+    if (outcome === "missing") {
+      await history.reload();
+    }
   };
   const remove = async (id: string) => {
     const isDeleted = await history.remove(id);

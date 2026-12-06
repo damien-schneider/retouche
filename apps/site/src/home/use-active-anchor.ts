@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { type RefObject, useSyncExternalStore } from "react";
 
 export const READING_LINE = 160;
 const LAYOUT_EVENTS = ["scroll", "resize"] as const;
@@ -80,11 +80,18 @@ function activeRow(ids: readonly [string, ...string[]]) {
 }
 
 export function useActiveAnchors(
-  ids: readonly [string, ...string[]]
+  ids: readonly [string, ...string[]],
+  nav: RefObject<HTMLElement | null>
 ): readonly string[] {
   const active = useSyncExternalStore(
     subscribeToScroll,
-    () => activeRow(ids),
+    () => {
+      // Below @4xl the nav is not displayed, so measuring would be wasted.
+      const shown =
+        nav.current !== null &&
+        getComputedStyle(nav.current).display !== "none";
+      return shown ? activeRow(ids) : ids[0];
+    },
     () => ids[0]
   );
   return active.split(" ");

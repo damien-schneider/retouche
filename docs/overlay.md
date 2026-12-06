@@ -12,7 +12,7 @@ Hover a dot to see its number, the component and the overriding classes. The tip
 
 ## The bar
 
-The floating bar counts the call sites behind the dots, or shows a check in the corner of its panel button when there are none. It also holds the dots switch, the picker and Session. Click the count and the bar grows into the panel.
+The floating bar counts what there is to review, the call sites behind the dots and the nested corners, or shows a check in the corner of its panel button when there is nothing. It also holds the dots switch, the picker and Session. Click the count and the bar grows into the panel.
 
 The bar starts in the middle of the top edge. Drag its grip to park it in any corner or in the middle of the top or bottom edge; the panel opens on the side it last took.
 
@@ -22,13 +22,13 @@ The panel lists every overriding call site on the page once, however many elemen
 
 The chip row counts them: All, then one chip per property that narrows the list and the dots to it.
 
-- **Head.** The pin and the dots switch on the left, close on the right, and Pick and Session in an island between them. The title sits below, and turns into the way back from the inspector.
-- **Chips.** They stay above the inspector, so the head keeps its height. They show what the stepper walks through, and a chip there goes back to the list it narrows.
-- **Foot.** The render switch, the theme switch on its right and, unfolded above it, the list of components that rendered since the switch went on, which never takes more than about half the panel.
+- **Head.** Pick on the left, close on the right and, when voice sessions are on, Review and Session in an island between them. The title sits below, and turns into the way back from the inspector.
+- **Chips.** They stay above the inspector, so the head keeps its height. They show what the stepper walks through, and a chip there goes back to the list it narrows. An override opened outside the active chip, from the picker for instance, shows no stepper.
+- **Foot.** The pin on the left, the render switch beside it, the dots switch and the theme switch on the right and, unfolded above them, the list of components that rendered since the render switch went on, which never takes more than about half the panel, or a third of a small screen's sheet.
 
 ### Pin
 
-Pin, on the left of the panel head, docks the panel beside the page instead of over it. The page stays flush with the window and sits above the panel like a card: its two corners on the panel's side are rounded into the panel, and its edge is lit by a hairline on the inside and casts a soft shadow onto the panel, so the seam shows against any page.
+Pin, on the left of the panel foot, docks the panel beside the page instead of over it. The page stays flush with the window and sits above the panel like a card: its two corners on the panel's side are rounded into the panel, and its edge is lit by a hairline on the inside and casts a soft shadow onto the panel, so the seam shows against any page.
 
 - Drag the seam to resize, and drag the panel's header to move it to the other side.
 - Pinning adds a margin and a scroll padding of the panel's width to `<html>` on the panel's side, so the picker's note card stays beside it. Only the two rounded corners and the hairline along the seam are drawn over the page.
@@ -44,7 +44,7 @@ The overlay takes the app's light or dark theme and follows it when it switches.
 3. how dark the background painted on `<body>` or `<html>` is;
 4. the system setting.
 
-The switch next to the pin overrides it, and the choice is kept for the site; switching back to the app's theme follows the app again. A theme set only through an inline `style` is picked up when the overlay next mounts.
+The theme switch, at the right of the panel foot, overrides it, and the choice is kept for the site; switching back to the app's theme follows the app again. A theme set only through an inline `style` is picked up when the overlay next mounts.
 
 ### Small screens
 
@@ -79,7 +79,7 @@ A button in a card's corner, an item in a popover's corner, a toolbar in a bubbl
 
 The inspector shows both radii, the gap and the radius that would fit, the container's code, and a prompt that fixes the corner where the container decides it rather than in the two numbers.
 
-A corner counts, for the element and for its container alike, only where it is drawn: a background, a border on its sides or a shadow, at rest or in a state the page's stylesheets paint (hover, focus, pressed, selected, current, expanded, open). An icon or a button that paints in none of them is never measured. Rules in a cross-origin stylesheet can't be read, so only what they paint at rest counts. Circles, pills at least as round as the curve, scrolled content and fixed elements are left alone.
+A corner counts, for the element and for its container alike, only where it is drawn: a background, a border on its sides or a shadow, at rest or in a state the page's stylesheets paint (hover, focus, pressed, selected, highlighted, checked, current, expanded, open, whether written as a pseudo-class, an `aria-*` or `data-*` attribute, or `[open]`). An icon or a button that paints in none of them is never measured. Rules in a cross-origin stylesheet can't be read, so only what they paint at rest counts. Circles, pills at least as round as the curve, scrolled content and fixed elements are left alone.
 
 ## Picker and notes
 
@@ -88,7 +88,7 @@ The picker, on the bar and in the panel's head, aims at any element on the page:
 - with the pointer, `Tab` or the arrow keys;
 - by dragging a box around it: while you drag, the element whose box or text best fills yours is aimed, the innermost one on a near tie, and releasing picks it.
 
-The wheel still scrolls the page and the scroll area under the pointer, and the aim follows what comes under it.
+The wheel still scrolls the page and the scroll area under the pointer, and so does a finger on a touch screen; the aim follows what comes under it.
 
 ### Note card
 
@@ -112,15 +112,15 @@ Each note leaves a numbered marker; click one to edit or remove its note. The no
 
 The render switch, at the foot of the panel, outlines each component as it renders.
 
-- The component whose own state or context started the render is labelled with its name and, from its second render, how many times it rendered since the switch went on. The components its render re-rendered are outlined without a label, and only the innermost outlines are tinted.
+- The component whose own state or context started the render is named on its outline and, from its second render, shows how many times it rendered since the switch went on. The components it re-rendered, even ones drawing the same box, are outlined without a name, and only the innermost outlines are tinted.
 - The outline stays on its element for about a second, even as the page scrolls past sticky or fixed elements. It starts bright and fades as the render ages, so the latest renders stand out, and brightens again each time the component renders.
-- While on, the switch shows how many renders the app made since then, starting from 0, so a page that isn't rendering says so.
+- While on, the switch shows how many renders the app made since then, starting from 0, so a page that isn't rendering says so. Screen readers hear it as "N renders since it went on".
 
-Beside it, the number of components that rendered unfolds the list of them, most renders first, each with its count and how many places it rendered in, the counts of the latest renders tinted. When the count climbs with no outline in view, the list still names who rendered, down to a component that draws nothing. Clicking one opens the element it wrote in the panel.
+Beside it, the number of components that rendered unfolds the list of them, most renders first, each with its count and how many places it is on the page now, the counts of the latest renders tinted. When the count climbs with no outline in view, the list still names who rendered, down to a component that draws nothing. A component defined inside another's render is one row, however often it is made again, and the list keeps the 500 components that rendered last. Clicking one opens the element it wrote in the panel, or the first element it draws when it writes none itself.
 
 An element opened from that list or with `⇧`-click, or an override's inspector, then shows the renders of the component that wrote it and what changed on its last render: which props, state or context, whether a new function, object or element holds the same contents as before, or nothing but its owner rendering it again. Notes taken meanwhile carry the same facts.
 
-Retouche reads React's commits itself and subscribes to none while the switch is off.
+Render highlights read React's commits only while the switch is on.
 
 ## Keyboard
 
@@ -128,7 +128,7 @@ Keys act while focus is inside Retouche.
 
 | Key | Action |
 | --- | --- |
-| `j` / `k` | Next / previous override |
+| `j` / `k` | Next / previous override; from the list, the first / last |
 | `↑` / `↓` | Move through the list |
 | `Esc` | Close the note card, leave the picker, back to the list, then close |
 | `Tab` / `⇧Tab` | In the picker: aim at the next / previous element on the page, wrapping around |
@@ -144,4 +144,4 @@ Keys act while focus is inside Retouche.
 
 Save a component or a call site and the dots, the diff and the code update in place, without reopening anything. When a save removes the override you are inspecting, the inspector says so, outlines the element in green and offers the next override on the page. When the inspected element leaves the page, the panel goes back to the list.
 
-The open panel, the bar's place, the panel's width, the sheet's height and the pin survive a full reload.
+The open panel, the bar's place, the panel's width, the sheet's height, the pin, the dots switch and the render switch survive a full reload. Pass `rememberDotVisibility={false}` to `<Retouche>` to show the dots on every load instead.

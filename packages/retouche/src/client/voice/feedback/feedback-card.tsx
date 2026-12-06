@@ -187,26 +187,31 @@ export function FeedbackCard(props: CardProps) {
   const isFeedback = item.kind === "feedback";
   return (
     <article
-      className="dt-card dt-voice-card"
+      className="dt-voice-card"
       data-kind={item.kind}
       data-understanding={isUnderstanding}
     >
-      <h3 ref={isFeedback ? landFromDraft : undefined}>
-        {isFeedback ? (
-          item.title
-        ) : (
-          <q className={isUnderstanding ? "dt-voice-shimmer" : undefined}>
-            {item.quote}
-          </q>
-        )}
-      </h3>
-      {isFeedback && (
-        <FollowStatus card={followCard} isUndoAsked={isUndoAsked} />
-      )}
-      {isFeedback && item.detail && <p>{item.detail}</p>}
       {isFeedback && item.moment && (
         <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
       )}
+      <div className="dt-card dt-voice-bubble">
+        <h3
+          className="dt-card-title"
+          ref={isFeedback ? landFromDraft : undefined}
+        >
+          {isFeedback ? (
+            item.title
+          ) : (
+            <q className={isUnderstanding ? "dt-voice-shimmer" : undefined}>
+              {item.quote}
+            </q>
+          )}
+        </h3>
+        {isFeedback && (
+          <FollowStatus card={followCard} isUndoAsked={isUndoAsked} />
+        )}
+        {isFeedback && item.detail && <p>{item.detail}</p>}
+      </div>
       <footer>
         <CardMeta item={item} showsPage={showsPage} />
         <CardTools {...props} />

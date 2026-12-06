@@ -201,7 +201,7 @@ function AppNav() {
 
 export function BillingApp() {
   return (
-    <div className="absolute inset-0 flex flex-col">
+    <div className="absolute inset-0 flex flex-col overflow-hidden">
       <AppNav />
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
         <div className="flex flex-col gap-0.5">

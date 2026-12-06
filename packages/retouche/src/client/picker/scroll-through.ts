@@ -8,12 +8,18 @@ interface Offset {
   top: number;
 }
 
+interface Point {
+  clientX: number;
+  clientY: number;
+}
+
+function alongMainAxis(left: number, top: number): Offset {
+  return Math.abs(left) > Math.abs(top) ? { left, top: 0 } : { left: 0, top };
+}
+
 function pixelsOf(event: WheelEvent): Offset {
-  const { deltaX, deltaY } = event;
   const unit = [1, LINE_PX, innerHeight][event.deltaMode] ?? 1;
-  return Math.abs(deltaX) > Math.abs(deltaY)
-    ? { left: deltaX * unit, top: 0 }
-    : { left: 0, top: deltaY * unit };
+  return alongMainAxis(event.deltaX * unit, event.deltaY * unit);
 }
 
 function hasOverflow(element: Element): boolean {
@@ -37,19 +43,63 @@ function scrolled(element: Element, by: Offset): boolean {
   return element.scrollLeft !== scrollLeft || element.scrollTop !== scrollTop;
 }
 
-export function scrollThrough(event: WheelEvent): void {
-  if (event.ctrlKey) {
-    return;
-  }
-  const by = pixelsOf(event);
+function scrollAreaAt(point: Point, by: Offset): Element | null {
   for (
-    let element = pageElementAt(event);
+    let element = pageElementAt(point);
     element && element !== document.documentElement;
     element = element.parentElement
   ) {
     if (scrolled(element, by)) {
-      event.preventDefault();
-      return;
+      return element;
     }
   }
+  return null;
+}
+
+export function scrollThrough(event: WheelEvent): void {
+  if (!event.ctrlKey && scrollAreaAt(event, pixelsOf(event))) {
+    event.preventDefault();
+  }
+}
+
+// A finger on the pick layer only pans the page, so the scroll area under it is moved by hand.
+// The first move decides: once the browser has started panning the page, later moves cannot be taken back.
+export function panThrough(layer: HTMLElement, signal: AbortSignal): void {
+  let last: Point | null = null;
+  let area: Element | null = null;
+  layer.addEventListener(
+    "touchstart",
+    ({ touches }) => {
+      const [touch] = touches;
+      last = touches.length === 1 && touch ? touch : null;
+      area = null;
+    },
+    { passive: true, signal }
+  );
+  layer.addEventListener(
+    "touchmove",
+    (event) => {
+      const [touch] = event.touches;
+      if (!(last && touch && event.cancelable)) {
+        last = null;
+        return;
+      }
+      const by = alongMainAxis(
+        last.clientX - touch.clientX,
+        last.clientY - touch.clientY
+      );
+      last = touch;
+      if (area) {
+        scrolled(area, by);
+      } else {
+        area = scrollAreaAt(touch, by);
+      }
+      if (area) {
+        event.preventDefault();
+      } else {
+        last = null;
+      }
+    },
+    { passive: false, signal }
+  );
 }

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { version } from "../package.json";
+
 export const ROUTE_BASE = "/api/retouche";
 
 export const REQUEST_HEADER = "x-retouche";
@@ -31,6 +33,11 @@ export const EDITORS = [
 export type EditorId = (typeof EDITORS)[number];
 
 export const STATUS_MARKER = "retouche";
+
+// The overlay and the dev route are built together, so a different version
+// means a dev server still running another release, even one with the same answers.
+// Typed so the declarations don't import package.json, which tsgo can't declare.
+export const RETOUCHE_VERSION: string = version;
 
 export const STATUS_VOICE_PARAM = "voice";
 
@@ -167,6 +174,7 @@ export const statusSchema = routeMarkerSchema.extend({
   editor: z.enum(EDITORS),
   follow: followSetupSchema.nullable().default(null),
   transcribers: z.array(listedTranscriberSchema).default([]),
+  version: z.string(),
 });
 
 export type RouteStatus = z.infer<typeof statusSchema>;

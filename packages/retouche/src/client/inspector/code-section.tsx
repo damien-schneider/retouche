@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { CodePanel } from "../code/code-panel";
 import type { CodeMarks } from "../code/source-reading";
-import { ROUTE_FIXES } from "../route/route-fixes";
+import { type BrokenRoute, routeFixOf } from "../route/route-fixes";
 import type { DevRouteState } from "../route/use-dev-route";
 import { CallSiteIcon, ComponentIcon, ConfigIcon } from "../shell/icons";
 import { PromptButton } from "../shell/prompt-button";
@@ -37,11 +37,7 @@ interface TraceOptions {
   sites: InstanceSites;
 }
 
-type RouteFix = keyof typeof ROUTE_FIXES;
-
-function isWithoutRoute(
-  route: DevRouteState
-): route is Extract<DevRouteState, { kind: RouteFix }> {
+function isWithoutRoute(route: DevRouteState): route is BrokenRoute {
   return route.kind !== "ready" && route.kind !== "checking";
 }
 
@@ -159,11 +155,10 @@ export function CodeSection(options: TraceOptions) {
     steps.push(configStep(options.facts, options.route));
   }
   const { route, sites } = options;
-  const fix =
-    isWithoutRoute(route) && !readsWithoutRoute(sites) ? route.kind : null;
+  const fix = isWithoutRoute(route) && !readsWithoutRoute(sites) ? route : null;
   return (
     <section aria-label="Code" className="dt-section">
-      {fix && <p className="dt-hint">{ROUTE_FIXES[fix]}</p>}
+      {fix && <p className="dt-hint">{routeFixOf(fix)}</p>}
       {(options.facts !== null || fix === null) && (
         <ol className="dt-trace">
           {steps.map((step) => (

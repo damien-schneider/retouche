@@ -20,11 +20,20 @@ import {
   ENDPOINTS,
   type RouteStatus,
   statusSchema,
+  VOICE_MAX_IMAGES,
 } from "../../../../../protocol";
 import { agentSettingsSchema } from "../../../../../voice/analysis-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
-import { routeRequest, VOICE_STATUS } from "../../../__tests__/voice-fixture";
-import { fakeAcpAgent } from "../../acp/__tests__/fake-acp-agent";
+import {
+  analyzedSession,
+  recordedSession,
+  routeRequest,
+  VOICE_STATUS,
+} from "../../../__tests__/voice-fixture";
+import {
+  type FakeAcpAgent,
+  fakeAcpAgent,
+} from "../../acp/__tests__/fake-acp-agent";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-registry-"));
 const fake = fakeAcpAgent(sandbox, ["--config-options"]);
@@ -145,21 +154,42 @@ function machine(registry?: string): Machine {
   };
 }
 
-function writeAgentScript(path: string): void {
+function writeAgentScript(path: string, agent: FakeAcpAgent = fake): void {
   mkdirSync(dirname(path), { recursive: true });
-  const launch = [process.execPath, ...fake.config.args]
+  const launch = [process.execPath, ...agent.config.args]
     .map((arg) => `'${arg}'`)
     .join(" ");
   writeFileSync(path, `#!/bin/sh\nexec ${launch} "$@"\n`, { mode: 0o755 });
 }
 
+interface Package {
+  agent?: FakeAcpAgent;
+  command: string;
+  packageName: string;
+}
+
 function installPackage(
   { bin }: Machine,
-  { command, packageName }: { command: string; packageName: string }
+  { agent, command, packageName }: Package
 ): void {
   const target = join(bin, "..", "lib", "node_modules", packageName, "bin.sh");
-  writeAgentScript(target);
+  writeAgentScript(target, agent);
   symlinkSync(target, join(bin, command));
+}
+
+const configSetSchema = z.object({ configId: z.string(), value: z.string() });
+
+function effortsSetBeforePrompt(agent: FakeAcpAgent): string[] {
+  const messages = agent.received();
+  const prompt = messages.findIndex(
+    ({ method }) => method === "session/prompt"
+  );
+  return messages
+    .slice(0, prompt)
+    .filter(({ method }) => method === "session/set_config_option")
+    .map(({ params }) => configSetSchema.parse(params))
+    .filter(({ configId }) => configId === "effort")
+    .map(({ value }) => value);
 }
 
 function handlerOn({ env }: Machine): RouteHandler {
@@ -269,6 +299,53 @@ describe("registry agents installed here", () => {
   });
 });
 
+describe("Claude Code through its ACP adapter, left on its defaults", () => {
+  it("runs at low effort when nothing was chosen", async () => {
+    const claude = fakeAcpAgent(sandbox, ["--config-options"]);
+    const here = machine();
+    here.env.FAKE_ACP_REPLY = JSON.stringify({ items: [], removed: [] });
+    installPackage(here, {
+      agent: claude,
+      command: "claude-agent-acp",
+      packageName: join("@agentclientprotocol", "claude-agent-acp"),
+    });
+    const handler = handlerOn(here);
+    const { id } = await recordedSession(handler);
+
+    await analyzedSession(
+      await handler(
+        routeRequest("/voice/analysis", {
+          agent: "claude",
+          images: VOICE_MAX_IMAGES,
+          session: id,
+        })
+      )
+    );
+    const settings = await settingsOf(handler, "claude");
+
+    expect(effortsSetBeforePrompt(claude)).toStrictEqual(["low"]);
+    expect(settings).toMatchObject({
+      kind: "ready",
+      settings: [
+        { category: "model" },
+        { category: "thought_level", value: "low" },
+      ],
+    });
+  });
+});
+
+function keepRegistry(
+  { data }: Machine,
+  kept: { fetchedAt: number; url: string }
+): void {
+  const cache = join(data, "retouche", "acp-registry.json");
+  mkdirSync(dirname(cache), { recursive: true });
+  writeFileSync(
+    cache,
+    JSON.stringify({ ...kept, registry: { agents: [BINNY] } })
+  );
+}
+
 describe("the registry kept between runs", () => {
   it("asks the registry at most once a day, keeping what it got", async () => {
     const here = machine();
@@ -280,17 +357,27 @@ describe("the registry kept between runs", () => {
   });
 
   it("keeps the last registry it got while offline", async () => {
-    const here = machine("http://127.0.0.1:9/registry.json");
-    const cache = join(here.data, "retouche", "acp-registry.json");
-    mkdirSync(dirname(cache), { recursive: true });
-    writeFileSync(
-      cache,
-      JSON.stringify({ fetchedAt: 0, registry: { agents: [BINNY] } })
-    );
+    const offline = "http://127.0.0.1:9/registry.json";
+    const here = machine(offline);
+    keepRegistry(here, { fetchedAt: 0, url: offline });
 
     const catalog = await catalogOnceFetched(handlerOn(here));
 
     expect(catalog.map(({ id }) => id)).toStrictEqual(["binny"]);
+  });
+
+  it("asks the registry it is pointed at today, over one kept from another address", async () => {
+    const here = machine();
+    keepRegistry(here, {
+      fetchedAt: Date.now(),
+      url: "https://registry.example/registry.json",
+    });
+    const before = hits;
+
+    const catalog = await catalogOnceFetched(handlerOn(here));
+
+    expect(catalog.map(({ id }) => id)).toContain("zed-agent");
+    expect(hits).toBe(before + 1);
   });
 
   it("lists nothing from the registry when turned off", async () => {

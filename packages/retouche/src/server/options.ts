@@ -43,11 +43,43 @@ function resolveEditor(
   optionEditor: string | undefined,
   envEditor: string | undefined
 ): EditorId {
-  if (isEditorId(optionEditor)) {
-    return optionEditor;
+  const editor = optionEditor ?? presentValue(envEditor)?.toLowerCase();
+  if (editor === undefined) {
+    return DEFAULT_EDITOR;
   }
-  const normalizedEnvEditor = presentValue(envEditor)?.toLowerCase();
-  return isEditorId(normalizedEnvEditor) ? normalizedEnvEditor : DEFAULT_EDITOR;
+  if (isEditorId(editor)) {
+    return editor;
+  }
+  const setting =
+    optionEditor === undefined ? "RETOUCHE_EDITOR" : "the editor option";
+  throw new Error(
+    `Retouche cannot open code in "${editor}": set ${setting} to ${EDITORS.join(", ")}.`
+  );
+}
+
+const URL_SCHEME = /^[a-z][\w+.-]*:\/\//iu;
+
+// Takes a hostname the way it is likely copied: with a scheme, a port or a path.
+function allowedHostname(entry: string): string {
+  const host = `http://${entry.replace(URL_SCHEME, "")}`;
+  if (!URL.canParse(host)) {
+    throw new Error(
+      `Retouche cannot read "${entry}" as a hostname in allowedHosts or RETOUCHE_HOSTS.`
+    );
+  }
+  return new URL(host).hostname;
+}
+
+function resolveAllowedHosts(
+  optionHosts: string[] | undefined,
+  envHosts: string | undefined
+): string[] {
+  // The team's names in code and a developer's own in .env.local both apply.
+  const envList = presentValue(envHosts)?.split(",") ?? [];
+  return [...(optionHosts ?? []), ...envList]
+    .map((host) => host.trim())
+    .filter(Boolean)
+    .map(allowedHostname);
 }
 
 function resolveVoice(voice: VoiceOptions | undefined): ResolvedVoiceOptions {
@@ -140,13 +172,7 @@ export function resolveServerOptions(
   env: RouteEnv
 ): ResolvedServerOptions {
   return {
-    allowedHosts: (
-      options.allowedHosts ??
-      presentValue(env.RETOUCHE_HOSTS)?.split(",") ??
-      []
-    )
-      .map((host) => host.trim().toLowerCase())
-      .filter(Boolean),
+    allowedHosts: resolveAllowedHosts(options.allowedHosts, env.RETOUCHE_HOSTS),
     editor: resolveEditor(options.editor, env.RETOUCHE_EDITOR),
     root: resolve(presentValue(options.root) ?? process.cwd()),
     voice: resolveVoice(options.voice),

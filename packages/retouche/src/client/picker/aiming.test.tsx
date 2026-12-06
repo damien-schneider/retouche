@@ -364,6 +364,43 @@ describe("wheeling over the page while picking", () => {
   });
 });
 
+function pan(layer: HTMLElement, from: number, to: number): boolean {
+  fireEvent.touchStart(layer, { touches: [{ clientX: 10, clientY: from }] });
+  return fireEvent.touchMove(layer, {
+    touches: [{ clientX: 10, clientY: to }],
+  });
+}
+
+describe("panning the page with a finger while picking", () => {
+  it("scrolls the scroll area under the finger", async () => {
+    const { layer } = await startPicking();
+    const area = makeScrollArea(screen.getByRole("list"), {
+      x: "hidden",
+      y: "auto",
+    });
+    pointAt(plan("Pro"));
+
+    const isLeftToPage = pan(layer, 100, 60);
+
+    expect(area.top).toBe(40);
+    expect(isLeftToPage).toBeFalsy();
+  });
+
+  it("leaves the pan to the page when the area under the finger cannot move that way", async () => {
+    const { layer } = await startPicking();
+    const area = makeScrollArea(screen.getByRole("list"), {
+      x: "hidden",
+      y: "auto",
+    });
+    pointAt(plan("Pro"));
+
+    const isLeftToPage = pan(layer, 60, 100);
+
+    expect(area.top).toBe(0);
+    expect(isLeftToPage).toBeTruthy();
+  });
+});
+
 describe("reading sources for the aimed element", () => {
   it("asks the dev route nothing while the pointer sweeps, only once it rests", async () => {
     serveDevRoute();

@@ -5,7 +5,7 @@ import { WATCHED_GROUPS } from "./class-groups";
 const watchedGroupSchema = z.enum(WATCHED_GROUPS);
 
 const allowEntrySchema = z
-  .object({
+  .strictObject({
     classes: z.array(z.string().min(1)).optional(),
     component: z.string().min(1).optional(),
     corners: z.literal(true).optional(),
@@ -22,18 +22,23 @@ const allowEntrySchema = z
     }
   );
 
-const propReadingSchema = z.union([
-  z.literal("condition"),
-  z.literal("style"),
-  watchedGroupSchema,
-  z.array(watchedGroupSchema).min(1),
-]);
+const propReadingSchema = z.union(
+  [
+    z.literal("condition"),
+    z.literal("style"),
+    watchedGroupSchema,
+    z.array(watchedGroupSchema).min(1),
+  ],
+  {
+    error:
+      'Map the prop to a typography property such as "font-size", a list of them, "style" or "condition".',
+  }
+);
 
 export const ALWAYS_READ_PROPS = new Set(["className", "style"]);
 
-const propsSchema = z
-  .record(z.string().min(1), propReadingSchema)
-  .superRefine((props, context) => {
+const propsSchema = z.record(z.string().min(1), propReadingSchema).superRefine(
+  (props, context) => {
     for (const prop of Object.keys(props)) {
       if (ALWAYS_READ_PROPS.has(prop)) {
         context.addIssue({
@@ -43,9 +48,13 @@ const propsSchema = z
         });
       }
     }
-  });
+  },
+  // Zod skips a refinement once a value fails, and the panel lists every issue at once.
+  // Only `props` that is not a record at all leaves no keys to check.
+  { when: ({ issues }) => issues.every(({ path }) => (path?.length ?? 0) > 0) }
+);
 
-export const retoucheConfigSchema = z.object({
+export const retoucheConfigSchema = z.strictObject({
   allow: z.array(allowEntrySchema).optional(),
   components: z.array(z.string().min(1)).min(1),
   props: propsSchema.optional(),

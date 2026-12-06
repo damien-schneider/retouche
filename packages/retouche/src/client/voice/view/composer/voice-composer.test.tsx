@@ -61,6 +61,21 @@ describe("the recorder before recording", () => {
 
     expect(actions.start).not.toHaveBeenCalled();
   });
+
+  it("reads out the reason right after the start button", () => {
+    const { voice } = fakeVoice({ problem: "route-missing" });
+    render(<VoiceComposer voice={voice} />);
+    const start = screen.getByRole("button", { name: START_NAME });
+    const describedBy = start.getAttribute("aria-describedby");
+    const reason = screen.getByText(
+      (_, element) => element?.id === describedBy
+    );
+
+    expect(reason.textContent).toMatch(/\S/u);
+    expect(start.compareDocumentPosition(reason)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
 });
 
 describe("the recorder while recording", () => {

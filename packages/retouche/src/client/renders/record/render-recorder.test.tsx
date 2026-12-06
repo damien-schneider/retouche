@@ -10,17 +10,20 @@ import {
   within,
 } from "@testing-library/react";
 import type { Fiber } from "bippy";
-import { memo, useState } from "react";
+import { createElement, memo, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { isOwnPortal } from "../../fiber/react-fiber";
 import { OPEN_NAME, overlay, Page } from "../../testing/layer-page";
 import {
+  MAX_LISTED_COMPONENTS,
   onRenderFrame,
   onRenderReports,
   type RenderedComponent,
   recordRenders,
+  renderedComponents,
   renderReportOf,
+  rendersSeen,
 } from "./render-recorder";
 
 const stops: (() => void)[] = [];
@@ -81,6 +84,43 @@ function Counter() {
       <QuietMemo label="quiet" />
     </div>
   );
+}
+
+// Like a component defined inside a render: each call makes a new one.
+function bookOf(books: number) {
+  return function Book() {
+    return <span>{books} books</span>;
+  };
+}
+
+function Bookcase() {
+  const [books, setBooks] = useState(0);
+  return (
+    <>
+      <button
+        onClick={() => {
+          setBooks(books + 1);
+        }}
+        type="button"
+      >
+        Add a book
+      </button>
+      {createElement(bookOf(books))}
+    </>
+  );
+}
+
+const CROWD = Array.from({ length: MAX_LISTED_COMPONENTS + 1 }, (_, place) =>
+  Object.assign(
+    function Member() {
+      return null;
+    },
+    { displayName: `Member ${place}` }
+  )
+);
+
+function Crowd() {
+  return CROWD.map((Member, place) => <Member key={place} />);
 }
 
 function App() {
@@ -224,5 +264,58 @@ describe("recording renders: lifecycle", () => {
     expect(afterRender).not.toBe(first);
     expect(afterRender?.count).toBe(2);
     expect(renderReportOf(button)).toBe(afterRender);
+  });
+});
+
+describe("recording renders: React's commits", () => {
+  it("hears each commit once while any recorder is on, and none once all are off", () => {
+    render(<Counter />);
+    const stopFirst = startRecording();
+    const stopSecond = startRecording();
+    fireEvent.click(screen.getByRole("button"));
+    const whileBothOn = rendersSeen();
+    stopFirst();
+    fireEvent.click(screen.getByRole("button"));
+    const whileOneOn = rendersSeen();
+    stopSecond();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(whileBothOn).toBe(1);
+    expect(whileOneOn).toBe(2);
+    expect(rendersSeen()).toBe(0);
+  });
+});
+
+describe("recording renders: the list of components", () => {
+  it("lists a component defined inside a render as one row, however often it is made again", () => {
+    startRecording();
+    render(<Bookcase />);
+
+    for (let book = 0; book < 3; book += 1) {
+      fireEvent.click(screen.getByRole("button"));
+    }
+
+    expect(
+      renderedComponents()
+        .filter(({ name }) => name === "Book")
+        .map(({ count, places }) => ({ count, places }))
+    ).toStrictEqual([{ count: 4, places: 1 }]);
+  });
+
+  it("keeps the components that rendered last once there are too many to list", async () => {
+    startRecording();
+    render(
+      <>
+        <Crowd />
+        <Counter />
+      </>
+    );
+    await nextFrame();
+
+    fireEvent.click(screen.getByRole("button"));
+
+    const listed = renderedComponents();
+    expect(listed).toHaveLength(MAX_LISTED_COMPONENTS);
+    expect(listed.map(({ name }) => name)).toContain("Counter");
   });
 });

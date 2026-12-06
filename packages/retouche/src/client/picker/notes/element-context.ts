@@ -60,7 +60,7 @@ export function innermostInstance(
 }
 
 const located = new WeakMap<Element, ElementSites>();
-const locating = new WeakSet<Element>();
+const settling = new WeakMap<Element, Promise<void>>();
 const listeners = new Set<() => void>();
 
 export function componentOf(element: Element): string | null {
@@ -131,7 +131,7 @@ async function settle(
   try {
     sites = await locateSites(element, components);
   } catch {
-    locating.delete(element);
+    settling.delete(element);
     return;
   }
   const { componentName } = sites;
@@ -148,14 +148,23 @@ async function settle(
 }
 
 export function locate(element: Element, components: readonly string[]): void {
-  if (!locating.has(element)) {
-    locating.add(element);
-    void settle(element, components);
+  if (!settling.has(element)) {
+    settling.set(element, settle(element, components));
   }
 }
 
 export function locatedSites(element: Element): ElementSites | null {
   return located.get(element) ?? null;
+}
+
+// A copy made before the aim rests would otherwise leave out where the element is written.
+export async function sitesOf(
+  element: Element,
+  components: readonly string[]
+): Promise<ElementSites | null> {
+  locate(element, components);
+  await settling.get(element);
+  return locatedSites(element);
 }
 
 export function onSitesLocated(listener: () => void): () => void {

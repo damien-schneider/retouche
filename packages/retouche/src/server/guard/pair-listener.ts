@@ -15,6 +15,7 @@ import {
   REQUEST_HEADER,
   type UnpairedBody,
 } from "../../protocol";
+import { isAllowedHostname } from "./request-guard";
 
 interface Pairing {
   port: number;
@@ -64,7 +65,8 @@ function answerPair(
   const hostname = originHostname(origin);
   const isAppPage =
     hostname !== null &&
-    (isLoopbackHostname(hostname) || answer.allowedHosts.has(hostname));
+    (isLoopbackHostname(hostname) ||
+      isAllowedHostname(hostname, answer.allowedHosts));
   const isOwnHost = request.headers.host === `${LISTEN_HOST}:${answer.port}`;
   if (request.method !== "GET" || !isOwnHost || !isAppPage) {
     response.writeHead(403).end();

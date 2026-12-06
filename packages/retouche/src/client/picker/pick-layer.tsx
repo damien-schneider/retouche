@@ -5,7 +5,7 @@ import { type AreaDrag, createAreaDrag } from "./aim/area-drag";
 import { isAimKey, pageElementAt } from "./aim/element-walk";
 import { isTextField, matchesHotkey } from "./aim/keyboard";
 import { useComponentName } from "./notes/element-context";
-import { scrollThrough } from "./scroll-through";
+import { panThrough, scrollThrough } from "./scroll-through";
 import { type Aim, useAim } from "./use-aim";
 import type { Picker } from "./use-picker";
 
@@ -100,6 +100,7 @@ function listenOnLayer(layer: HTMLElement, pick: Pick): () => void {
   };
   aimByPointer(on, pick);
   on("wheel", scrollThrough);
+  panThrough(layer, signal);
   on("click", (event) => {
     if (session.areaDrag.claimClick()) {
       return;

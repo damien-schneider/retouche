@@ -6,10 +6,10 @@ export type DevRouteState = { kind: "checking" } | RouteProbe;
 
 export type RefreshRoute = () => Promise<void>;
 
+// A check that fails once the route answered keeps it, so shown code stays.
 function settled(current: DevRouteState, probed: RouteProbe): DevRouteState {
-  return current.kind === "ready" && probed.kind === "missing"
-    ? current
-    : probed;
+  const hasFailed = probed.kind === "missing" || probed.kind === "refused";
+  return current.kind === "ready" && hasFailed ? current : probed;
 }
 
 export function useDevRoute(

@@ -5,8 +5,12 @@ import { describe, expect, it } from "vitest";
 
 const CLI = join(import.meta.dirname, "cli.ts");
 
+function runCli(...args: string[]) {
+  return spawnSync("bun", [CLI, ...args], { encoding: "utf-8" });
+}
+
 function runPrompt(...args: string[]) {
-  return spawnSync("bun", [CLI, "prompt", ...args], { encoding: "utf-8" });
+  return runCli("prompt", ...args);
 }
 
 describe("retouche prompt", () => {
@@ -33,5 +37,26 @@ describe("retouche prompt", () => {
 
     expect(run.status).toBe(1);
     expect(run.stdout).toBe("");
+  });
+});
+
+describe("retouche help", () => {
+  it.each([["--help"], ["help"], ["prompt", "--help"], ["next", "--help"]])(
+    "prints the usage and succeeds for %s",
+    (...args) => {
+      const run = runCli(...args);
+
+      expect(run.status).toBe(0);
+      expect(run.stdout).toContain("Usage: retouche");
+      expect(run.stderr).toBe("");
+    }
+  );
+
+  it("names a command it does not know", () => {
+    const run = runCli("setup");
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain("Unknown command: setup");
   });
 });

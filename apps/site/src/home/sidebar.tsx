@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import { cn } from "../ui/class-names";
 import { CONCEPT_GROUPS } from "./concepts/concept-groups";
 import { followLink, useActiveAnchors } from "./use-active-anchor";
@@ -12,11 +14,13 @@ const ANCHORS: readonly [string, ...string[]] = [
 const LINE_WIDTHS = { item: "w-3", section: "w-5" } as const;
 
 export function Sidebar() {
-  const active = useActiveAnchors(ANCHORS);
+  const nav = useRef<HTMLElement>(null);
+  const active = useActiveAnchors(ANCHORS, nav);
   return (
     <nav
       aria-label="On this page"
       className="group absolute top-full left-0 mt-31 ml-5 hidden w-fit p-3 pr-8 @4xl:block"
+      ref={nav}
     >
       <TrailLines active={active} />
       <div

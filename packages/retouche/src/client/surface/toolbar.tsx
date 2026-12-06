@@ -1,6 +1,5 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
-import type { CallSite } from "../fiber/call-sites";
 import { presence } from "../motion/presence";
 import { CheckIcon, GripIcon, PanelIcon } from "../shell/icons";
 import type { GripProps } from "./gestures/use-snap-drag";
@@ -30,14 +29,11 @@ function useBarSize(): RefObject<HTMLDivElement | null> {
 }
 
 function openLabel(count: number): string {
-  if (count === 0) {
-    return "Open Retouche";
-  }
-  return `Open Retouche: ${count} ${count === 1 ? "override" : "overrides"}`;
+  return `Open Retouche: ${count === 0 ? "nothing" : count} to review`;
 }
 
-function OverrideCount({ sites }: { sites: CallSite[] }) {
-  if (sites.length === 0) {
+function FindingCount({ count }: { count: number }) {
+  if (count === 0) {
     return (
       <span className="dt-count" data-tone="clean">
         <CheckIcon />
@@ -46,25 +42,25 @@ function OverrideCount({ sites }: { sites: CallSite[] }) {
   }
   return (
     <span className="dt-count">
-      <span key={sites.length} ref={presence}>
-        {sites.length}
+      <span key={count} ref={presence}>
+        {count}
       </span>
     </span>
   );
 }
 
 function OpenButton({
+  findings,
   hasConfigError,
   isOpen,
   onOpen,
-  sites,
 }: {
+  findings: number;
   hasConfigError: boolean;
   isOpen: boolean;
   onOpen: () => void;
-  sites: CallSite[];
 }) {
-  const label = hasConfigError ? undefined : openLabel(sites.length);
+  const label = hasConfigError ? undefined : openLabel(findings);
   return (
     <button
       aria-expanded={isOpen}
@@ -77,7 +73,7 @@ function OpenButton({
       {hasConfigError ? (
         <span className="dt-open-label">Config error</span>
       ) : (
-        <OverrideCount sites={sites} />
+        <FindingCount count={findings} />
       )}
       <PanelIcon />
     </button>
@@ -86,18 +82,18 @@ function OpenButton({
 
 export function Toolbar({
   children,
+  findings,
   grip,
   hasConfigError,
   isOpen,
   onOpen,
-  sites,
 }: {
   children: ReactNode;
+  findings: number;
   grip: GripProps;
   hasConfigError: boolean;
   isOpen: boolean;
   onOpen: () => void;
-  sites: CallSite[];
 }) {
   const toolbarRef = useBarSize();
 
@@ -120,10 +116,10 @@ export function Toolbar({
       </button>
       {children}
       <OpenButton
+        findings={findings}
         hasConfigError={hasConfigError}
         isOpen={isOpen}
         onOpen={onOpen}
-        sites={sites}
       />
     </div>
   );

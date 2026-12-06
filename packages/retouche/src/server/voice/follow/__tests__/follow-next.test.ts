@@ -21,7 +21,13 @@ import { projectId } from "../../user-folders";
 import type { FollowReport } from "../follow-feed";
 import { writeFollowMode } from "../follow-files";
 import { followNext, IDLE_LIMIT_MS } from "../follow-next";
-import { card, passage, SESSION_ID, writeSession } from "./follow-fixture";
+import {
+  card,
+  passage,
+  pointing,
+  SESSION_ID,
+  writeSession,
+} from "./follow-fixture";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-follow-next-"));
 const env = sandboxEnv(sandbox);
@@ -256,6 +262,26 @@ describe("an agent following in fast mode", () => {
     });
     await expect(follow("fast")).resolves.not.toContain(PRICE.title);
   });
+
+  it("knows what each word pointed at when one sentence names several elements", async () => {
+    await setFast("pointing", true);
+    writeSession(env.XDG_DATA_HOME, "pointing", {
+      analysis: analyzed(0),
+      moments: [pointing("m-1", 0, "Price"), pointing("m-2", 2800, "Banner")],
+      passages: [
+        {
+          ...passage("p-1", 0),
+          endMs: 3600,
+          momentIds: ["m-1", "m-2"],
+          text: "make this red and remove that",
+          wordMs: [0, 300, 600, 2800, 3000, 3300],
+        },
+      ],
+    });
+    const heard = await follow("pointing");
+    expect(heard).toContain('"make this red", pointing at <Price>');
+    expect(heard).toContain('"and remove that", pointing at <Banner>');
+  });
 });
 
 describe("screenshots a sandboxed agent can open", () => {
@@ -266,25 +292,7 @@ describe("screenshots a sandboxed agent can open", () => {
     const shot = join(sandbox, "shot-s-1.jpg");
     writeFileSync(shot, "jpg");
     writeSession(env.XDG_DATA_HOME, "shots", {
-      moments: [
-        {
-          atMs: 0,
-          durationMs: 0,
-          element: {
-            callSite: null,
-            component: null,
-            componentSite: null,
-            role: null,
-            tag: "p",
-            text: "$9",
-          },
-          id: "m-1",
-          kind: "point",
-          page: "/",
-          rect: { height: 1, width: 1, x: 0, y: 0 },
-          shotId: "s-1",
-        },
-      ],
+      moments: [{ ...pointing("m-1", 0), shotId: "s-1" }],
       passages: [{ ...passage("p-1", 0), momentIds: ["m-1"] }],
       shots: [
         { atMs: 0, height: 1, id: "s-1", page: "/", path: shot, width: 1 },

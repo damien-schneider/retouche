@@ -75,6 +75,14 @@ function NestedHeadline() {
   );
 }
 
+function PlanNames() {
+  return ["Starter", "Team", "Scale"].map((plan) => (
+    <Text className="text-lg" key={plan}>
+      {plan}
+    </Text>
+  ));
+}
+
 function renderPage(page: ReactNode) {
   const onPageRender = vi.fn<ProfilerOnRenderCallback>();
   render(
@@ -189,6 +197,17 @@ describe("opening the overrides list", () => {
 
     await expect(within(outer).findByText("text-sm")).resolves.toBeTruthy();
     await expect(within(inner).findByText("font-normal")).resolves.toBeTruthy();
+  });
+
+  it("names how many elements a call site renders to a screen reader", async () => {
+    renderPage(<PlanNames />);
+    const panel = await overlayCounting(1);
+
+    fireEvent.click(openButton(panel));
+
+    await expect(
+      within(panel).findByRole("button", { name: /Starter.*3 elements/ })
+    ).resolves.toBeTruthy();
   });
 });
 

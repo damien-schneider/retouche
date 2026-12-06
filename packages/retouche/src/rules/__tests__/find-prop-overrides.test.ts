@@ -110,6 +110,19 @@ describe("a style object passed through another prop, such as sx", () => {
       ["textStyle: caption", ["font-size", "line-height"]],
     ]);
   });
+
+  it("reads a key named after a prop a pattern maps", () => {
+    const patterned = compileConfig({
+      components: ["Text"],
+      props: { sx: "style", "type*": ["font-size", "line-height"] },
+    });
+    expect(
+      findOverrides(patterned, {
+        component: "Text",
+        props: { sx: { typeScale: "caption" } },
+      }).map(({ groups, label }) => [label, groups])
+    ).toStrictEqual([["typeScale: caption", ["font-size", "line-height"]]]);
+  });
 });
 
 describe("type a style object sets under a selector or a media query", () => {

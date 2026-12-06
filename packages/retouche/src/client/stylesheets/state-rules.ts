@@ -15,7 +15,7 @@ interface IndexedSheet {
 export type StateStylesOf = (element: Element) => CSSStyleDeclaration[];
 
 const STATE =
-  /:(?:hover|focus|focus-visible|active)(?![\w-])|\[(?:aria-(?:selected|current|expanded|pressed|checked)|data-state)(?:[~|^$*]?=[^\]]*)?\]/g;
+  /:(?:hover|focus|focus-visible|active|popover-open|open)(?![\w-])|\[(?:open|aria-(?:selected|current|expanded|pressed|checked)|data-(?:state|selected|highlighted|hover(?:ed)?|focus(?:ed|-visible)?|press(?:ed)?|active|current|open|expanded|checked|popup-open))(?:[~|^$*]?=[^\]]*)?\]/g;
 const STARTS_COMPOUND = /^$|[\s>+~(,]$/;
 const NESTING = "&";
 const EMPTY_SHEET: IndexedSheet = {

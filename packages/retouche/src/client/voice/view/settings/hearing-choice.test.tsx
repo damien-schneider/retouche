@@ -10,6 +10,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type ListedTranscriber, VOICE_MAX_IMAGES } from "../../../../protocol";
+import { localModel } from "../../session/testing/server/fake-model-route";
 import type { Voice, VoicePreferences } from "../../voice";
 import { VoiceHarness } from "../testing/voice-harness";
 import { fakeVoice } from "../voice-fixture";
@@ -233,6 +234,18 @@ describe("a speech-to-text key added from the start screen", () => {
 
     expect(actions.forgetKey).toHaveBeenCalledWith("groq");
     expect(screen.queryByRole("button", { name: FORGET_KEY_NAME })).toBeNull();
+  });
+});
+
+describe("a computer that runs local models", () => {
+  it("still offers a speech-to-text key", () => {
+    const { voice } = fakeVoice({
+      canAddKey: true,
+      transcribers: [localModel("local-small", "ready")],
+    });
+    showListening(voice);
+
+    expect(screen.getByRole("button", { name: ADD_KEY_NAME })).toBeTruthy();
   });
 });
 

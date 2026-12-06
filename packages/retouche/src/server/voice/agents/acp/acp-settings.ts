@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import type { ClientContext } from "@agentclientprotocol/sdk";
 
+import type { AgentChoices } from "../../../../protocol";
 import type { AgentSettings } from "../../../../voice/analysis-wire";
 import { deferred } from "../../../deferred";
 import type { RouteEnv } from "../../../options";
@@ -22,13 +23,24 @@ interface SettingsRead {
   workdir: string;
 }
 
+function probeChoices(
+  launch: AcpLaunch,
+  model: string | undefined
+): AgentChoices {
+  const choices: AgentChoices = { ...launch.defaults };
+  if (model !== undefined) {
+    choices.model = model;
+  }
+  return choices;
+}
+
 async function readSettings(read: SettingsRead): Promise<AgentSettings> {
   const { agent, launch, model } = read;
   try {
     const { session } = await openSession(agent, read.workdir);
     const prepared = await prepareSession({
       agent,
-      choices: model === undefined ? {} : { model },
+      choices: probeChoices(launch, model),
       mode: launch.mode,
       session,
     });

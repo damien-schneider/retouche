@@ -10,6 +10,8 @@
   --color-faint: #a3a3a3;
   --color-wash: #f4f4f4;
   --color-brand: #ff6900;
+  /* Brand is 2.9:1 on white; a focus ring needs 3:1 on both pages. */
+  --color-focus: #e05a00;
   --color-night: #171717;
   --shadow-card:
     0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06),
@@ -118,7 +120,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 }

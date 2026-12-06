@@ -17,8 +17,16 @@ import { z } from "zod";
 
 import { REQUEST_HEADER, ROUTE_BASE, statusSchema } from "../../protocol";
 import { retouche } from "../adapters/vite";
+import { machineAddresses } from "../guard/request-guard";
 import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
+
+// A real Claude Code, Codex or Mastra Code on this machine stays out of the tests.
+const AGENT_PATH_ENVS = [
+  "RETOUCHE_CLAUDE_PATH",
+  "RETOUCHE_CODEX_PATH",
+  "RETOUCHE_MASTRACODE_PATH",
+];
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-vite-"));
 let server: ViteDevServer;
@@ -106,6 +114,13 @@ describe("retouche vite plugin", () => {
     await expect(statusFrom("::ffff:127.0.0.1")).resolves.toBe(200);
   });
 
+  it("answers every address this machine's network interfaces report", async () => {
+    const own = [...machineAddresses()];
+    await expect(
+      Promise.all(own.map(async (address) => await statusFrom(address)))
+    ).resolves.toStrictEqual(own.map(() => 200));
+  });
+
   it("refuses a mapped non-loopback IPv4 peer", async () => {
     await expect(statusFrom("::ffff:10.0.0.4")).resolves.toBe(403);
   });
@@ -191,6 +206,10 @@ describe("keys kept in the project's env files", () => {
     writeFileSync(join(project, ".env.local"), "SPEECH_TEST_KEY=from-file\n");
     vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
     vi.stubEnv("XDG_CONFIG_HOME", project);
+    vi.stubEnv("XDG_DATA_HOME", join(project, "data"));
+    for (const agentPath of AGENT_PATH_ENVS) {
+      vi.stubEnv(agentPath, join(project, "missing-agent"));
+    }
     const transcriber = {
       apiKeyEnv: "SPEECH_TEST_KEY",
       baseUrl: "https://speech.example/v1",
@@ -226,6 +245,10 @@ describe("the app's own secrets under Vite", () => {
     const fake = writeFakeAgent(project, "claude", { stdout: [] });
     vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
     vi.stubEnv("XDG_CONFIG_HOME", project);
+    vi.stubEnv("XDG_DATA_HOME", join(project, "data"));
+    for (const agentPath of AGENT_PATH_ENVS) {
+      vi.stubEnv(agentPath, join(project, "missing-agent"));
+    }
     vi.stubEnv("RETOUCHE_CLAUDE_PATH", fake.path);
     vi.stubEnv("DATABASE_URL", "postgres://secret");
     vi.stubEnv("OPENAI_API_KEY", "sk-app");

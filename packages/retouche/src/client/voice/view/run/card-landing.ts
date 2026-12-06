@@ -86,3 +86,7 @@ export function landFromDraft(heading: HTMLElement | null): void {
     }
   });
 }
+
+export function isLanding(node: Element): boolean {
+  return node.closest("article")?.dataset.landing !== undefined;
+}

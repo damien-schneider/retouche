@@ -19,11 +19,11 @@ export default defineConfig({
 | --- | --- |
 | `components` | Display names of the design-system components to watch: the ones that style their own text, and the ones that render those with classes of their own, so what they render is trusted as composition |
 | `allow` | Overrides that are wanted. Each entry takes `classes` (globs on the class name, variants ignored), `properties`, `corners`, or a mix, and an optional `component`; without one it applies to every watched component. An override is let through when it matches either list, so `properties` covers classes, inline styles and props alike |
-| `allow.*.corners` | `true` keeps the nested corners of the entry's `component` as they are |
+| `allow.*.corners` | `true` keeps the nested corners of the entry's `component` as they are; without a `component`, every nested corner on the page |
 | `allow.*.properties` | `font-size`, `font-weight`, `font-family`, `line-height`, `letter-spacing`, `font-style`, `text-transform`, `text-decoration`, `font-variant-numeric`, `font-smoothing`, `text-color` |
 | `props` | Props besides `className` and `style` that call sites set type through, for libraries such as MUI, Chakra or Mantine. Each maps to the property it sets (`fz: "font-size"`), to several (`textStyle: ["font-size", "line-height"]`), to `"style"` for a style object read like inline `style`, along with its selectors, media queries and arrays (`sx: "style"`), or to `"condition"` for a style object that applies under the condition the prop is named after (`_hover: "condition"`). A `*` in a name matches any run of characters (`"_*": "condition"`); a prop named exactly wins over a pattern, and a longer pattern over a shorter one. Inside a style object, a key that is no CSS property is read like the prop of that name (`sx={{ textStyle: "sm" }}` with `textStyle` mapped). A prop counts as set unless it is `undefined`, `null`, `false` or empty. An `sx` written as a function of the theme cannot be read |
 
-An invalid config pauses scanning and lists every issue in the panel.
+An invalid config pauses scanning and lists every issue in the panel, misspelled or unknown fields included.
 
 ### Presets for component libraries
 
@@ -55,10 +55,12 @@ The dev route reads its settings from the options of `retouche()`, `createRoute(
 | Option | Variable | Purpose |
 | --- | --- | --- |
 | `editor` | `RETOUCHE_EDITOR` | Where code opens: `vscode` (default), `cursor`, `webstorm`, `windsurf` or `zed` |
-| `allowedHosts` | `RETOUCHE_HOSTS` | Dev hostnames the route answers on besides `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; the variable takes a comma-separated list |
-| `root` |  | The project the route reads source files from; Vite's root, or the working directory under Next.js |
+| `allowedHosts` | `RETOUCHE_HOSTS` | Dev hostnames the route answers on besides `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; the variable takes a comma-separated list, and both lists apply. An entry may keep its scheme and port (`https://app.test:3000`); `.example.com` takes a domain and its subdomains, `*.example.com` its subdomains only |
+| `root` |  | The project the route reads source files from; Vite's root, or the working directory under Next.js and Bun |
 | `voice` |  | Voice writers and transcription, in [Voice sessions](voice.md#setting-up-writers-and-speech-to-text) |
 |  | `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH`, `RETOUCHE_MASTRACODE_PATH` | The CLI to run when it is installed somewhere Retouche does not look |
+
+An editor or a host entry the route can't read stops the dev server at startup under Vite, and fails the route's first request under Next.js and Bun; the overlay then shows the reason. So does a page the route turns away: opened on a hostname it doesn't list, or from another machine. A page opened through this machine's own network address is let through under Vite and Bun, once that hostname is listed.
 
 After upgrading Retouche, restart the dev server: until it runs the new version, the overlay says so instead of reading code or saving voice sessions.
 

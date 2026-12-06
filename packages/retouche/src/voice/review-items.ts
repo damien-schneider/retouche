@@ -54,7 +54,7 @@ function feedbackItems(session: VoiceSession): FeedbackItem[] {
   });
 }
 
-export function passageItems(
+function passageItems(
   session: VoiceSession,
   passages: VoicePassage[]
 ): PassageItem[] {

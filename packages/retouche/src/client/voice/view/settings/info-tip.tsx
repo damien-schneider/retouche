@@ -46,9 +46,13 @@ export function InfoTip({ about, children, id }: InfoTipProps) {
         onClick={() => {
           setIsOpen(true);
         }}
-        ref={dismissOnEscape(() => {
-          setIsOpen(false);
-        })}
+        ref={
+          isOpen
+            ? dismissOnEscape(() => {
+                setIsOpen(false);
+              })
+            : undefined
+        }
         type="button"
       >
         <InfoIcon />

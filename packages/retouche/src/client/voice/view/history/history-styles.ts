@@ -20,6 +20,9 @@ export const HISTORY_STYLES = `
 .dt-voice-rerun { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .dt-voice-rerun > span { margin-inline-end: 2px; color: var(--rt-text-muted); font-size: 12px; }
 .dt-voice-link.dt-voice-run-toggle { max-width: calc(100% + 12px); margin-inline-start: -6px; color: var(--rt-text-muted); font-weight: 400; text-align: start; }
+.dt-voice-run-toggle > .dt-voice-run-facts { flex-wrap: nowrap; }
+.dt-voice-run-toggle > .dt-voice-run-facts > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dt-voice-run-toggle :is(time, svg) { flex: none; white-space: nowrap; }
 .dt-voice-run-details { display: flex; flex-direction: column; gap: 10px; padding-inline-start: 4px; }
 .dt-voice-params > .dt-voice-copy { background: var(--rt-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); color: var(--rt-primary-text); }
 .dt-voice-params > .dt-voice-copy svg { color: currentColor; }

@@ -1,5 +1,6 @@
 import {
   ENDPOINTS,
+  RETOUCHE_VERSION,
   ROUTE_BASE,
   type RouteStatus,
   STATUS_MARKER,
@@ -72,6 +73,7 @@ async function statusOf(
       follow: null,
       marker: STATUS_MARKER,
       transcribers: [],
+      version: RETOUCHE_VERSION,
     };
   }
   return {
@@ -81,6 +83,7 @@ async function statusOf(
     follow: context.voice.follow(),
     marker: STATUS_MARKER,
     transcribers: await context.voice.transcribers(),
+    version: RETOUCHE_VERSION,
   };
 }
 
@@ -184,15 +187,29 @@ export function createRouteHandler(
   };
 }
 
+function processRouteHandler(options: ServerOptions): RouteHandler {
+  const files = { folders: appEnvFolders(options), mode: "development" };
+  const { env, spawnEnv } = appEnvs(process.env, files, options);
+  return createRouteHandler(options, env, spawnEnv);
+}
+
+// Next and Bun build the route on its first request, too late to stop startup, so the overlay has to hear why.
+function unreadableOptionsResponse(reason: string): Response {
+  console.error(reason);
+  return errorResponse(reason, 500);
+}
+
 export function createProcessRouteHandler(
   options: ServerOptions = {}
 ): RouteHandler {
   let handler: RouteHandler | null = null;
   return async (request) => {
-    if (handler === null) {
-      const files = { folders: appEnvFolders(options), mode: "development" };
-      const { env, spawnEnv } = appEnvs(process.env, files, options);
-      handler = createRouteHandler(options, env, spawnEnv);
+    try {
+      handler ??= processRouteHandler(options);
+    } catch (error) {
+      return unreadableOptionsResponse(
+        error instanceof Error ? error.message : String(error)
+      );
     }
     return await handler(request);
   };

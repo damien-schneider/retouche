@@ -23,8 +23,6 @@ import {
 const DOTS_NAME = /dots/i;
 const NO_COUNT = /^\D+$/;
 const SECOND_RENDER = /\b2\b/;
-const CHIP_TWICE = /Chip\D*2/;
-const PILL_TWICE = /Pill\D*2/;
 
 function Footnote({ count }: { count: number }) {
   return <p data-box="footnote">Added {count} times</p>;
@@ -148,24 +146,27 @@ describe("a render flash", () => {
     expect(flashOf("Counter")?.textContent).toMatch(SECOND_RENDER);
   });
 
-  it("is shared by components that render the same element", async () => {
+  it("is shared by components that render the same element, named for the one whose update started it", async () => {
     showApp();
 
     await click("Tally up");
 
-    expect(flashes()).toHaveLength(1);
-    expect(flashOf("Tally")?.textContent).toContain("Badge");
+    expect(flashes().map(({ textContent }) => textContent)).toStrictEqual([
+      "Tally",
+    ]);
   });
 
-  it("gives each component sharing it its own count", async () => {
+  it("drops the name of a component sharing it once an owner's update re-renders it", async () => {
     showApp();
 
     await click("Press chip");
+    const ownUpdate = flashes().map(({ textContent }) => textContent);
     await click("Bump pill");
 
-    const label = flashOf("Pill")?.textContent;
-    expect(label).toMatch(CHIP_TWICE);
-    expect(label).not.toMatch(PILL_TWICE);
+    expect(ownUpdate).toStrictEqual(["Chip"]);
+    expect(flashes().map(({ textContent }) => textContent)).toStrictEqual([
+      "Pill",
+    ]);
   });
 });
 

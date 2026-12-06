@@ -240,7 +240,8 @@ export function TranscriberKey({
   const [opening, setOpening] = useState<Opening>(
     voice.hearings.length === 0 ? "needed" : "closed"
   );
-  if (!voice.canAddKey || voice.transcribers.length > 0) {
+  const hasKey = voice.transcribers.some(({ source }) => source !== "local");
+  if (!voice.canAddKey || hasKey) {
     return null;
   }
   if (opening === "closed" || opening === "returned") {
