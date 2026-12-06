@@ -12,6 +12,11 @@ import {
   type ListedAgent,
   VOICE_MAX_IMAGES,
 } from "../../../../protocol";
+import {
+  optionLabels,
+  pickedLabel,
+  pickOption,
+} from "../../../testing/select-field";
 import type { VoicePreferences } from "../../voice";
 import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { COPY_ALL_NAME } from "../session-actions";
@@ -168,10 +173,6 @@ describe("the agent that writes feedback", () => {
   });
 });
 
-function screenshotsPicker(): HTMLElement {
-  return screen.getByRole("combobox", { name: SCREENSHOTS_NAME });
-}
-
 function openSettings(): void {
   fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
 }
@@ -182,19 +183,17 @@ describe("the screenshots each analysis run attaches", () => {
     render(<VoiceHarness voice={voice} />);
     openSettings();
 
-    expect(within(screenshotsPicker()).getAllByRole("option")).toHaveLength(
-      VOICE_MAX_IMAGES + 1
-    );
-    expect(screenshotsPicker()).toHaveProperty("value", "3");
+    expect(pickedLabel(SCREENSHOTS_NAME)).toBe("Up to 3");
+    expect(optionLabels(SCREENSHOTS_NAME)).toHaveLength(VOICE_MAX_IMAGES + 1);
   });
 
-  it("saves the count picked, none included", () => {
+  it("saves the count picked, none included", async () => {
     const { actions, voice } = fakeVoice();
     render(<VoiceHarness voice={voice} />);
     openSettings();
 
-    fireEvent.change(screenshotsPicker(), { target: { value: "0" } });
-    fireEvent.change(screenshotsPicker(), { target: { value: "5" } });
+    await pickOption(SCREENSHOTS_NAME, "None");
+    await pickOption(SCREENSHOTS_NAME, "Up to 5");
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ images: 0 }],

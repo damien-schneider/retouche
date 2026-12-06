@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { pickOption } from "../../../testing/select-field";
 import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { AGENT_NAME as WRITER_NAME } from "../settings/agent/agent-choice";
 import { LISTENING_GROUP_NAME as LISTENING_NAME } from "../settings/hearing-choice";
@@ -134,18 +135,14 @@ describe("the agent that writes the feedback", () => {
 });
 
 describe("the session's settings", () => {
-  it("open beside how the session listens and save the language, live mode and screenshots", () => {
+  it("open beside how the session listens and save the language, live mode and screenshots", async () => {
     const { actions, voice } = fakeVoice();
     render(<VoiceHarness voice={voice} />);
 
     fireEvent.click(settingsButton());
-    fireEvent.change(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
-      target: { value: "fr-FR" },
-    });
+    await pickOption(LANGUAGE_NAME, "French (France)");
     fireEvent.click(screen.getByRole("button", { name: LIVE_NAME }));
-    fireEvent.change(screen.getByRole("combobox", { name: SCREENSHOTS_NAME }), {
-      target: { value: "2" },
-    });
+    await pickOption(SCREENSHOTS_NAME, "Up to 2");
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ language: "fr-FR" }],

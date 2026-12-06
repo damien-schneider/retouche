@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ListedAgent } from "../../../protocol";
+import { pickOption } from "../../testing/select-field";
 import { CONVERSATION_NAME } from "../feedback/feedback-list";
 import type { Voice, VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
@@ -361,7 +362,7 @@ describe("changing course while recording", () => {
 });
 
 describe("the settings while recording", () => {
-  it("switches the agent, live mode and the language as you talk", () => {
+  it("switches the agent, live mode and the language as you talk", async () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
     render(<VoiceHarness voice={voice} />);
 
@@ -374,9 +375,7 @@ describe("the settings while recording", () => {
     );
     const feedback = screen.getByRole("group", { name: FEEDBACK_GROUP_NAME });
     fireEvent.click(within(feedback).getByRole("button", { name: LIVE_NAME }));
-    fireEvent.change(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
-      target: { value: "fr-FR" },
-    });
+    await pickOption(LANGUAGE_NAME, "French (France)");
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ agent: "codex" }],

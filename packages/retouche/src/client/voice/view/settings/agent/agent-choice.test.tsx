@@ -24,6 +24,11 @@ import type {
   RefreshRoute,
 } from "../../../../route/use-dev-route";
 import { captureClipboard } from "../../../../testing/layer-page";
+import {
+  optionLabels,
+  pickedLabel,
+  pickOption,
+} from "../../../../testing/select-field";
 import { listening } from "../../../session/testing/voice-browser";
 import {
   readyRoute,
@@ -166,12 +171,6 @@ function pickAgent(name: string): void {
   );
 }
 
-function choose(name: string, value: string): void {
-  fireEvent.change(screen.getByRole("combobox", { name }), {
-    target: { value },
-  });
-}
-
 async function recordAndStop(sentence: string): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: START_NAME }));
   await wait(50);
@@ -208,15 +207,8 @@ describe("an agent that offers settings", () => {
   it("shows the agent's own choices under Written by", async () => {
     await showPlace([CLAUDE, CODEX]);
 
-    const model = screen.getByRole<HTMLSelectElement>("combobox", {
-      name: "Model",
-    });
-    expect(model.value).toBe("sonnet");
-    expect(
-      within(model)
-        .getAllByRole("option")
-        .map(({ textContent }) => textContent)
-    ).toStrictEqual(["Sonnet", "Opus"]);
+    expect(pickedLabel("Model")).toBe("Sonnet");
+    expect(optionLabels("Model")).toStrictEqual(["Sonnet", "Opus"]);
     expect(screen.getByRole("combobox", { name: "Effort" })).toBeTruthy();
   });
 
@@ -231,13 +223,11 @@ describe("an agent that offers settings", () => {
 
   it("keeps a choice across visits", async () => {
     await showPlace([CLAUDE, CODEX]);
-    choose("Model", "opus");
+    await pickOption("Model", "Opus");
     cleanup();
     await showPlace([CLAUDE, CODEX]);
 
-    expect(
-      screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" }).value
-    ).toBe("opus");
+    expect(pickedLabel("Model")).toBe("Opus");
   });
 });
 
@@ -245,18 +235,14 @@ describe("picking another model", () => {
   it("offers the efforts of the model picked", async () => {
     route.server().agentSettings.set("claude/opus", OPUS_SETTINGS);
     await showPlace([CLAUDE, CODEX]);
-    choose("Model", "opus");
+    await pickOption("Model", "Opus");
     await wait(50);
 
-    const effort = screen.getByRole<HTMLSelectElement>("combobox", {
+    const effort = screen.getByRole<HTMLButtonElement>("combobox", {
       name: "Effort",
     });
-    expect(
-      within(effort)
-        .getAllByRole("option")
-        .map(({ textContent }) => textContent)
-    ).toStrictEqual(["Low", "High", "Max"]);
     expect(effort.disabled).toBeFalsy();
+    expect(optionLabels("Effort")).toStrictEqual(["Low", "High", "Max"]);
   });
 
   it("keeps the model choosable when a model's settings can't be read", async () => {
@@ -265,18 +251,18 @@ describe("picking another model", () => {
       kind: "failed",
     });
     await showPlace([CLAUDE, CODEX]);
-    choose("Model", "opus");
+    await pickOption("Model", "Opus");
     await wait(50);
 
     expect(
       screen.getByText("Claude Code didn't list its models.")
     ).toBeTruthy();
     expect(
-      screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" })
+      screen.getByRole<HTMLButtonElement>("combobox", { name: "Model" })
         .disabled
     ).toBeFalsy();
     expect(
-      screen.getByRole<HTMLSelectElement>("combobox", { name: "Effort" })
+      screen.getByRole<HTMLButtonElement>("combobox", { name: "Effort" })
         .disabled
     ).toBeTruthy();
   });
@@ -302,7 +288,7 @@ describe("choices stored by an earlier version", () => {
 describe("running with the chosen settings", () => {
   it("sends the chosen values with the run", async () => {
     await showPlace([CLAUDE, CODEX]);
-    choose("Model", "opus");
+    await pickOption("Model", "Opus");
     await recordAndStop("the title is too small");
 
     expect(sentSettings().at(-1)).toStrictEqual({ model: "opus" });
@@ -311,9 +297,9 @@ describe("running with the chosen settings", () => {
   it("sends an effort only the picked model offers", async () => {
     route.server().agentSettings.set("claude/opus", OPUS_SETTINGS);
     await showPlace([CLAUDE, CODEX]);
-    choose("Model", "opus");
+    await pickOption("Model", "Opus");
     await wait(50);
-    choose("Effort", "max");
+    await pickOption("Effort", "Max");
     await recordAndStop("the title is too small");
 
     expect(sentSettings().at(-1)).toStrictEqual({
@@ -326,10 +312,10 @@ describe("running with the chosen settings", () => {
     await showPlace([CLAUDE, CODEX]);
     pickAgent("Codex");
     await wait(50);
-    choose("Speed", "fast");
+    await pickOption("Speed", "Fast");
     pickAgent("Claude Code");
     await wait(50);
-    choose("Effort", "high");
+    await pickOption("Effort", "High");
     await recordAndStop("the title is too small");
     await rerunWith("Codex");
 

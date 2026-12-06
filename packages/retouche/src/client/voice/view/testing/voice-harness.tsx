@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { EditorId } from "../../../../protocol";
+import { OverlayRoot } from "../../../shell/portal/overlay-root";
 import type { VoiceSpot } from "../../../use-layer-navigation";
 import type { Voice } from "../../voice";
 import { VoiceComposer } from "../composer/voice-composer";
@@ -24,7 +25,7 @@ export function VoiceHarness({
     voice,
   });
   return (
-    <>
+    <OverlayRoot keys={() => {}} theme="light">
       {back && (
         <button aria-label={back.name} onClick={back.onBack} type="button" />
       )}
@@ -37,6 +38,6 @@ export function VoiceHarness({
         voice={voice}
       />
       <VoiceComposer voice={voice} />
-    </>
+    </OverlayRoot>
   );
 }

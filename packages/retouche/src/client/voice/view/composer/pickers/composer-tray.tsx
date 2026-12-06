@@ -214,7 +214,7 @@ function ComposerTray({
       >
         <Popover.Popup
           aria-label={TRAY_NAMES[trays.tray]}
-          className="dt-voice-tray"
+          className="dt-popover dt-voice-tray"
           initialFocus={movesFocusIn}
           ref={closesOnPressAway({ anchor, layer: container, tray: trays })}
         >

@@ -46,7 +46,7 @@ export const FIGURE_STYLES = `
 .dt-shot-viewer-hit:focus-visible { outline: none; }
 .dt-shot-viewer-close {
   position: absolute; top: 16px; right: 16px; display: flex; align-items: center; justify-content: center;
-  width: var(--hit); height: var(--hit); border-radius: var(--rt-pill); background: var(--rt-card); box-shadow: var(--rt-card-ring);
+  width: var(--hit); height: var(--hit); border-radius: var(--rt-pill); background: linear-gradient(var(--rt-card), var(--rt-card)) var(--rt-bg); box-shadow: var(--rt-card-ring);
   color: var(--rt-text-muted); transition: color 120ms var(--rt-ease);
 }
 .dt-shot-viewer-hit:hover .dt-shot-viewer-close { color: var(--rt-text); }

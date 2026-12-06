@@ -73,7 +73,7 @@ function HeadTray({
         sideOffset={TOOL_GAP}
       >
         <Popover.Popup
-          className="dt-voice-tray dt-head-tray"
+          className="dt-popover dt-voice-tray dt-head-tray"
           initialFocus={movesFocusIn}
           ref={closesOnPressAway({ anchor, layer: container, tray })}
         >

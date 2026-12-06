@@ -47,9 +47,8 @@ ${themeTokens(".dt")}
 .dt-popover:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: .98; translate: 0 var(--rise); }
 .dt-popover[data-ending-style] { transition-duration: 120ms; transition-timing-function: var(--rt-ease-exit); }
 button { margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; touch-action: manipulation; }
-:is(button, select, option, summary) { cursor: pointer; }
-:is(button, select, option):disabled { cursor: not-allowed; }
-button:disabled { opacity: .35; }
+:is(button, summary) { cursor: pointer; }
+button:disabled { opacity: .35; cursor: not-allowed; }
 :where(button) > * { transition: scale 120ms var(--rt-ease); }
 :where(button:active:not(:disabled)) > * { scale: .96; }
 svg { flex-shrink: 0; }

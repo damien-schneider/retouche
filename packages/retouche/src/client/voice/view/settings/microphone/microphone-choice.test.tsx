@@ -5,10 +5,10 @@ import {
   render,
   type RenderResult,
   screen,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { optionLabels, pickOption } from "../../../../testing/select-field";
 import {
   denyMicrophone,
   fakeVoiceBrowser,
@@ -52,19 +52,12 @@ async function openListening(voice: Voice): Promise<RenderResult> {
   return shown;
 }
 
-function microphoneNames(): string[] {
-  const picker = screen.getByRole("combobox", { name: MICROPHONE_NAME });
-  return within(picker)
-    .getAllByRole("option")
-    .map((option) => option.textContent);
-}
-
 describe("the microphones the listening picker offers", () => {
   it("names each microphone the system has, after the system's own default", async () => {
     plugMicrophones(MICROPHONES, { isAllowed: true });
     await openListening(fakeVoice().voice);
 
-    const [systemDefault, ...others] = microphoneNames();
+    const [systemDefault, ...others] = optionLabels(MICROPHONE_NAME);
 
     expect(others).toStrictEqual(MICROPHONES);
     expect(systemDefault).not.toBe("");
@@ -75,9 +68,7 @@ describe("the microphones the listening picker offers", () => {
     const { actions, voice } = fakeVoice();
     await openListening(voice);
 
-    fireEvent.change(screen.getByRole("combobox", { name: MICROPHONE_NAME }), {
-      target: { value: "mic-2" },
-    });
+    await pickOption(MICROPHONE_NAME, "Studio Display Microphone");
 
     expect(actions.setPreferences).toHaveBeenCalledWith({
       microphone: "mic-2",
@@ -113,7 +104,7 @@ describe("the microphone level in the listening picker", () => {
     await settle();
 
     expect(isMicrophoneOpen()).toBeTruthy();
-    expect(microphoneNames().slice(1)).toStrictEqual(MICROPHONES);
+    expect(optionLabels(MICROPHONE_NAME).slice(1)).toStrictEqual(MICROPHONES);
   });
 
   it("says why when the microphone is blocked", async () => {

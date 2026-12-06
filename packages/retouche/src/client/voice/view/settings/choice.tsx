@@ -58,6 +58,37 @@ function ChoiceName({
   );
 }
 
+function SelectOptions({ options }: { options: ChoiceOption<string>[] }) {
+  const container = use(PopupContainer);
+  return (
+    <Select.Portal container={container}>
+      <Select.Positioner
+        align="end"
+        alignItemWithTrigger={false}
+        collisionPadding={SELECT_EDGE_MARGIN}
+        sideOffset={SELECT_GAP}
+      >
+        <Select.Popup className="dt-popover dt-voice-select-popup">
+          <Select.List className="dt-voice-select-list">
+            {options.map((option) => (
+              <Select.Item
+                className="dt-voice-select-item"
+                key={option.value}
+                value={option.value}
+              >
+                <Select.ItemText>{option.label}</Select.ItemText>
+                <Select.ItemIndicator className="dt-voice-select-check">
+                  <CheckIcon />
+                </Select.ItemIndicator>
+              </Select.Item>
+            ))}
+          </Select.List>
+        </Select.Popup>
+      </Select.Positioner>
+    </Select.Portal>
+  );
+}
+
 export function SelectField({
   about,
   describedBy,
@@ -68,7 +99,6 @@ export function SelectField({
   value,
 }: SelectFieldProps) {
   const tipId = useId();
-  const container = use(PopupContainer);
   const description = [about === null ? null : tipId, describedBy]
     .filter((each) => each !== null && each !== undefined)
     .join(" ");
@@ -103,31 +133,7 @@ export function SelectField({
           </Select.Icon>
         </Select.Trigger>
       </span>
-      <Select.Portal container={container}>
-        <Select.Positioner
-          align="end"
-          alignItemWithTrigger={false}
-          collisionPadding={SELECT_EDGE_MARGIN}
-          sideOffset={SELECT_GAP}
-        >
-          <Select.Popup className="dt-popover dt-voice-select-popup">
-            <Select.List className="dt-voice-select-list">
-              {options.map((option) => (
-                <Select.Item
-                  className="dt-voice-select-item"
-                  key={option.value}
-                  value={option.value}
-                >
-                  <Select.ItemText>{option.label}</Select.ItemText>
-                  <Select.ItemIndicator className="dt-voice-select-check">
-                    <CheckIcon />
-                  </Select.ItemIndicator>
-                </Select.Item>
-              ))}
-            </Select.List>
-          </Select.Popup>
-        </Select.Positioner>
-      </Select.Portal>
+      <SelectOptions options={options} />
     </Select.Root>
   );
 }
