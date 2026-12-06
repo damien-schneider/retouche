@@ -47,6 +47,11 @@ if (
   Object.assign(HTMLDialogElement.prototype, { close: closeDialog, showModal });
 }
 
+// jsdom paints nothing, so nothing covers anything until a test says so.
+if ("Document" in globalThis && !("elementsFromPoint" in Document.prototype)) {
+  Object.assign(Document.prototype, { elementsFromPoint: () => [] });
+}
+
 beforeAll(() => {
   listenOnThePage();
 });

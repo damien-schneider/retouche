@@ -1,3 +1,5 @@
+import { WIDGET_MARKER } from "../shell/widget-events";
+
 interface Edges {
   bottom: number;
   left: number;
@@ -84,4 +86,13 @@ export function clippedBox(node: Element, clips: ClipCache): ClippedBox | null {
   return box.width > 0 && box.height > 0
     ? { box, seen: seenPart(box, node, clips) }
     : null;
+}
+
+// Probe a point inside the node, never on its edge: an edge point can land on
+// the element next door. Its own children and ancestors don't cover it.
+export function isCovered(node: Element, x: number, y: number): boolean {
+  const top = document
+    .elementsFromPoint(x, y)
+    .find((hit) => !hit.closest(`[${WIDGET_MARKER}]`));
+  return top !== undefined && !top.contains(node) && !node.contains(top);
 }

@@ -6,6 +6,7 @@ import {
   type Corner,
   type Point,
   type Side,
+  seenThroughClips,
 } from "../../../rules/corner-fit";
 import {
   allowsCorners,
@@ -79,6 +80,10 @@ function scaleOf(element: Element, rect: DOMRect): Point {
   };
 }
 
+function clipsContent(style: CSSStyleDeclaration): boolean {
+  return style.overflowX !== "visible" || style.overflowY !== "visible";
+}
+
 function boxOf(element: Element, styleOf: StyleOf): CornerBox {
   const style = styleOf(element);
   const rect = element.getBoundingClientRect();
@@ -100,7 +105,7 @@ function boxOf(element: Element, styleOf: StyleOf): CornerBox {
       right: borderOf("right"),
       top: borderOf("top"),
     },
-    clips: style.overflowX !== "visible" || style.overflowY !== "visible",
+    clips: clipsContent(style),
     profiles: {
       "bottom-left": profileAt("bottom-left"),
       "bottom-right": profileAt("bottom-right"),
@@ -154,6 +159,24 @@ function someUpTo(
     }
   }
   return false;
+}
+
+function clipsBetween(
+  element: Element,
+  outer: Element,
+  styleOf: StyleOf
+): CornerBox[] {
+  const clips: CornerBox[] = [];
+  for (
+    let node = element.parentElement;
+    node && node !== outer;
+    node = node.parentElement
+  ) {
+    if (clipsContent(styleOf(node))) {
+      clips.push(boxOf(node, styleOf));
+    }
+  }
+  return clips;
 }
 
 function scrolls(node: Element, styleOf: StyleOf): boolean {
@@ -225,9 +248,11 @@ function misfitWithin(
       outer,
       (node) => node instanceof HTMLElement && animationsOf(node).some(movesIn)
     );
-  return corners.length === 0 || isUnsettled
-    ? null
-    : cornerMisfit({ corners, inner, outer: boxOf(outer, styleOf) });
+  if (corners.length === 0 || isUnsettled) {
+    return null;
+  }
+  const seen = seenThroughClips(inner, clipsBetween(element, outer, styleOf));
+  return cornerMisfit({ corners, inner: seen, outer: boxOf(outer, styleOf) });
 }
 
 export function cornerFindingOf(

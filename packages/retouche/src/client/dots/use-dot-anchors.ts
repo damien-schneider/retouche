@@ -3,10 +3,10 @@ import { flushSync } from "react-dom";
 
 import type { OverrideInstance } from "../fiber/scan-overrides";
 import { visibleViewport } from "../picker/aim/visible-viewport";
-import { type Aim, ARROW } from "./arrow/dot-arrow";
+import { type Aim, aimInside, measurePage } from "./arrow/dot-arrow";
 import { watchReach } from "./near-viewport";
 import { isInScrollingArea, onSettledLayoutChange } from "./page-layout";
-import { type ClipCache, clippedBox } from "./visible-box";
+import { type ClipCache, clippedBox, isCovered } from "./visible-box";
 
 export interface DotAnchor {
   aim: Aim;
@@ -22,7 +22,6 @@ const CORNER_OFFSET = 3;
 const DOT_SPACING = 22;
 const CHIP_ROOM = 300;
 const NEIGHBOURS = [-DOT_SPACING, 0, DOT_SPACING];
-const LABEL_REACH = ARROW.reach + ARROW.label / 2;
 
 type DotCells = Map<string, DotAnchor[]>;
 
@@ -72,15 +71,9 @@ function contentRight(node: Element, box: DOMRect): number {
   return content.width > 0 ? Math.min(content.right, box.right) : box.right;
 }
 
-function aimOf(x: number, y: number, pageWidth: number): Aim {
-  const vertical = y - LABEL_REACH < 0 ? "up" : "down";
-  const horizontal = x + LABEL_REACH > pageWidth ? "right" : "left";
-  return `${vertical}-${horizontal}` as const;
-}
-
 function measure(instances: OverrideInstance[], origin: DOMRect): DotAnchor[] {
-  const pageWidth = document.documentElement.scrollWidth;
-  const pageRight = pageWidth - EDGE_GAP;
+  const page = measurePage();
+  const pageRight = page.width - EDGE_GAP;
   const view = visibleViewport();
   const chipEdge = view.left + view.width - CHIP_ROOM - origin.left;
   const placed: DotAnchor[] = [];
@@ -100,17 +93,18 @@ function measure(instances: OverrideInstance[], origin: DOMRect): DotAnchor[] {
     );
     const right = edge - origin.left + CORNER_OFFSET;
     const start = Math.min(Math.max(right, EDGE_GAP), pageRight);
-    const x = seen ? freeX(cells, start, y) : start;
+    const isClipped = !seen || isCovered(node, seen.right - 1, seen.top + 1);
+    const x = isClipped ? start : freeX(cells, start, y);
     const anchor: DotAnchor = {
-      aim: aimOf(x, y, pageWidth),
+      aim: aimInside("down-left", { x, y }, page),
       instance,
-      isClipped: !seen,
+      isClipped,
       side: x > chipEdge ? "left" : "right",
       x,
       y,
     };
     placed.push(anchor);
-    if (seen) {
+    if (!isClipped) {
       place(cells, anchor);
     }
   }

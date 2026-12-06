@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 
 import { ElementOutline } from "../../dots/element-outline";
 import { onPageLayoutChange, useIsScrolling } from "../../dots/page-layout";
-import { type ClipCache, clippedBox } from "../../dots/visible-box";
+import { type ClipCache, clippedBox, isCovered } from "../../dots/visible-box";
 import { presence } from "../../motion/presence";
 import { claimLostFocus } from "../../shell/focused-element";
 import { useHeldWhileHovered } from "../../shell/hover-target";
@@ -87,13 +87,15 @@ function measure(notes: Note[], origin: DOMRect): MarkerAnchor[] {
     }
     const { box, seen } = placement;
     const rect = seen ?? box;
-    const y = firstLineMiddle(element, rect) - origin.top;
+    const middle = firstLineMiddle(element, rect);
+    const y = middle - origin.top;
     const x = freeX(placed, {
       floor: edge + pinWidth(index + 1),
       x: rect.left - origin.left - MARKER_GAP,
       y,
     });
-    placed.push({ id, isClipped: !seen, x, y });
+    const isClipped = !seen || isCovered(element, seen.left + 1, middle);
+    placed.push({ id, isClipped, x, y });
   }
   return placed;
 }

@@ -8,9 +8,14 @@ import {
 } from "@testing-library/react";
 import { http } from "msw";
 import type { ReactNode } from "react";
-import { type Mock, vi } from "vitest";
+import { type Mock, onTestFinished, vi } from "vitest";
 
-import { ENDPOINTS, ROUTE_BASE, STATUS_MARKER } from "../../protocol";
+import {
+  ENDPOINTS,
+  RETOUCHE_VERSION,
+  ROUTE_BASE,
+  STATUS_MARKER,
+} from "../../protocol";
 import Layer from "../layer";
 import { network } from "./network";
 
@@ -216,7 +221,7 @@ function answerDevRoute(url: string, files: DevRouteFiles): Response {
     });
   }
   const body = url.includes(ENDPOINTS.status)
-    ? { editor: "vscode", marker: STATUS_MARKER }
+    ? { editor: "vscode", marker: STATUS_MARKER, version: RETOUCHE_VERSION }
     : file;
   return Response.json(body);
 }
@@ -312,6 +317,19 @@ export function stubViewport(isInReach: (element: Element) => boolean) {
       }
     },
   };
+}
+
+export function stubTopmost(topAt: (x: number, y: number) => Element | null) {
+  Object.defineProperty(document, "elementsFromPoint", {
+    configurable: true,
+    value: (x: number, y: number) => {
+      const top = topAt(x, y);
+      return top ? [top] : [];
+    },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, "elementsFromPoint");
+  });
 }
 
 export function holdExits(): () => void {

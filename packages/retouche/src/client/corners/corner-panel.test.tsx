@@ -10,18 +10,34 @@ import {
 } from "@testing-library/react";
 import { http } from "msw";
 import type { ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { ENDPOINTS, ROUTE_BASE, STATUS_MARKER } from "../../protocol";
+import {
+  ENDPOINTS,
+  RETOUCHE_VERSION,
+  ROUTE_BASE,
+  STATUS_MARKER,
+} from "../../protocol";
 import type { RetoucheConfig } from "../../rules/define-config";
 import Layer from "../layer";
-import { lens, openButton, overlay } from "../testing/layer-page";
+import { lens, openButton, overlay, stubTopmost } from "../testing/layer-page";
 import { network } from "../testing/network";
 
-const PLACES = new Map([
-  ["button", new DOMRect(12, 12, 80, 32)],
-  ["card", new DOMRect(0, 0, 300, 200)],
-]);
+const PLACES = new Map<string, DOMRect>();
+
+// The button sits 12px inside the card's corner wherever the card is.
+function placeCardAt(offset: number): void {
+  PLACES.set("card", new DOMRect(offset, offset, 300, 200));
+  PLACES.set("button", new DOMRect(offset + 12, offset + 12, 80, 32));
+}
 
 function placedBox(this: Element): DOMRect {
   const name = this instanceof HTMLElement ? this.dataset.place : undefined;
@@ -31,6 +47,10 @@ function placedBox(this: Element): DOMRect {
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.getBoundingClientRect = placedBox;
+});
+
+beforeEach(() => {
+  placeCardAt(0);
 });
 
 afterEach(() => {
@@ -145,6 +165,26 @@ describe("a button rounder than the card corner it sits in", () => {
   });
 });
 
+describe("the arrow on a corner misfit", () => {
+  it.each([
+    { aim: "down-right", offset: 200, place: "mid-page" },
+    { aim: "up-left", offset: 0, place: "at the page's top left" },
+  ])(
+    "points into the corner that breaks $place from the side the page has room on",
+    async ({ aim, offset }) => {
+      placeCardAt(offset);
+      render(<CardPage config={watching} />);
+      const page = within(await waitFor(overlay));
+
+      const dot = await page.findByRole("button", {
+        name: /Button in Card wants 2px/,
+      });
+
+      expect(dot.dataset.aim).toBe(aim);
+    }
+  );
+});
+
 describe("a corner misfit on the page", () => {
   it("puts a dot on the corner that breaks, which opens it", async () => {
     render(<CardPage config={watching} />);
@@ -157,17 +197,6 @@ describe("a corner misfit on the page", () => {
     fireEvent.click(dot);
 
     await page.findByRole("region", { name: /corner/i });
-  });
-
-  it("points its arrow into the corner that breaks", async () => {
-    render(<CardPage config={watching} />);
-    const page = within(await waitFor(overlay));
-
-    const dot = await page.findByRole("button", {
-      name: /Button in Card wants 2px/,
-    });
-
-    expect(dot.dataset.aim).toBe("down-right");
   });
 
   it("steps aside while the area holding its corner scrolls, and comes back once it stops", async () => {
@@ -234,6 +263,29 @@ describe("a corner dot in a scrolling area", () => {
   });
 });
 
+describe("a corner dot behind a modal", () => {
+  it("hides while the modal covers its corner, and comes back once it closes", async () => {
+    render(<CardPage config={watching} />);
+    const page = within(await waitFor(overlay));
+    const misfit = /Button in Card wants 2px/;
+    const dot = await page.findByRole("button", { name: misfit });
+    const backdrop = document.createElement("div");
+    let isOpen = true;
+    stubTopmost(() => (isOpen ? backdrop : null));
+
+    fireEvent.scroll(window);
+    await waitFor(() => {
+      expect(page.queryByRole("button", { name: misfit })).toBeNull();
+    });
+    isOpen = false;
+    fireEvent.scroll(window);
+
+    await expect(page.findByRole("button", { name: misfit })).resolves.toBe(
+      dot
+    );
+  });
+});
+
 function serveButtonSource(): void {
   const line = `<button className="${BUTTON_CLASSES}">Save</button>`;
   const file = {
@@ -248,7 +300,11 @@ function serveButtonSource(): void {
     http.all(`${ROUTE_BASE}/*`, ({ request }) =>
       Response.json(
         request.url.includes(ENDPOINTS.status)
-          ? { editor: "vscode", marker: STATUS_MARKER }
+          ? {
+              editor: "vscode",
+              marker: STATUS_MARKER,
+              version: RETOUCHE_VERSION,
+            }
           : file
       )
     )

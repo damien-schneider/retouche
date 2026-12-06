@@ -73,6 +73,32 @@ describe("corners the scan leaves alone", () => {
     });
     expect(measureCorners(allowing)).toStrictEqual([]);
   });
+
+  it("keeps every corner when an allow entry names no component", () => {
+    renderCard(<Button radius={10} />);
+    const allowing = compileConfig({
+      allow: [{ corners: true }],
+      components: ["Text"],
+    });
+    expect(measureCorners(allowing)).toStrictEqual([]);
+  });
+
+  it("leaves content alone while a scroll area between it and the container scrolls it", () => {
+    const view = render(
+      <Card>
+        <div data-testid="list" style={{ overflowY: "auto" }}>
+          <Button radius={10} />
+        </div>
+      </Card>
+    );
+    placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 12, width: 80 });
+    const list = view.getByTestId("list");
+    Object.defineProperties(list, {
+      clientHeight: { value: 160 },
+      scrollHeight: { value: 640 },
+    });
+    expect(measureCorners(cornerConfig)).toStrictEqual([]);
+  });
 });
 
 const APP_SIZE = 20_000;
@@ -200,6 +226,50 @@ describe("containers bordered on some sides only", () => {
     placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 12, width: 80 });
     expect(measureCorners(cornerConfig)).toMatchObject([
       { container: "Card", misfit: { corner: "top-left", radius: 10 } },
+    ]);
+  });
+});
+
+function renderThumbnailCard(wrapperRadius: number) {
+  const view = render(
+    <section
+      data-testid="card"
+      style={{
+        backgroundColor: "white",
+        border: HAIRLINE_BORDER,
+        borderTopLeftRadius: "12px",
+      }}
+    >
+      <div
+        data-testid="wrapper"
+        style={{
+          borderTopLeftRadius: `${wrapperRadius}px`,
+          overflowX: "hidden",
+          overflowY: "hidden",
+        }}
+      >
+        <div
+          data-testid="button"
+          style={{ backgroundColor: "rgb(240, 240, 240)" }}
+        />
+      </div>
+    </section>
+  );
+  const thumbnail = { height: 120, left: 1, top: 1, width: 298 };
+  placeChip(view, CARD_PLACE, thumbnail);
+  placeAt(view.queryByTestId("wrapper"), thumbnail);
+}
+
+describe("a square thumbnail rounded by the wrapper that clips it", () => {
+  it("says nothing when the wrapper's curve follows the card", () => {
+    renderThumbnailCard(11);
+    expect(measureCorners(cornerConfig)).toStrictEqual([]);
+  });
+
+  it("reports the curve the wrapper gives the thumbnail when it is too tight for the card", () => {
+    renderThumbnailCard(4);
+    expect(measureCorners(cornerConfig)).toMatchObject([
+      { misfit: { corner: "top-left", radius: 4, wanted: { x: 11, y: 11 } } },
     ]);
   });
 });

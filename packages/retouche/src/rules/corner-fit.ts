@@ -118,6 +118,40 @@ function isInCornerBox(curve: Point, inset: Point, clips: boolean): boolean {
   return !outsideCurve && !flushAndClipped;
 }
 
+function roundedByClip(seen: CornerBox, clip: CornerBox): CornerBox {
+  const clipRadii = fittedRadii(clip);
+  const radii = { ...seen.radii };
+  const profiles = { ...seen.profiles };
+  for (const corner of CORNERS) {
+    const curve = curveAt(corner, clip, clipRadii);
+    const inset = insetAt(corner, seen.rect, clip);
+    const cut = { x: curve.x - inset.x, y: curve.y - inset.y };
+    const own = seen.radii[corner];
+    if (
+      isInCornerBox(curve, inset, false) &&
+      Math.min(cut.x, cut.y) > Math.min(own.x, own.y)
+    ) {
+      radii[corner] = cut;
+      profiles[corner] = clip.profiles[corner];
+    }
+  }
+  return { ...seen, profiles, radii };
+}
+
+// A wrapper that paints nothing but clips with a rounded corner draws the
+// corner of what it clips, so the eye sees the wrapper's curve, not the
+// content's own radius.
+export function seenThroughClips(
+  inner: CornerBox,
+  clips: readonly CornerBox[]
+): CornerBox {
+  let seen = inner;
+  for (const clip of clips) {
+    seen = roundedByClip(seen, clip);
+  }
+  return seen;
+}
+
 interface CornerCheck {
   corner: Corner;
   inner: CornerBox;

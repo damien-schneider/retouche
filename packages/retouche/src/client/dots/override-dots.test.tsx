@@ -18,7 +18,12 @@ import {
 } from "vitest";
 
 import Layer from "../layer";
-import { holdExits, overlay, stubViewport } from "../testing/layer-page";
+import {
+  holdExits,
+  overlay,
+  stubTopmost,
+  stubViewport,
+} from "../testing/layer-page";
 
 const config = { components: ["Label"] };
 const PAGE = { height: 800, width: 1000 };
@@ -245,6 +250,25 @@ describe("a dot on text its container clips", () => {
 
     expect(
       within(overlay()).queryByRole("button", { name: /overrides font-bold/ })
+    ).toBeNull();
+  });
+});
+
+describe("dots while a modal covers the page", () => {
+  it("keeps the dot on text inside the modal and hides the one behind it", async () => {
+    boxes.set("card", new DOMRect(0, 0, 100, 40));
+    boxes.set("title", new DOMRect(0, 10, 300, 20));
+    boxes.set("plans", new DOMRect(0, 300, 200, 20));
+    const backdrop = document.createElement("div");
+    stubTopmost((_x, y) =>
+      y < 100 ? document.querySelector('[data-box="title"]') : backdrop
+    );
+    render(<Card />);
+
+    await dotOf(/overrides font-bold/);
+
+    expect(
+      within(overlay()).queryByRole("button", { name: /overrides uppercase/ })
     ).toBeNull();
   });
 });

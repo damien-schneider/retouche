@@ -1,12 +1,18 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 import type { Corner, Point } from "../../rules/corner-fit";
-import { type Aim, DotArrow } from "../dots/arrow/dot-arrow";
+import {
+  type Aim,
+  aimInside,
+  DotArrow,
+  measurePage,
+} from "../dots/arrow/dot-arrow";
 import {
   isInScrollingArea,
   onSettledLayoutChange,
   useIsScrolling,
 } from "../dots/page-layout";
+import { isCovered } from "../dots/visible-box";
 import { presence } from "../motion/presence";
 import { useHeldWhileHovered } from "../shell/hover-target";
 import { keyOf, pairOf, wantOf } from "./corner-text";
@@ -20,7 +26,9 @@ const AIM_AT: Record<Corner, Aim> = {
 };
 
 interface CornerPoint {
+  aim: Aim;
   finding: CornerFinding;
+  isCovered: boolean;
   x: number;
   y: number;
 }
@@ -33,17 +41,29 @@ function cornerOf(box: DOMRect, corner: Corner): Point {
 }
 
 function pointsOf(corners: CornerFinding[], origin: DOMRect): CornerPoint[] {
+  const page = measurePage();
   return corners.map((finding) => {
-    const { x, y } = cornerOf(
-      finding.element.getBoundingClientRect(),
-      finding.misfit.corner
-    );
-    return { finding, x: x - origin.left, y: y - origin.top };
+    const { element, misfit } = finding;
+    const { corner } = misfit;
+    const { x, y } = cornerOf(element.getBoundingClientRect(), corner);
+    const inward = {
+      x: corner.endsWith("left") ? 1 : -1,
+      y: corner.startsWith("top") ? 1 : -1,
+    };
+    const tip = { x: x - origin.left, y: y - origin.top };
+    return {
+      aim: aimInside(AIM_AT[corner], tip, page),
+      finding,
+      isCovered: isCovered(element, x + inward.x, y + inward.y),
+      ...tip,
+    };
   });
 }
 
 function isSamePoint(point: CornerPoint, before: CornerPoint): boolean {
   return (
+    point.aim === before.aim &&
+    point.isCovered === before.isCovered &&
     Math.round(point.x) === Math.round(before.x) &&
     Math.round(point.y) === Math.round(before.y)
   );
@@ -112,7 +132,7 @@ function CornerDot({
       aria-label={`${pairOf(finding)} ${wantOf(finding)}`}
       aria-pressed={isPressed}
       className="dt-dot"
-      data-aim={AIM_AT[finding.misfit.corner]}
+      data-aim={place.aim}
       data-out={isOut}
       inert={isOut}
       onClick={() => {
@@ -156,7 +176,7 @@ export function CornerDots({
   const isScrolling = useIsScrolling();
   return points.map((point) => (
     <CornerDot
-      isOut={isScrolling(point.finding.element)}
+      isOut={point.isCovered || isScrolling(point.finding.element)}
       isPressed={point.finding.element === inspected}
       key={keyOf(point.finding)}
       onInspect={onInspect}

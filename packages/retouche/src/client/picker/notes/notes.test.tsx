@@ -28,6 +28,7 @@ import {
   pointAt,
   serveDevRoute,
   startPicking,
+  stubTopmost,
   Text,
 } from "../../testing/layer-page";
 import { isApplePlatform } from "../aim/keyboard";
@@ -119,7 +120,9 @@ describe("noting an element while picking", () => {
     clickOn(layer, heading());
     fireEvent.keyDown(noteField(panel), { key: "Enter" });
 
-    expect(copied()).toContain("Hero");
+    await waitFor(() => {
+      expect(copied()).toContain("Hero");
+    });
     expect(within(panel).queryByRole("application")).toBeNull();
   });
 
@@ -155,7 +158,9 @@ describe("copying for a coding agent", () => {
 
     fireEvent.keyDown(layer, { code: "KeyC", key: "c", ...MOD });
 
-    expect(copied()).toContain("Hero");
+    await waitFor(() => {
+      expect(copied()).toContain("Hero");
+    });
     expect(within(panel).queryByRole("form")).toBeNull();
     expect(within(panel).queryByRole("application")).toBeNull();
   });
@@ -172,7 +177,9 @@ describe("copying for a coding agent", () => {
 
     field.setSelectionRange(9, 9);
     fireEvent.keyDown(field, { code: "KeyC", key: "c", ...MOD });
-    expect(copied()).toContain("Too tight");
+    await waitFor(() => {
+      expect(copied()).toContain("Too tight");
+    });
     expect(copied()).toContain("Hero");
   });
 
@@ -185,6 +192,9 @@ describe("copying for a coding agent", () => {
 
     fireEvent.keyDown(noteField(panel), { key: "Enter", ...MOD });
 
+    await waitFor(() => {
+      expect(copied()).toContain("Second note");
+    });
     const text = copied();
     expect(text.indexOf("First note")).toBeGreaterThan(-1);
     expect(text.indexOf("Second note")).toBeGreaterThan(
@@ -193,7 +203,9 @@ describe("copying for a coding agent", () => {
     expect(within(panel).queryByRole("application")).toBeNull();
     expect(marker(panel, /2.*Second note/)).toBeTruthy();
   });
+});
 
+describe("where a copied element is written", () => {
   it("names the call site by the path the dev route reads", async () => {
     serveDevRoute();
     const { layer, panel } = await startPicking(<Landing />);
@@ -203,7 +215,22 @@ describe("copying for a coding agent", () => {
     fireEvent.change(noteField(panel), { target: { value: "Calmer" } });
     fireEvent.keyDown(noteField(panel), { key: "Enter", ...MOD });
 
-    expect(copied()).toContain("src/pricing.tsx");
+    await waitFor(() => {
+      expect(copied()).toContain("src/pricing.tsx");
+    });
+  });
+
+  it("names the call site of an element copied the moment it is aimed", async () => {
+    serveDevRoute();
+    const { layer } = await startPicking(<Landing />);
+    pointAt(screen.getByText("Pricing"));
+    fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
+
+    fireEvent.keyDown(layer, { code: "KeyC", key: "c", ...MOD });
+
+    await waitFor(() => {
+      expect(copied()).toContain("src/pricing.tsx");
+    });
   });
 });
 
@@ -216,7 +243,9 @@ describe("the notes tray", () => {
     const tray = within(panel).getByRole("region", { name: /notes/i });
 
     fireEvent.click(within(tray).getByRole("button", { name: /copy/i }));
-    expect(copied()).toContain("Make it bolder");
+    await waitFor(() => {
+      expect(copied()).toContain("Make it bolder");
+    });
 
     fireEvent.click(within(tray).getByRole("button", { name: /clear/i }));
     expect(within(panel).queryByRole("button", { name: /bolder/ })).toBeNull();
@@ -238,8 +267,13 @@ describe("the notes tray", () => {
     }
     fireEvent.keyDown(focused, { code: "KeyC", key: "c", ...MOD });
 
-    expect(copied()).toContain("Hero");
-    expect(copied()).not.toContain("Make it bolder");
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(2);
+    });
+    const texts = writeText.mock.calls.map(([text]) => text);
+    expect(
+      texts.filter((text) => !text.includes("Make it bolder"))
+    ).toStrictEqual([expect.stringContaining("Hero")]);
   });
 });
 
@@ -322,6 +356,25 @@ describe("a marker whose element sits in a scroll area", () => {
     await expect(
       within(panel).findByRole("button", { name: /bolder/ })
     ).resolves.toBe(pinned);
+  });
+});
+
+describe("a marker whose element sits behind a modal", () => {
+  it("hides while the modal covers its element", async () => {
+    const { layer, panel } = await startPicking(<Landing />);
+    clickOn(layer, heading());
+    addNote(panel, "Make it bolder");
+    await within(panel).findByRole("button", { name: /bolder/ });
+
+    const backdrop = document.createElement("div");
+    stubTopmost(() => backdrop);
+    fireEvent.scroll(window);
+
+    await waitFor(() => {
+      expect(
+        within(panel).queryByRole("button", { name: /bolder/ })
+      ).toBeNull();
+    });
   });
 });
 
