@@ -1,21 +1,18 @@
-import {
-  type ReactNode,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { clock } from "../../../../clock";
 import type { VoiceAgent } from "../../../../protocol";
 import type { RunToolState } from "../../../../voice/analysis-wire";
 import { presence } from "../../../motion/presence";
-import { AlertIcon, CheckIcon } from "../../../shell/icons";
 import type {
   RunActivity,
   RunFeed,
   RunTool,
 } from "../../session/sync/analysis-run";
+import { draftPresence } from "./card-landing";
 import { draftTitles } from "./run-drafts";
+import { ThinkingTail } from "./run-thinking";
+import { ActGlyph, OutcomeBadge } from "./tool-glyphs";
 
 export const RUN_TOOLS_NAME = "What the agent looked at";
 export const RUN_DRAFTS_NAME = "Cards drafted so far";
@@ -26,14 +23,7 @@ export const TOOL_STATE_NAMES: Record<RunToolState, string> = {
 };
 
 const TOOLS_SHOWN = 4;
-const THINKING_SHOWN = 220;
 const TICK_MS = 1000;
-
-const TOOL_MARKS: Record<RunToolState, ReactNode> = {
-  done: <CheckIcon />,
-  failed: <AlertIcon />,
-  running: <i />,
-};
 
 function statusOf(activity: RunActivity | null, drafts: number): string {
   if (activity === null) {
@@ -49,15 +39,6 @@ function statusOf(activity: RunActivity | null, drafts: number): string {
     return "Thinking";
   }
   return activity.model === null ? "Starting" : "Reading the session";
-}
-
-function thinkingTail(thinking: string): string {
-  const text = thinking.trim();
-  if (text.length <= THINKING_SHOWN) {
-    return text;
-  }
-  const tail = text.slice(-THINKING_SHOWN);
-  return `…${tail.slice(tail.indexOf(" ") + 1)}`;
 }
 
 function Elapsed({ since }: { since: number }) {
@@ -76,10 +57,15 @@ function Elapsed({ since }: { since: number }) {
 function ToolList({ tools }: { tools: RunTool[] }) {
   return (
     <ol aria-label={RUN_TOOLS_NAME} className="dt-voice-run-tools">
-      {tools.slice(-TOOLS_SHOWN).map(({ id, state, title }) => (
-        <li data-state={state} key={id} ref={presence}>
-          <span aria-label={TOOL_STATE_NAMES[state]} role="img">
-            {TOOL_MARKS[state]}
+      {tools.slice(-TOOLS_SHOWN).map(({ act, id, state, title }) => (
+        <li data-act={act} data-state={state} key={id} ref={presence}>
+          <span
+            aria-label={TOOL_STATE_NAMES[state]}
+            className="dt-voice-chip"
+            role="img"
+          >
+            <ActGlyph act={act} />
+            <OutcomeBadge state={state} />
           </span>
           <span
             className={state === "running" ? "dt-voice-shimmer" : undefined}
@@ -96,7 +82,7 @@ function DraftList({ titles }: { titles: string[] }) {
   return (
     <ol aria-label={RUN_DRAFTS_NAME} className="dt-voice-run-drafts">
       {titles.map((title, index) => (
-        <li key={index} ref={presence}>
+        <li key={index} ref={draftPresence}>
           {title}
         </li>
       ))}
@@ -113,12 +99,12 @@ export function RunActivityView({
 }) {
   const activity = useSyncExternalStore(feed.subscribe, feed.read, feed.read);
   const titles = draftTitles(activity?.answer ?? "");
-  const thinking = thinkingTail(activity?.thinking ?? "");
+  const status = statusOf(activity, titles.length);
   return (
     <div className="dt-voice-run" data-state="running">
       <p className="dt-voice-run-head">
-        <span className="dt-voice-shimmer">
-          {statusOf(activity, titles.length)}
+        <span className="dt-voice-run-status" key={status}>
+          <span className="dt-voice-shimmer">{status}</span>
         </span>
         <span className="dt-voice-run-facts">
           <span>{agent.name}</span>
@@ -128,10 +114,11 @@ export function RunActivityView({
           {activity && <Elapsed since={activity.startedAt} />}
         </span>
       </p>
-      {thinking !== "" && (
-        <div className="dt-voice-run-thinking">
-          <p>{thinking}</p>
-        </div>
+      {activity && (
+        <ThinkingTail
+          from={activity.thinkingFrom}
+          thinking={activity.thinking}
+        />
       )}
       {activity && activity.tools.length > 0 && (
         <ToolList tools={activity.tools} />

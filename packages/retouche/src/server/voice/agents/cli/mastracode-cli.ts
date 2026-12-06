@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { VoiceUsage } from "../../../../protocol";
-import type { VoiceRunStep } from "../../../../voice/analysis-wire";
+import type { ToolAct, VoiceRunStep } from "../../../../voice/analysis-wire";
 import type { AgentPrompt } from "../agent-backend";
 import { jsonAnswer, jsonAnswerInstruction } from "../text-answer";
 import { lenient, tokenCount } from "../usage";
@@ -23,6 +23,7 @@ import {
   MASTRACODE_MODE,
   mastracodeSettings,
 } from "./settings/mastracode-settings";
+import { namedAct } from "./tool-acts";
 
 const usageSchema = z.object({
   inputTokens: tokenCount,
@@ -97,8 +98,13 @@ function read(stdout: string): AgentReply {
   return jsonAnswer(result.text ?? "", usage);
 }
 
+interface StartedTool {
+  act: ToolAct;
+  title: string;
+}
+
 function eventSteps(
-  titles: Map<string, string>,
+  tools: Map<string, StartedTool>,
   event: MastraEvent
 ): VoiceRunStep[] {
   if (event.type === "model_changed") {
@@ -111,21 +117,22 @@ function eventSteps(
   if (event.type === "tool_start") {
     const input = toolInputSchema.safeParse(event.args).data ?? {};
     const title = event.title ?? toolTitle(event.toolName, input);
-    titles.set(id, title);
-    return [{ id, kind: "tool", state: "running", title }];
+    const act = namedAct(event.toolName, input.command);
+    tools.set(id, { act, title });
+    return [{ act, id, kind: "tool", state: "running", title }];
   }
-  const title = titles.get(id);
+  const tool = tools.get(id);
   const failed = event.isError || event.denied === true;
-  return title === undefined
+  return tool === undefined
     ? []
-    : [{ id, kind: "tool", state: failed ? "failed" : "done", title }];
+    : [{ ...tool, id, kind: "tool", state: failed ? "failed" : "done" }];
 }
 
 function mastracodeSteps(): StepReader {
-  const titles = new Map<string, string>();
+  const tools = new Map<string, StartedTool>();
   return (line) => {
     const event = parseLine(line, eventSchema);
-    return event ? eventSteps(titles, event) : [];
+    return event ? eventSteps(tools, event) : [];
   };
 }
 

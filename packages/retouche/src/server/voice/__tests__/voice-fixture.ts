@@ -28,6 +28,7 @@ import {
 } from "../../../voice/analysis-wire";
 import type {
   VoiceKeyRequest,
+  VoiceModelRequest,
   VoiceStreamRequest,
   VoiceTranscriptRequest,
 } from "../../../voice/transcription-wire";
@@ -58,6 +59,7 @@ type VoiceBody =
   | VoiceSessionRequest
   | VoiceShotUpload
   | VoiceKeyRequest
+  | VoiceModelRequest
   | VoiceStreamRequest
   | VoiceTranscriptRequest;
 

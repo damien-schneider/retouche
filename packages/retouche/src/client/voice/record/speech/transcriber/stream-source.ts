@@ -93,7 +93,7 @@ export class StreamSource implements SpeechSource {
     try {
       tap = await openPcmTap(this.#mic);
     } catch {
-      this.#events.onProblem("transcript-failed");
+      this.#events.onProblem("audio-failed");
       return;
     }
     if (!this.#isRunning) {

@@ -5,10 +5,10 @@ import { MicIcon, PauseIcon, ResumeIcon } from "../../../shell/icons";
 import { primeWave } from "../../page/wave/wave-page";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "../../voice";
 import { Timer } from "../live/live-values";
+import { closesOnEscape } from "../tray-dismiss";
 import { isBlocker, ProblemReason } from "../voice-problem";
 import { EdgeGlow } from "./glow/edge-glow";
 import {
-  closesOnEscape,
   ComposerTrays,
   SettingsButton,
   TrayButton,

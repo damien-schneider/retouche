@@ -21,6 +21,7 @@ function activity(overrides: Partial<RunActivity> = {}): RunActivity {
     model: null,
     startedAt: Date.now(),
     thinking: "",
+    thinkingFrom: 0,
     tools: [],
     ...overrides,
   };
@@ -64,8 +65,8 @@ describe("what the agent does during a run", () => {
     showRun(
       activity({
         tools: [
-          { id: "a", state: "done", title: "Read logo.svg" },
-          { id: "b", state: "running", title: 'rg "Obs"' },
+          { act: "read", id: "a", state: "done", title: "Read logo.svg" },
+          { act: "search", id: "b", state: "running", title: 'rg "Obs"' },
         ],
       })
     );
@@ -87,6 +88,27 @@ describe("what the agent does during a run", () => {
     ).toBeTruthy();
   });
 
+  it("marks each tool with what it does, through its outcome", () => {
+    const update = showRun(
+      activity({
+        tools: [{ act: "search", id: "b", state: "running", title: "rg Obs" }],
+      })
+    );
+    update(
+      activity({
+        tools: [{ act: "search", id: "b", state: "done", title: "rg Obs" }],
+      })
+    );
+
+    const [search] = within(
+      screen.getByRole("list", { name: RUN_TOOLS_NAME })
+    ).getAllByRole("listitem");
+
+    expect(search?.dataset).toMatchObject({ act: "search", state: "done" });
+  });
+});
+
+describe("what the agent thinks during a run", () => {
   it("shows what the agent is thinking, as it thinks", () => {
     const update = showRun(activity({ thinking: "The logo " }));
     update(activity({ thinking: "The logo looks soft at this size." }));
@@ -96,6 +118,29 @@ describe("what the agent does during a run", () => {
     );
   });
 
+  it("adds new thinking words without redrawing the ones already shown", () => {
+    const update = showRun(activity({ thinking: "The logo " }));
+    const logo = screen.getByText("logo");
+
+    update(activity({ thinking: "The logo looks soft." }));
+
+    expect(screen.getByText("logo")).toBe(logo);
+    expect(screen.getByText("soft.")).toBeTruthy();
+  });
+
+  it("keeps shown thinking words in place once older thinking is let go", () => {
+    const update = showRun(activity({ thinking: "The logo looks soft." }));
+    const soft = screen.getByText("soft.");
+
+    update(
+      activity({ thinking: "logo looks soft. Check it.", thinkingFrom: 4 })
+    );
+
+    expect(screen.getByText("soft.")).toBe(soft);
+  });
+});
+
+describe("the cards a run drafts", () => {
   it("lists each card as the agent drafts it, before the run ends", () => {
     showRun(
       activity({

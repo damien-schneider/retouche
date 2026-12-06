@@ -1,4 +1,7 @@
-import type { VoiceSession, VoiceSessionRequest } from "../../../../protocol";
+import type {
+  VoiceSession,
+  VoiceSessionRequest,
+} from "../../../../../protocol";
 
 export function upsert<Item extends { id: string }>(
   items: readonly Item[],

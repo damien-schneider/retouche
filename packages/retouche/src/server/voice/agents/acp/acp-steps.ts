@@ -3,12 +3,31 @@ import type {
   SessionUpdate,
   ToolCallStatus,
   ToolCallUpdate,
+  ToolKind,
 } from "@agentclientprotocol/sdk";
 
 import type {
   RunToolState,
+  ToolAct,
   VoiceRunStep,
 } from "../../../../voice/analysis-wire";
+
+const ACP_ACTS: Record<ToolKind, ToolAct> = {
+  delete: "edit",
+  edit: "edit",
+  execute: "run",
+  fetch: "fetch",
+  move: "edit",
+  other: "other",
+  read: "read",
+  search: "search",
+  switch_mode: "other",
+  think: "think",
+};
+
+function acpAct(kind: ToolKind | null | undefined): ToolAct {
+  return kind ? ACP_ACTS[kind] : "other";
+}
 
 export type UpdateReader = (update: SessionUpdate) => VoiceRunStep[];
 
@@ -28,25 +47,30 @@ function textSteps(
     : [];
 }
 
+interface KnownTool {
+  act: ToolAct;
+  title: string;
+}
+
 function toolUpdateSteps(
-  titles: Map<string, string>,
+  tools: Map<string, KnownTool>,
   update: ToolCallUpdate
 ): VoiceRunStep[] {
   const id = update.toolCallId;
-  const known = titles.get(id);
-  const title = update.title ?? known;
+  const known = tools.get(id);
+  const title = update.title ?? known?.title;
   const status = update.status ?? null;
-  if (title === undefined || (title === known && status === null)) {
+  if (title === undefined || (title === known?.title && status === null)) {
     return [];
   }
-  titles.set(id, title);
-  return [
-    { id, kind: "tool", state: TOOL_STATES[status ?? "in_progress"], title },
-  ];
+  const act = known?.act ?? "other";
+  tools.set(id, { act, title });
+  const state = TOOL_STATES[status ?? "in_progress"];
+  return [{ act, id, kind: "tool", state, title }];
 }
 
 export function acpStepReader(): UpdateReader {
-  const titles = new Map<string, string>();
+  const tools = new Map<string, KnownTool>();
   return (update) => {
     if (update.sessionUpdate === "agent_message_chunk") {
       return textSteps("answer", update.content);
@@ -56,12 +80,13 @@ export function acpStepReader(): UpdateReader {
     }
     if (update.sessionUpdate === "tool_call") {
       const { title, toolCallId: id } = update;
-      titles.set(id, title);
+      const act = acpAct(update.kind);
+      tools.set(id, { act, title });
       const state = TOOL_STATES[update.status ?? "pending"];
-      return [{ id, kind: "tool", state, title }];
+      return [{ act, id, kind: "tool", state, title }];
     }
     return update.sessionUpdate === "tool_call_update"
-      ? toolUpdateSteps(titles, update)
+      ? toolUpdateSteps(tools, update)
       : [];
   };
 }

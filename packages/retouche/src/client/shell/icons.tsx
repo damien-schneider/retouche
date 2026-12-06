@@ -243,6 +243,24 @@ export function HistoryIcon() {
   );
 }
 
+export function EyeIcon() {
+  return (
+    <Svg>
+      <path d="M3 12s3.25-6 9-6 9 6 9 6-3.25 6-9 6-9-6-9-6Z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </Svg>
+  );
+}
+
+export function LinkIcon() {
+  return (
+    <Svg>
+      <path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l3-3a3.54 3.54 0 0 0-5-5l-1 1" />
+      <path d="M13.5 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.54 3.54 0 0 0 5 5l1-1" />
+    </Svg>
+  );
+}
+
 export function SlidersIcon() {
   return (
     <Svg>

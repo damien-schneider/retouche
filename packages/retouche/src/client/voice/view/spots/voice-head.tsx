@@ -1,19 +1,20 @@
 import type { Crumb } from "../../../panel/panel-head";
-import { HistoryIcon } from "../../../shell/icons";
+import { EyeIcon, HistoryIcon, LinkIcon } from "../../../shell/icons";
 import type { VoiceSpot } from "../../../use-layer-navigation";
+import {
+  FOLLOW_GROUP_NAME,
+  FOLLOWING_NAME,
+  FollowTray,
+} from "../../follow/follow-tray";
 import { PHASE_TRAITS, type Voice } from "../../voice";
+import { dayAndTime, useNow } from "../history/time-ago";
+import { hasNextRun, NEXT_RUN_NAME, NextRunTray } from "../sent/next-run";
 import { NEW_SESSION_NAME } from "../session-actions";
+import { HeadTool } from "./head-tool";
 
 export const SESSIONS_NAME = "Sessions";
 export const BACK_TO_SESSION_NAME = "Back to the session";
 export const BACK_TO_START_NAME = "Back to start";
-
-const SESSION_DAY = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  month: "short",
-});
 
 export function shownSpot(spot: VoiceSpot, voice: Voice): VoiceSpot {
   const isUnderway = PHASE_TRAITS[voice.phase].isUnderway;
@@ -32,9 +33,14 @@ export function VoiceTitle({ spot, voice }: { spot: VoiceSpot; voice: Voice }) {
   if (session === null || !hasSaid(voice)) {
     return NEW_SESSION_NAME;
   }
+  return <SessionDay at={session.startedAt} />;
+}
+
+function SessionDay({ at }: { at: number }) {
+  const now = useNow();
   return (
-    <time dateTime={new Date(session.startedAt).toISOString()}>
-      {SESSION_DAY.format(session.startedAt)}
+    <time className="dt-voice-day" dateTime={new Date(at).toISOString()}>
+      {dayAndTime(at, now)}
     </time>
   );
 }
@@ -48,21 +54,38 @@ export function VoiceHeadTools({
   spot: VoiceSpot;
   voice: Voice;
 }) {
-  if (spot !== "session" || PHASE_TRAITS[voice.phase].isUnderway) {
+  if (spot !== "session") {
     return null;
   }
+  const { follow, followed, phase } = voice;
   return (
     <span className="dt-crumb-tools">
-      <button
-        className="dt-voice-picker"
-        onClick={() => {
-          onSpot("history");
-        }}
-        type="button"
-      >
-        <HistoryIcon />
-        <span className="dt-voice-picker-label">{SESSIONS_NAME}</span>
-      </button>
+      {!PHASE_TRAITS[phase].isUnderway && (
+        <button
+          className="dt-voice-picker"
+          onClick={() => {
+            onSpot("history");
+          }}
+          type="button"
+        >
+          <HistoryIcon />
+          <span className="dt-voice-picker-label">{SESSIONS_NAME}</span>
+        </button>
+      )}
+      {hasNextRun(voice) && (
+        <HeadTool icon={<EyeIcon />} name={NEXT_RUN_NAME} status={null}>
+          <NextRunTray voice={voice} />
+        </HeadTool>
+      )}
+      {follow !== null && (
+        <HeadTool
+          icon={<LinkIcon />}
+          name={FOLLOW_GROUP_NAME}
+          status={followed.isFollowing ? FOLLOWING_NAME : null}
+        >
+          <FollowTray setup={follow} voice={voice} />
+        </HeadTool>
+      )}
     </span>
   );
 }

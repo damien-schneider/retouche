@@ -17,6 +17,21 @@ export const FIGURE_STYLES = `
 }
 .dt-voice-arrow path { fill: none; stroke: var(--rt-accent); stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .dt-voice-arrow [data-halo="true"] { stroke: var(--rt-card); stroke-width: 6px; }
+.dt-voice-card[data-landing] .dt-voice-shot {
+  transform-origin: var(--focus-x) var(--focus-y);
+  animation: dt-voice-focus 560ms var(--rt-ease) 240ms backwards;
+}
+@keyframes dt-voice-focus { from { opacity: 0; scale: var(--focus-scale); filter: blur(8px); } 30% { opacity: 1; } }
+.dt-voice-card[data-landing] :is(.dt-voice-mark, .dt-voice-arrow path) {
+  stroke-dasharray: 1; animation: dt-voice-trace 360ms var(--rt-ease) 620ms backwards;
+}
+.dt-voice-card[data-landing] .dt-voice-mark { animation: dt-voice-trace 360ms var(--rt-ease) 620ms backwards, dt-voice-tint 280ms var(--rt-ease) 860ms backwards; }
+.dt-voice-card[data-landing] .dt-voice-arrow path { animation-duration: 280ms; animation-delay: 760ms; }
+@keyframes dt-voice-trace { from { stroke-dashoffset: 1; } }
+@keyframes dt-voice-tint { from { fill-opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .dt-voice-card[data-landing] :is(.dt-voice-shot, .dt-voice-mark, .dt-voice-arrow path) { animation: none; }
+}
 .dt-shot-viewer {
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 24px;
   border: 0; background: transparent; color: var(--rt-text); overflow: hidden; cursor: zoom-out;

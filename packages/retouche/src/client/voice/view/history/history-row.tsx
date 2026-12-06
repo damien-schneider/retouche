@@ -3,21 +3,18 @@ import { useState } from "react";
 import { clock } from "../../../../clock";
 import type { VoiceSessionSummary } from "../../../../protocol";
 import { AlertIcon, TrashIcon } from "../../../shell/icons";
+import { dayAndTime } from "./time-ago";
 
 export const DELETE_SESSION_NAME = "Delete session";
 export const DISCARD_NAME = "Discard this session";
 export const KEEP_NAME = "Keep";
-const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 type DeleteStep = "confirming" | "deleting" | "failed" | "idle";
 
-function factsOf(entry: VoiceSessionSummary): string {
+function factsOf(entry: VoiceSessionSummary, now: number): string {
   const { itemCount, page, recordedMs, startedAt } = entry;
   const items = `${itemCount} ${itemCount === 1 ? "item" : "items"}`;
-  const facts = [SESSION_DATE.format(startedAt), clock(recordedMs), items];
+  const facts = [dayAndTime(startedAt, now), clock(recordedMs), items];
   return [...facts, ...(page === null ? [] : [page])].join(" · ");
 }
 
@@ -71,11 +68,13 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<boolean> }) {
 export function HistoryRow({
   entry,
   isCurrent,
+  now,
   onDelete,
   onOpen,
 }: {
   entry: VoiceSessionSummary;
   isCurrent: boolean;
+  now: number;
   onDelete: () => Promise<boolean>;
   onOpen: () => void;
 }) {
@@ -84,7 +83,7 @@ export function HistoryRow({
       <span className="dt-voice-past-label">
         {entry.label === "" ? "Nothing said" : entry.label}
       </span>
-      <span className="dt-voice-past-facts">{factsOf(entry)}</span>
+      <span className="dt-voice-past-facts">{factsOf(entry, now)}</span>
     </>
   );
   return (

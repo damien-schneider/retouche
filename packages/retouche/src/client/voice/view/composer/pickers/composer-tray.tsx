@@ -1,7 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import {
   type ReactNode,
-  type RefCallback,
   type RefObject,
   use,
   useId,
@@ -29,6 +28,7 @@ import {
   listeningLabel,
 } from "../../settings/hearing-choice";
 import { VoiceOptions } from "../../settings/voice-options";
+import { closesOnPressAway, movesFocusIn } from "../../tray-dismiss";
 
 export const SETTINGS_NAME = "Settings";
 
@@ -110,26 +110,6 @@ export function useRemedyTray(trays: Trays, voice: Voice): void {
     return;
   }
   trays.show(phase === "paused" ? "settings" : CHOICE_TRAYS[choice]);
-}
-
-export function closesOnEscape(trays: Trays): RefCallback<HTMLElement> {
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !trays.isOpen) {
-      return;
-    }
-    event.stopPropagation();
-    event.preventDefault();
-    trays.close();
-  };
-  return (node) => {
-    if (!node) {
-      return;
-    }
-    node.addEventListener("keydown", onKeyDown);
-    return () => {
-      node.removeEventListener("keydown", onKeyDown);
-    };
-  };
 }
 
 function followsTrigger(trays: Trays) {
@@ -214,44 +194,6 @@ export function TrayButton({
   );
 }
 
-function movesFocusIn(openType: string): boolean {
-  return openType !== "mouse";
-}
-
-interface PressAway {
-  anchor: RefObject<HTMLElement | null>;
-  layer: HTMLElement | null | undefined;
-  trays: Trays;
-}
-
-function closesOnPressAway({
-  anchor,
-  layer,
-  trays,
-}: PressAway): RefCallback<HTMLElement> {
-  return (popup) => {
-    if (!popup) {
-      return;
-    }
-    const onPointerDown = (event: Event) => {
-      const [target] = event.composedPath();
-      const isInside =
-        target instanceof Node &&
-        [popup, layer, anchor.current].some(
-          (area) => area?.contains(target) === true
-        );
-      if (!isInside) {
-        trays.close();
-      }
-    };
-    const root = popup.getRootNode();
-    root.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      root.removeEventListener("pointerdown", onPointerDown);
-    };
-  };
-}
-
 function ComposerTray({
   anchor,
   trays,
@@ -274,7 +216,7 @@ function ComposerTray({
           aria-label={TRAY_NAMES[trays.tray]}
           className="dt-voice-tray"
           initialFocus={movesFocusIn}
-          ref={closesOnPressAway({ anchor, layer: container, trays })}
+          ref={closesOnPressAway({ anchor, layer: container, tray: trays })}
         >
           <TrayBody onPicked={trays.close} tray={trays.tray} voice={voice} />
         </Popover.Popup>

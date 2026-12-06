@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { VoiceMoment } from "../../../../protocol";
 import type { Voice } from "../../voice";
-import { planFigure } from "./figure-geometry";
+import { focusOf, planFigure } from "./figure-geometry";
 import { type ShotFigure, ShotPicture, ShotViewer } from "./shot-viewer";
 
 export const FULL_SCREEN_NAME = "Show the screenshot full screen";
@@ -12,6 +12,14 @@ function OpenableFigure({ figure }: { figure: ShotFigure }) {
   const [isOpen, setIsOpen] = useState(false);
   const viewRef = useRef<HTMLSpanElement>(null);
   const { height, width } = figure.shot;
+  const focus = focusOf(figure.plan, figure.shot);
+  const viewStyle = {
+    "--focus-scale": String(focus.scale),
+    "--focus-x": focus.x,
+    "--focus-y": focus.y,
+    aspectRatio: `${width} / ${height}`,
+    maxWidth: `calc(${FIT_HEIGHT} * ${width / height})`,
+  } satisfies Record<string, string>;
   return (
     <>
       <button
@@ -27,10 +35,7 @@ function OpenableFigure({ figure }: { figure: ShotFigure }) {
           className="dt-voice-view"
           data-hidden={isOpen}
           ref={viewRef}
-          style={{
-            aspectRatio: `${width} / ${height}`,
-            maxWidth: `calc(${FIT_HEIGHT} * ${width / height})`,
-          }}
+          style={viewStyle}
         >
           <ShotPicture figure={figure} />
         </span>

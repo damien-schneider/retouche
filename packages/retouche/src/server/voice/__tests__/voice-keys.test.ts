@@ -81,11 +81,13 @@ function handlerFor(
   return createRouteHandler({ root }, { ...sandboxEnv(sandbox), ...env });
 }
 
-async function transcribersOf(
+async function keyedTranscribersOf(
   handler: RouteHandler
 ): Promise<ListedTranscriber[]> {
   const response = await handler(routeRequest(VOICE_STATUS));
-  return statusSchema.parse(await response.json()).transcribers;
+  return statusSchema
+    .parse(await response.json())
+    .transcribers.filter(({ source }) => source !== "local");
 }
 
 function keyRequest(body: VoiceKeyRequest): Request {
@@ -102,7 +104,7 @@ function transcriptRequest(transcriber: string): Request {
 describe("speech-to-text keys already on this computer", () => {
   it("offers each provider whose key is in the environment, naming the variable", async () => {
     await expect(
-      transcribersOf(
+      keyedTranscribersOf(
         handlerFor({ GROQ_API_KEY: "gsk-env", OPENAI_API_KEY: " " })
       )
     ).resolves.toStrictEqual([
@@ -127,7 +129,7 @@ describe("a key saved from the overlay", () => {
     expect(endpoint.received[0]?.headers.authorization).toBe(
       "Bearer gsk-saved"
     );
-    await expect(transcribersOf(handlerFor(env))).resolves.toStrictEqual([
+    await expect(keyedTranscribersOf(handlerFor(env))).resolves.toStrictEqual([
       { id: "groq", name: "Groq", source: "saved" },
     ]);
     const saved = statSync(join(env.XDG_CONFIG_HOME, "retouche", "keys.json"));
@@ -143,7 +145,7 @@ describe("a key saved from the overlay", () => {
     );
 
     await expect(errorFrom(response)).resolves.toContain("Groq");
-    await expect(transcribersOf(handler)).resolves.toStrictEqual([]);
+    await expect(keyedTranscribersOf(handler)).resolves.toStrictEqual([]);
     expect(existsSync(join(env.XDG_CONFIG_HOME, "retouche"))).toBeFalsy();
   });
 });
@@ -158,7 +160,7 @@ describe("keys saved side by side", () => {
       handler(keyRequest({ key: "sk-saved", provider: "openai" })),
     ]);
 
-    const listed = await transcribersOf(handlerFor(env));
+    const listed = await keyedTranscribersOf(handlerFor(env));
     expect(listed.map(({ id, source }) => ({ id, source }))).toStrictEqual([
       { id: "groq", source: "saved" },
       { id: "openai", source: "saved" },
@@ -192,7 +194,7 @@ describe("listening through a saved key", () => {
     expect(voiceTranscriptSchema.parse(await response.json()).text).toBe(
       "the badge is too small"
     );
-    await expect(transcribersOf(handler)).resolves.toStrictEqual([
+    await expect(keyedTranscribersOf(handler)).resolves.toStrictEqual([
       { id: "groq", name: "Groq", source: "saved" },
     ]);
     const sent = endpoint.received.at(-1);
@@ -212,7 +214,7 @@ describe("listening through a saved key", () => {
     const response = await handler(keyRequest({ key: null, provider: "groq" }));
 
     expect(response.status).toBe(200);
-    await expect(transcribersOf(handler)).resolves.toStrictEqual([
+    await expect(keyedTranscribersOf(handler)).resolves.toStrictEqual([
       { id: "groq", keyEnv: "GROQ_API_KEY", name: "Groq", source: "env" },
     ]);
   });

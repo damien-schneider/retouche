@@ -2,8 +2,6 @@ import type { EditorId } from "../../protocol";
 import { reviewItems } from "../../voice/review-items";
 import { Conversation } from "./feedback/feedback-list";
 import { useReviewCopy } from "./feedback/use-review-copy";
-import { FollowRow } from "./follow/follow-row";
-import { useFollow } from "./follow/use-follow";
 import { warmCapture } from "./record/screens/snapdom-capture";
 import { AnalysisLine } from "./view/analysis-line";
 import { VoiceRecording } from "./view/live/voice-recording";
@@ -40,9 +38,7 @@ export function VoiceView({
   voice: Voice;
 }) {
   const copier = useReviewCopy(voice);
-  const follow = useFollow(voice);
-  const followRow = <FollowRow copier={copier} follow={follow} voice={voice} />;
-  const { phase, session } = voice;
+  const { followed, phase, session } = voice;
   const { isUnderway } = PHASE_TRAITS[phase];
   const hasPassages = (session?.passages.length ?? 0) > 0;
   const isStart = !isUnderway && !hasPassages;
@@ -52,27 +48,26 @@ export function VoiceView({
         {news(voice)}
       </p>
       {isStart ? (
-        <VoiceStart>{followRow}</VoiceStart>
+        <VoiceStart />
       ) : (
         <div className="dt-voice-session" ref={stickToBottom}>
           <Conversation
             copier={copier}
             editor={editor}
-            follow={follow}
+            follow={followed}
             tail={isUnderway ? <VoiceRecording voice={voice} /> : null}
             voice={voice}
           />
           <div className="dt-voice-params">
-            <AnalysisLine copier={copier} voice={voice} />
+            <AnalysisLine voice={voice} />
             {session && (
               <CopyFeedback
                 copier={copier}
-                follow={follow}
+                follow={followed}
                 items={reviewItems(session)}
                 voice={voice}
               />
             )}
-            {isUnderway && followRow}
           </div>
         </div>
       )}

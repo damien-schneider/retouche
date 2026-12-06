@@ -156,6 +156,12 @@ function toolStates(steps: VoiceRunStep[]): string[][] {
   );
 }
 
+function actsOf(steps: VoiceRunStep[]): string[][] {
+  return steps.flatMap((step) =>
+    step.kind === "tool" ? [[step.id, step.act]] : []
+  );
+}
+
 function titles(steps: VoiceRunStep[]): string[] {
   return steps.flatMap((step) => (step.kind === "tool" ? [step.title] : []));
 }
@@ -185,6 +191,15 @@ describe("a Claude Code run as it happens", () => {
       ["toolu_1", "done"],
     ]);
     expect(titles(steps).at(-1)).toContain("src/app.tsx");
+  });
+
+  it("tells what each tool does", () => {
+    const steps = stepsOf(claudeCli, CLAUDE_EVENTS);
+
+    expect(actsOf(steps)).toStrictEqual([
+      ["toolu_1", "read"],
+      ["toolu_1", "read"],
+    ]);
   });
 
   it("reports its steps while still running, then its answer and tokens", async () => {
@@ -221,6 +236,19 @@ describe("a Codex run as it happens", () => {
     expect(steps.at(-1)).toStrictEqual({ kind: "answer", text: FEEDBACK_TEXT });
   });
 
+  it("tells a search command from a web search and an edit", () => {
+    const steps = stepsOf(codexCli, CODEX_EVENTS);
+
+    expect(actsOf(steps)).toStrictEqual([
+      ["item_1", "search"],
+      ["item_1", "search"],
+      ["item_2", "search"],
+      ["item_2", "search"],
+      ["item_3", "fetch"],
+      ["item_4", "edit"],
+    ]);
+  });
+
   it("streams a message it updates as only what each update adds", () => {
     const steps = stepsOf(
       codexCli,
@@ -255,6 +283,15 @@ describe("a Mastra Code run as it happens", () => {
       titles(steps).every((title) => title.includes("src/app.tsx"))
     ).toBeTruthy();
     expect(answered(steps)).toBe(FEEDBACK_TEXT);
+  });
+
+  it("tells what each tool does", () => {
+    const steps = stepsOf(mastracodeCli, MASTRA_EVENTS);
+
+    expect(actsOf(steps)).toStrictEqual([
+      ["call_1", "read"],
+      ["call_1", "read"],
+    ]);
   });
 
   it("streams its events as JSON lines", async () => {

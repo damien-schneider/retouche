@@ -60,6 +60,8 @@ import {
 } from "./session-changes";
 import { SessionFiles, type SessionStore } from "./session-store";
 import { postKey } from "./transcribers/key-route";
+import { LocalSpeech } from "./transcribers/local/local-speech";
+import { postModel } from "./transcribers/local/model-route";
 import { createStreamRoute } from "./transcribers/stream/stream-route";
 import {
   listedTranscribers,
@@ -76,6 +78,7 @@ export type VoiceEndpoint = (typeof ENDPOINTS)[
   | "voiceFollow"
   | "voiceHistory"
   | "voiceKey"
+  | "voiceModel"
   | "voiceSession"
   | "voiceShot"
   | "voiceStream"
@@ -272,7 +275,11 @@ function agentRoutes(
 function transcriptionRoutes(
   transcription: TranscriberSetting
 ): Record<
-  (typeof ENDPOINTS)["voiceKey" | "voiceStream" | "voiceTranscript"],
+  (typeof ENDPOINTS)[
+    | "voiceKey"
+    | "voiceModel"
+    | "voiceStream"
+    | "voiceTranscript"],
   EndpointRoutes
 > {
   const postStream = createStreamRoute(transcription);
@@ -281,6 +288,9 @@ function transcriptionRoutes(
       POST: async (request) =>
         outcomeResponse(await postKey(transcription, request)),
     },
+    [ENDPOINTS.voiceModel]: {
+      POST: async (request) => await postModel(transcription, request),
+    },
     [ENDPOINTS.voiceStream]: {
       POST: async (request) => outcomeResponse(await postStream(request)),
     },
@@ -288,6 +298,17 @@ function transcriptionRoutes(
       POST: async (request) =>
         outcomeResponse(await postTranscript(transcription, request)),
     },
+  };
+}
+
+function transcriptionSetting(
+  env: RouteEnv,
+  voice: ResolvedVoiceOptions
+): TranscriberSetting {
+  return {
+    env,
+    local: LocalSpeech.forHost(env),
+    transcriber: voice.transcriber,
   };
 }
 
@@ -303,7 +324,7 @@ export function createVoiceRoutes(context: VoiceContext): VoiceRoutes {
     spawnEnv,
   });
   const analyze = createAnalyzer({ agents, env: spawnEnv, store });
-  const transcription = { env, transcriber: voice.transcriber };
+  const transcription = transcriptionSetting(env, voice);
   const routes: Record<VoiceEndpoint, EndpointRoutes> = {
     ...transcriptionRoutes(transcription),
     ...agentRoutes(agents, { analyze, store }),

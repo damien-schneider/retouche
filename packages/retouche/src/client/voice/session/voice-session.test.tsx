@@ -1,12 +1,8 @@
 import "../../../instrument";
-import { cleanup, fireEvent } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
-import {
-  ENDPOINTS,
-  VOICE_MAX_IMAGES,
-  type VoiceAnalysisPreview,
-} from "../../../protocol";
+import { ENDPOINTS } from "../../../protocol";
 import type { SessionLoad } from "./sync/session-sync";
 import {
   denyMicrophone,
@@ -17,33 +13,21 @@ import {
 } from "./testing/voice-browser";
 import {
   press,
+  recordSaying,
   setUpVoicePage,
   showVoicePage,
   startRecording,
+  stopAndSave,
   voice,
   wait,
 } from "./testing/voice-page";
 
 const route = setUpVoicePage();
 
-async function record(...sentences: string[]): Promise<void> {
-  await startRecording();
-  for (const sentence of sentences) {
-    listening().conclude(sentence);
-    await wait(1500);
-  }
-}
+const record = recordSaying;
 
 async function stop(): Promise<void> {
-  await press(() => {
-    voice().actions.stop();
-  });
-  await vi.waitFor(() => {
-    expect(route.server().sessions.get("session-1")?.endedAt).toStrictEqual(
-      expect.any(Number)
-    );
-  });
-  await wait(100);
+  await stopAndSave(route.server);
 }
 
 async function reload(): Promise<void> {
@@ -70,6 +54,21 @@ describe("finishing a review", () => {
     expect(analysisRuns()).toBe(1);
     expect(voice().analysis).toStrictEqual({ kind: "idle" });
     expect(voice().session?.feedback).toHaveLength(1);
+  });
+
+  it("settles the recording before feedback can be asked for", async () => {
+    await record("the hero text is hard to read");
+    act(() => {
+      voice().actions.stop();
+    });
+
+    expect(voice().phase).toBe("idle");
+    expect(voice().isSettling).toBeTruthy();
+
+    await stop();
+
+    expect(voice().isSettling).toBeFalsy();
+    expect(analysisRuns()).toBe(1);
   });
 
   it("waits for the end when live feedback is off", async () => {
@@ -159,8 +158,14 @@ describe("a run as it streams", () => {
       { kind: "model", model: "claude-sonnet-5-5" },
       { kind: "thinking", text: "The logo " },
       { kind: "thinking", text: "looks soft." },
-      { id: "t1", kind: "tool", state: "running", title: "Read logo.svg" },
-      { id: "t1", kind: "tool", state: "done", title: "" },
+      {
+        act: "read",
+        id: "t1",
+        kind: "tool",
+        state: "running",
+        title: "Read logo.svg",
+      },
+      { act: "read", id: "t1", kind: "tool", state: "done", title: "" },
       { kind: "answer", text: '{"items":[{"title":"Sharpen' },
     ];
     const release = route.server().holdAnalysis();
@@ -172,7 +177,7 @@ describe("a run as it streams", () => {
       answer: '{"items":[{"title":"Sharpen',
       model: "claude-sonnet-5-5",
       thinking: "The logo looks soft.",
-      tools: [{ id: "t1", state: "done", title: "Read logo.svg" }],
+      tools: [{ act: "read", id: "t1", state: "done", title: "Read logo.svg" }],
     });
 
     release();
@@ -401,67 +406,5 @@ describe("waiting for the microphone", () => {
     expect(voice()).toMatchObject({ phase: "idle", session: null });
     expect(isMicrophoneOpen()).toBeFalsy();
     expect(isAnyoneListening()).toBeFalsy();
-  });
-});
-
-function analysisBodies(): unknown[] {
-  return route
-    .server()
-    .calls.filter(
-      ({ method, path }) =>
-        method === "POST" && path === ENDPOINTS.voiceAnalysis
-    )
-    .map(({ body }) => body);
-}
-
-describe("the screenshots an analysis run asks for", () => {
-  it("attaches as many screenshots as the setting allows", async () => {
-    showVoicePage();
-    await press(() => {
-      voice().actions.setPreferences({ images: 2 });
-    });
-    await press(() => {
-      voice().actions.start();
-    });
-    listening().conclude("the price is too small");
-    await wait(1500);
-    await stop();
-
-    expect(analysisBodies()).toStrictEqual([
-      expect.objectContaining({ images: 2 }),
-    ]);
-  });
-
-  it("attaches the most screenshots a run can take until told otherwise", async () => {
-    await record("the price is too small");
-    await stop();
-
-    expect(analysisBodies()).toStrictEqual([
-      expect.objectContaining({ images: VOICE_MAX_IMAGES }),
-    ]);
-  });
-});
-
-describe("the next analysis run", () => {
-  it("previews the next run from the dev route, without running it", async () => {
-    await record("the price is too small");
-    await stop();
-    let preview: VoiceAnalysisPreview | null = null;
-    await press(() => {
-      void voice()
-        .actions.preview(3)
-        .then((answer) => {
-          preview = answer;
-        });
-    });
-
-    const asked = route.server().calls.at(-1);
-    expect(asked?.method).toBe("GET");
-    expect(Object.fromEntries(asked?.search ?? [])).toStrictEqual({
-      images: "3",
-      session: "session-1",
-    });
-    expect(preview).toMatchObject({ passages: 1 });
-    expect(analysisBodies()).toHaveLength(1);
   });
 });

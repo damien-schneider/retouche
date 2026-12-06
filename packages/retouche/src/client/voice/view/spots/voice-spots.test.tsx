@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { AGENT_NAME as WRITER_NAME } from "../settings/agent/agent-choice";
@@ -254,4 +254,38 @@ describe("a recording that pauses because of how it listens", () => {
       expect(fix()).toBeTruthy();
     }
   );
+});
+
+describe("the day a session was recorded", () => {
+  const NOW = new Date(2026, 11, 5, 17, 50);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function titleOn(startedAt: Date): string {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    const session = { ...spoken, startedAt: startedAt.getTime() };
+    render(<VoiceHarness voice={fakeVoice({ session }).voice} />);
+    const { textContent } = screen.getByRole("heading", { level: 2 });
+    return textContent.replaceAll("\u202F", " ");
+  }
+
+  it.each([
+    ["today", new Date(2026, 11, 5, 17, 48), "Today, 5:48 PM"],
+    ["yesterday", new Date(2026, 11, 4, 9, 2), "Yesterday, 9:02 AM"],
+  ])("names a session from %s by the word for its day", (_, startedAt, day) => {
+    expect(titleOn(startedAt)).toBe(day);
+  });
+
+  it("dates an older session without the year it shares with today", () => {
+    const title = titleOn(new Date(2026, 11, 3, 17, 48));
+
+    expect(title).not.toMatch(/Today|Yesterday|2026/u);
+    expect(title).toContain("5:48 PM");
+  });
+
+  it("adds the year to a session from another year", () => {
+    expect(titleOn(new Date(2025, 2, 7, 9, 5))).toContain("2025");
+  });
 });

@@ -6,6 +6,7 @@ import type { SessionLoad } from "../../session/sync/session-sync";
 import type { Voice } from "../../voice";
 import { SESSIONS_NAME } from "../spots/voice-head";
 import { HistoryRow } from "./history-row";
+import { useNow } from "./time-ago";
 import { type SessionHistory, useSessionHistory } from "./use-session-history";
 
 export const SAVED_SESSIONS_NAME = "Saved sessions";
@@ -46,6 +47,7 @@ function HistoryList({
   onOpen: (id: string) => void;
 }) {
   const { state } = history;
+  const now = useNow();
   if (state.kind === "loading") {
     return <p className="dt-voice-note">Loading sessions…</p>;
   }
@@ -62,6 +64,7 @@ function HistoryList({
           entry={entry}
           isCurrent={entry.id === current?.id}
           key={entry.id}
+          now={now}
           onDelete={async () => await onDelete(entry.id)}
           onOpen={() => {
             onOpen(entry.id);

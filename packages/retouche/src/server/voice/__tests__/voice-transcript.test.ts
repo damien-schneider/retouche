@@ -83,11 +83,13 @@ function handlerWith(
   );
 }
 
-async function transcribersOf(
+async function keyedTranscribersOf(
   handler: RouteHandler
 ): Promise<ListedTranscriber[]> {
   const response = await handler(routeRequest(VOICE_STATUS));
-  return statusSchema.parse(await response.json()).transcribers;
+  return statusSchema
+    .parse(await response.json())
+    .transcribers.filter(({ source }) => source !== "local");
 }
 
 describe("server transcription", () => {
@@ -152,12 +154,12 @@ describe("transcriber status and failures", () => {
   it("lists the configured transcriber in the status once its key is set", async () => {
     const endpoint = await endpointAnswering(HEARD);
     await expect(
-      transcribersOf(handlerWith(endpoint.baseUrl, KEY_ENV))
+      keyedTranscribersOf(handlerWith(endpoint.baseUrl, KEY_ENV))
     ).resolves.toStrictEqual([
       { id: CONFIGURED, name: "Nova", source: "config" },
     ]);
     await expect(
-      transcribersOf(handlerWith(endpoint.baseUrl, { GATEWAY_KEY: "" }))
+      keyedTranscribersOf(handlerWith(endpoint.baseUrl, { GATEWAY_KEY: "" }))
     ).resolves.toStrictEqual([]);
   });
 
@@ -179,7 +181,7 @@ describe("transcriber status and failures", () => {
 describe("server transcription refusals", () => {
   it("refuses when no transcriber is configured", async () => {
     const handler = createRouteHandler({ root: sandbox }, sandboxEnv(sandbox));
-    await expect(transcribersOf(handler)).resolves.toStrictEqual([]);
+    await expect(keyedTranscribersOf(handler)).resolves.toStrictEqual([]);
     const response = await handler(transcriptRequest("audio/webm"));
     expect(response.status).toBe(400);
     await expect(errorFrom(response)).resolves.toStrictEqual(

@@ -68,7 +68,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "dev": "tsdown --watch",
+    "dev": "tsdown --watch --no-clean",
     "playground": "vite playground",
     "pack": "tsdown && bun pm pack --filename retouche.tgz --quiet",
     "prepublishOnly": "tsdown",

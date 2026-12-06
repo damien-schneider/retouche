@@ -11,6 +11,7 @@ import {
   sayQuietly,
   unplugMicrophone,
   speakAt,
+  stallAudio,
 } from "./testing/voice-browser";
 import {
   chooseHearing,
@@ -156,6 +157,14 @@ describe("when a key that streams cannot hear", () => {
 
     expect(whileSaid).toBe("transcript-failed");
     expect(passages()).toStrictEqual([]);
+  });
+
+  it("asks for a reload when the browser’s audio never opens", async () => {
+    stallAudio();
+    await startListening("transcriber", STREAMED);
+    await wait(5000);
+
+    expect(voice()).toMatchObject({ phase: "idle", problem: "audio-failed" });
   });
 });
 

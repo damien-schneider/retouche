@@ -1,9 +1,9 @@
-import { useEffect, useId } from "react";
+import { useEffect } from "react";
 
 import type { VoiceAnalysisPreview } from "../../../../protocol";
-import { AlertIcon, ChevronDownIcon, RetryIcon } from "../../../shell/icons";
-import type { ReviewCopy } from "../../feedback/use-review-copy";
-import { PreviewText } from "../../follow/follow-row";
+import { AlertIcon, RetryIcon } from "../../../shell/icons";
+import { type ReviewCopy, useReviewCopy } from "../../feedback/use-review-copy";
+import { PreviewText } from "../../follow/follow-tray";
 import type { Voice } from "../../voice";
 import { RETRY_NAME } from "../voice-problem";
 import { type NextRunAnswer, useNextRun } from "./use-next-run";
@@ -121,46 +121,34 @@ function SentBody({
   return <SentPreview copier={copier} preview={answer.preview} voice={voice} />;
 }
 
-export function NextRun({
-  copier,
-  voice,
-}: {
-  copier: ReviewCopy;
-  voice: Voice;
-}) {
-  const { answer, isBusy, isOpen, ref, retry, toggle } = useNextRun(voice);
-  const toggleId = useId();
-  const bodyId = useId();
+export function hasNextRun({ agents, analysis, session }: Voice): boolean {
   return (
-    <div className="dt-voice-fold" data-open={isOpen} ref={ref}>
-      <button
-        aria-controls={bodyId}
-        aria-expanded={isOpen}
-        className="dt-voice-link dt-voice-fold-toggle"
-        id={toggleId}
-        onClick={toggle}
-        type="button"
-      >
-        <span>{NEXT_RUN_NAME}</span>
-        <ChevronDownIcon />
-      </button>
-      {isOpen && (
-        <section
-          aria-busy={isBusy}
-          aria-labelledby={toggleId}
-          className="dt-voice-sent-body"
-          data-busy={isBusy}
-          id={bodyId}
-        >
-          <SentBody
-            answer={answer}
-            copier={copier}
-            isBusy={isBusy}
-            onRetry={retry}
-            voice={voice}
-          />
-        </section>
-      )}
-    </div>
+    agents !== null &&
+    agents.length > 0 &&
+    analysis.kind !== "running" &&
+    session !== null &&
+    session.passages.length > 0
+  );
+}
+
+export function NextRunTray({ voice }: { voice: Voice }) {
+  const { answer, isBusy, ref, retry } = useNextRun(voice);
+  const copier = useReviewCopy(voice);
+  return (
+    <section
+      aria-busy={isBusy}
+      aria-label={NEXT_RUN_NAME}
+      className="dt-voice-sent-body"
+      data-busy={isBusy}
+      ref={ref}
+    >
+      <SentBody
+        answer={answer}
+        copier={copier}
+        isBusy={isBusy}
+        onRetry={retry}
+        voice={voice}
+      />
+    </section>
   );
 }

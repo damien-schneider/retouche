@@ -2,11 +2,11 @@ import type {
   VoiceAgent,
   VoiceAnalysisPreview,
   VoiceSession,
-} from "../../../../protocol";
+} from "../../../../../protocol";
 import type {
   VoiceAnalysisLine,
   VoiceRunStep,
-} from "../../../../voice/analysis-wire";
+} from "../../../../../voice/analysis-wire";
 
 export function streamedAnalysis(
   steps: readonly VoiceRunStep[],

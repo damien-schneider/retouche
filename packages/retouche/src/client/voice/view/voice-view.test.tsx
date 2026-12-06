@@ -320,7 +320,7 @@ describe("the words being said", () => {
 });
 
 describe("while recording", () => {
-  it("names the element under the pointer", () => {
+  it("names the element under the pointer, not its text", () => {
     const { live, voice } = fakeVoice({ phase: "recording" });
     const target = document.createElement("button");
     target.textContent = "Save changes";
@@ -333,7 +333,7 @@ describe("while recording", () => {
 
     const recording = screen.getByRole("region", { name: "Recording" });
     expect(recording.textContent).toContain("<button>");
-    expect(recording.textContent).toContain("Save changes");
+    expect(recording.textContent).not.toContain("Save changes");
     target.remove();
   });
 

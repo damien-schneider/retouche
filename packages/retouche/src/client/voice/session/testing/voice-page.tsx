@@ -6,7 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { Activity, useEffect, useState } from "react";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 
 import {
   type CatalogAgent,
@@ -18,8 +18,8 @@ import { probeDevRoute } from "../../../route/dev-route";
 import type { DevRouteState } from "../../../route/use-dev-route";
 import { useVoice } from "../../use-voice";
 import type { Voice } from "../../voice";
-import { fakeVoiceBrowser } from "./voice-browser";
-import { serveVoiceRoute, type VoiceServer } from "./voice-server";
+import { serveVoiceRoute, type VoiceServer } from "./server/voice-server";
+import { fakeVoiceBrowser, listening } from "./voice-browser";
 
 let shown: Voice | null = null;
 let showCode: ((mode: "hidden" | "visible") => void) | null = null;
@@ -199,6 +199,26 @@ export async function click(element: Element): Promise<void> {
   pointAt(element);
   fireEvent.click(element, { clientX: 40, clientY: 30 });
   await wait(20);
+}
+
+export async function recordSaying(...sentences: string[]): Promise<void> {
+  await startRecording();
+  for (const sentence of sentences) {
+    listening().conclude(sentence);
+    await wait(1500);
+  }
+}
+
+export async function stopAndSave(server: () => VoiceServer): Promise<void> {
+  await press(() => {
+    voice().actions.stop();
+  });
+  await vi.waitFor(() => {
+    expect(server().sessions.get("session-1")?.endedAt).toStrictEqual(
+      expect.any(Number)
+    );
+  });
+  await wait(100);
 }
 
 export function setUpVoicePage() {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { STREAMED_TRANSCRIBERS } from "../../../../protocol";
+import { localModelSchema, STREAMED_TRANSCRIBERS } from "../../../../protocol";
 import {
   type VoiceStream,
   type VoiceStreamRequest,
@@ -14,6 +14,7 @@ import {
 } from "../transcriber-list";
 import { missingTranscriber } from "../transcript-route";
 import {
+  type HeardStream,
   MistralStream,
   socketClass,
   type StreamHearing,
@@ -25,7 +26,7 @@ type StreamOpening = Extract<VoiceStreamRequest, { action: "open" }>;
 
 interface OpenStream {
   idle: NodeJS.Timeout;
-  stream: MistralStream;
+  stream: HeardStream;
 }
 
 export type StreamRoute = (
@@ -44,8 +45,12 @@ function answer(
 async function openStream(
   setting: TranscriberSetting,
   opening: StreamOpening
-): Promise<RouteOutcome<MistralStream>> {
+): Promise<RouteOutcome<HeardStream>> {
   const { transcriber } = opening;
+  const local = localModelSchema.safeParse(transcriber);
+  if (local.success && setting.local !== null) {
+    return await setting.local.open(local.data, opening.sampleRate);
+  }
   const usable = await usableTranscribers(setting);
   const chosen = usable.find(({ listed }) => listed.id === transcriber);
   const key = chosen?.key ?? null;
@@ -87,12 +92,12 @@ export function createStreamRoute(setting: TranscriberSetting): StreamRoute {
     clearTimeout(open?.idle);
     open?.stream.close();
   };
-  const keep = (id: string, stream: MistralStream) => {
+  const keep = (id: string, stream: HeardStream) => {
     clearTimeout(streams.get(id)?.idle);
     const idle = setTimeout(forget, IDLE_MS, id).unref();
     streams.set(id, { idle, stream });
   };
-  const hear = async (call: VoiceStreamRequest, stream: MistralStream) => {
+  const hear = async (call: VoiceStreamRequest, stream: HeardStream) => {
     const id = call.action === "open" ? randomUUID() : call.stream;
     stream.append(Buffer.from(call.audio, "base64"));
     const heard = call.action === "end" ? await stream.end() : stream.heard;

@@ -11,11 +11,24 @@ export const RUN_TOOL_STATES = ["running", "done", "failed"] as const;
 
 export type RunToolState = (typeof RUN_TOOL_STATES)[number];
 
+export const TOOL_ACTS = [
+  "read",
+  "search",
+  "run",
+  "edit",
+  "fetch",
+  "think",
+  "other",
+] as const;
+
+export type ToolAct = (typeof TOOL_ACTS)[number];
+
 export const voiceRunStepSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("model"), model: z.string().min(1) }),
   z.object({ kind: z.literal("thinking"), text: z.string() }),
   z.object({ kind: z.literal("answer"), text: z.string() }),
   z.object({
+    act: z.enum(TOOL_ACTS),
     id: z.string().min(1),
     kind: z.literal("tool"),
     state: z.enum(RUN_TOOL_STATES),

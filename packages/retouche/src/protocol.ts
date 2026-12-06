@@ -15,6 +15,7 @@ export const ENDPOINTS = {
   voiceSession: "/voice/session",
   voiceShot: "/voice/shot",
   voiceKey: "/voice/key",
+  voiceModel: "/voice/model",
   voiceStream: "/voice/stream",
   voiceTranscript: "/voice/transcript",
 } as const;
@@ -102,9 +103,20 @@ export const TRANSCRIBER_PROVIDER_NAMES: Record<TranscriberProvider, string> = {
   openai: "OpenAI",
 };
 
+export const LOCAL_MODELS = [
+  "local-small",
+  "local-medium",
+  "local-large",
+] as const;
+
+export type LocalModel = (typeof LOCAL_MODELS)[number];
+
+export const localModelSchema = z.enum(LOCAL_MODELS);
+
 export const STREAMED_TRANSCRIBERS: readonly string[] = [
   "mistral",
-] satisfies TranscriberProvider[];
+  ...LOCAL_MODELS,
+] satisfies (TranscriberProvider | LocalModel)[];
 
 export const transcriberProviderSchema = z.enum(TRANSCRIBER_PROVIDERS);
 
@@ -124,6 +136,15 @@ export const listedTranscriberSchema = z.discriminatedUnion("source", [
     keyEnv: z.string().min(1),
     name: z.string().min(1),
     source: z.literal("env"),
+  }),
+  z.object({
+    download: z.number().int().nonnegative(),
+    folder: z.string().min(1),
+    id: localModelSchema,
+    model: z.string().min(1),
+    name: z.string().min(1),
+    source: z.literal("local"),
+    state: z.enum(["missing", "downloading", "ready"]),
   }),
 ]);
 

@@ -1,6 +1,7 @@
 import type { VoiceSession } from "../../../protocol";
 import {
   type Capture,
+  type CaptureProblem,
   isFixedBy,
   type VoiceAnalysis,
   type VoicePreferences,
@@ -11,6 +12,7 @@ export type SyncState = "saved" | "unloaded" | "unsaved";
 export interface VoiceState {
   analysis: VoiceAnalysis;
   capture: Capture;
+  isSettling: boolean;
   recordStarts: number;
   session: VoiceSession | null;
   shotUrls: ReadonlyMap<string, string>;
@@ -31,6 +33,7 @@ export class VoiceStore {
     this.#state = {
       analysis: { kind: "idle" },
       capture: { phase: "idle", problem: null },
+      isSettling: false,
       recordStarts: 0,
       session: null,
       shotUrls,
@@ -55,6 +58,10 @@ export class VoiceStore {
     if (capture.problem !== null && isFixedBy(capture.problem, before, next)) {
       this.set({ capture: { phase: capture.phase, problem: null } });
     }
+  }
+
+  stopCapture(problem: CaptureProblem | null): void {
+    this.set({ capture: { phase: "idle", problem }, isSettling: true });
   }
 
   set(next: Partial<VoiceState>): void {

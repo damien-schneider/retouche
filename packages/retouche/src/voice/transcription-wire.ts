@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  localModelSchema,
   voiceIdSchema,
   wordTimesSchema,
   transcriberProviderSchema,
@@ -67,8 +68,28 @@ export const voiceKeyRequestSchema = z.object({
 
 export type VoiceKeyRequest = z.infer<typeof voiceKeyRequestSchema>;
 
-export const voiceKeyAnswerSchema = z.object({
+export const voiceTranscribersSchema = z.object({
   transcribers: z.array(listedTranscriberSchema),
 });
 
-export type VoiceKeyAnswer = z.infer<typeof voiceKeyAnswerSchema>;
+export type VoiceTranscribers = z.infer<typeof voiceTranscribersSchema>;
+
+export const voiceModelRequestSchema = z.object({
+  action: z.enum(["download", "cancel", "delete", "warm"]),
+  model: localModelSchema,
+});
+
+export type VoiceModelRequest = z.infer<typeof voiceModelRequestSchema>;
+
+export const voiceModelLineSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("progress"),
+    received: z.number().nonnegative(),
+    total: z.number().nonnegative(),
+  }),
+  z.object({ kind: z.literal("done") }),
+  z.object({ kind: z.literal("cancelled") }),
+  z.object({ error: z.string(), kind: z.literal("failed") }),
+]);
+
+export type VoiceModelLine = z.infer<typeof voiceModelLineSchema>;

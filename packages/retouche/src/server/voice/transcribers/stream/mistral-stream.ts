@@ -14,6 +14,13 @@ export type StreamHearing =
   | { ok: true; text: string }
   | { error: string; ok: false };
 
+export interface HeardStream {
+  readonly heard: StreamHearing;
+  append: (pcm: Buffer) => void;
+  close: () => void;
+  end: () => Promise<StreamHearing>;
+}
+
 interface StreamSocket extends EventTarget {
   close: () => void;
   send: (data: string) => void;
@@ -96,7 +103,7 @@ function sessionOf(settings: StreamSettings): StreamSession {
   };
 }
 
-export class MistralStream {
+export class MistralStream implements HeardStream {
   readonly #socket: StreamSocket;
   readonly #name: string;
   readonly #keyOrigin: string;

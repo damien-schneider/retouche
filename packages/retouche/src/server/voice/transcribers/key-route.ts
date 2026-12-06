@@ -1,6 +1,6 @@
 import type { TranscriberProvider } from "../../../protocol";
 import {
-  type VoiceKeyAnswer,
+  type VoiceTranscribers,
   voiceKeyRequestSchema,
 } from "../../../voice/transcription-wire";
 import { failure, type RouteOutcome } from "../../json-response";
@@ -41,7 +41,7 @@ async function keyRefusal(
 export async function postKey(
   setting: TranscriberSetting,
   request: Request
-): Promise<RouteOutcome<VoiceKeyAnswer>> {
+): Promise<RouteOutcome<VoiceTranscribers>> {
   const body = await readJson(request, voiceKeyRequestSchema);
   if (!body.ok) {
     return body;

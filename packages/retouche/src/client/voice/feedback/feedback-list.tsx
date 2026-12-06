@@ -4,8 +4,7 @@ import type { EditorId } from "../../../protocol";
 import { conversationItems } from "../../../voice/review-items";
 import { pendingPassages } from "../../../voice/session-items";
 import { presence } from "../../motion/presence";
-import type { FollowView } from "../follow/use-follow";
-import type { Voice } from "../voice";
+import type { FollowView, Voice } from "../voice";
 import { FeedbackCard } from "./feedback-card";
 import type { ReviewCopy } from "./use-review-copy";
 

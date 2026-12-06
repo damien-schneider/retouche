@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { planFigure } from "./figure-geometry";
+import { focusOf, planFigure } from "./figure-geometry";
 
 const SHOT = { height: 800, width: 1280 };
 
@@ -41,5 +41,31 @@ describe("marking an element on its screenshot", () => {
     expect(planFigure({ rect, seed: "f1", shot: SHOT })).toStrictEqual(
       planFigure({ rect, seed: "f1", shot: SHOT })
     );
+  });
+});
+
+describe("revealing a screenshot", () => {
+  it("starts close on the element that was pointed at", () => {
+    const plan = planFigure({
+      rect: { height: 40, width: 160, x: 240, y: 360 },
+      seed: "f1",
+      shot: SHOT,
+    });
+
+    expect(focusOf(plan, SHOT)).toStrictEqual({
+      scale: 2.2,
+      x: "25%",
+      y: "47.5%",
+    });
+  });
+
+  it("barely zooms when the element fills most of the screen", () => {
+    const plan = planFigure({
+      rect: { height: 700, width: 1200, x: 40, y: 50 },
+      seed: "f1",
+      shot: SHOT,
+    });
+
+    expect(focusOf(plan, SHOT).scale).toBe(1.15);
   });
 });

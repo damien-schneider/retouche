@@ -7,9 +7,7 @@ import type { VoiceFeed } from "../../voice";
 import { useLive } from "./live-values";
 
 const BAR_TAIL = 90;
-const POINTED_TEXT = 80;
 const WORD_GAPS = /\s+/;
-const WHITESPACE = /\s+/g;
 const STAGGER = { most: 35, span: 900 } as const;
 const INSTALLING = "Downloading the language…";
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
@@ -100,15 +98,10 @@ export function PointedChip({ feed }: { feed: VoiceFeed }) {
       </span>
     );
   }
-  const text = pointed.textContent
-    .slice(0, POINTED_TEXT * 2)
-    .replaceAll(WHITESPACE, " ")
-    .trim()
-    .slice(0, POINTED_TEXT);
+  const tag = elementTag(component, pointed.localName);
   return (
     <span className="dt-voice-pointing">
-      Pointing at <code>{elementTag(component, pointed.localName)}</code>
-      {text && <q>{text}</q>}
+      Pointing at <code key={tag}>{tag}</code>
     </span>
   );
 }

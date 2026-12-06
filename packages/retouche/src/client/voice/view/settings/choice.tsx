@@ -1,8 +1,13 @@
-import { type ReactNode, type RefCallback, useId } from "react";
+import { Select } from "@base-ui/react/select";
+import { type ReactNode, type RefCallback, use, useId } from "react";
 
 import { CheckIcon, ChevronDownIcon } from "../../../shell/icons";
+import { PopupContainer } from "../../../shell/portal/overlay-root";
 import { TabGlide } from "../../../tabs/tab-glide";
 import { InfoTip } from "./info-tip";
+
+const SELECT_GAP = 4;
+const SELECT_EDGE_MARGIN = 8;
 
 export interface ChoiceOption<T> {
   label: string;
@@ -62,40 +67,68 @@ export function SelectField({
   options,
   value,
 }: SelectFieldProps) {
-  const id = useId();
   const tipId = useId();
+  const container = use(PopupContainer);
   const description = [about === null ? null : tipId, describedBy]
     .filter((each) => each !== null && each !== undefined)
     .join(" ");
   return (
-    <span className="dt-voice-field">
-      <span className="dt-voice-choice-head">
-        <label htmlFor={id}>{name}</label>
-        {about !== null && (
-          <InfoTip about={name} id={tipId}>
-            {about}
-          </InfoTip>
-        )}
-      </span>
-      <span className="dt-voice-select">
-        <select
+    <Select.Root
+      disabled={isDisabled}
+      items={options}
+      modal={false}
+      onValueChange={(picked) => {
+        if (picked !== null) {
+          onPick(picked);
+        }
+      }}
+      value={value}
+    >
+      <span className="dt-voice-field">
+        <span className="dt-voice-choice-head">
+          <Select.Label className="dt-voice-choice-label">{name}</Select.Label>
+          {about !== null && (
+            <InfoTip about={name} id={tipId}>
+              {about}
+            </InfoTip>
+          )}
+        </span>
+        <Select.Trigger
           aria-describedby={description === "" ? undefined : description}
-          disabled={isDisabled}
-          id={id}
-          onChange={(event) => {
-            onPick(event.target.value);
-          }}
-          value={value}
+          className="dt-voice-select"
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDownIcon />
+          <Select.Value className="dt-voice-select-value" />
+          <Select.Icon className="dt-voice-select-icon">
+            <ChevronDownIcon />
+          </Select.Icon>
+        </Select.Trigger>
       </span>
-    </span>
+      <Select.Portal container={container}>
+        <Select.Positioner
+          align="end"
+          alignItemWithTrigger={false}
+          collisionPadding={SELECT_EDGE_MARGIN}
+          sideOffset={SELECT_GAP}
+        >
+          <Select.Popup className="dt-popover dt-voice-select-popup">
+            <Select.List className="dt-voice-select-list">
+              {options.map((option) => (
+                <Select.Item
+                  className="dt-voice-select-item"
+                  key={option.value}
+                  value={option.value}
+                >
+                  <Select.ItemText>{option.label}</Select.ItemText>
+                  <Select.ItemIndicator className="dt-voice-select-check">
+                    <CheckIcon />
+                  </Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.List>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
   );
 }
 
@@ -178,48 +211,109 @@ export function Choice<T extends boolean | string>({
   );
 }
 
+export function ChoiceLink({
+  name,
+  onPress,
+}: {
+  name: string;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      className="dt-voice-link dt-voice-add-key"
+      onClick={onPress}
+      type="button"
+    >
+      {name}
+    </button>
+  );
+}
+
 export interface OptionRow {
+  action?: ReactNode;
   hint: ReactNode;
+  isDisabled?: boolean;
   label: string;
   value: string;
 }
 
+function RowButton({
+  chosenRef,
+  isChosen,
+  onPick,
+  option,
+}: {
+  chosenRef: RefCallback<HTMLElement> | undefined;
+  isChosen: boolean;
+  onPick: (value: string) => void;
+  option: OptionRow;
+}) {
+  return (
+    <button
+      aria-pressed={isChosen}
+      className="dt-voice-row"
+      disabled={option.isDisabled === true}
+      onClick={() => {
+        onPick(option.value);
+      }}
+      ref={isChosen ? chosenRef : undefined}
+      type="button"
+    >
+      <span className="dt-voice-row-text">
+        <span className="dt-voice-row-label">{option.label}</span>
+        {option.hint !== null && (
+          <span className="dt-voice-row-hint">{option.hint}</span>
+        )}
+      </span>
+      <CheckIcon />
+    </button>
+  );
+}
+
 export function OptionRows({
   chosenRef,
+  labelId,
   name,
   onPick,
   options,
   value,
 }: {
   chosenRef?: RefCallback<HTMLElement>;
+  labelId?: string;
   name: string;
   onPick: (value: string) => void;
   options: OptionRow[];
   value: string | null;
 }) {
   return (
-    <div aria-label={name} className="dt-voice-rows" role="group">
+    <div
+      aria-label={labelId === undefined ? name : undefined}
+      aria-labelledby={labelId}
+      className="dt-voice-rows"
+      role="group"
+    >
       {options.map((option) => {
-        const isChosen = option.value === value;
-        return (
-          <button
-            aria-pressed={isChosen}
-            className="dt-voice-row"
+        const button = (
+          <RowButton
+            chosenRef={chosenRef}
+            isChosen={option.value === value}
             key={option.value}
-            onClick={() => {
-              onPick(option.value);
-            }}
-            ref={isChosen ? chosenRef : undefined}
-            type="button"
+            onPick={onPick}
+            option={option}
+          />
+        );
+        return option.action === undefined ? (
+          button
+        ) : (
+          <div
+            aria-label={option.label}
+            className="dt-voice-row-line"
+            key={option.value}
+            role="group"
           >
-            <span className="dt-voice-row-text">
-              <span className="dt-voice-row-label">{option.label}</span>
-              {option.hint !== null && (
-                <span className="dt-voice-row-hint">{option.hint}</span>
-              )}
-            </span>
-            <CheckIcon />
-          </button>
+            {button}
+            {option.action}
+          </div>
         );
       })}
     </div>

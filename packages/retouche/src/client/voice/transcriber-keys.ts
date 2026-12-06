@@ -1,7 +1,7 @@
 import { ENDPOINTS, type TranscriberProvider } from "../../protocol";
 import {
   type VoiceKeyRequest,
-  voiceKeyAnswerSchema,
+  voiceTranscribersSchema,
 } from "../../voice/transcription-wire";
 import { callDevRoute, DevRouteError } from "../route/dev-route";
 import type { RefreshRoute } from "../route/use-dev-route";
@@ -12,7 +12,7 @@ async function sendKey(request: VoiceKeyRequest): Promise<string | null> {
     await callDevRoute({
       body: request,
       endpoint: ENDPOINTS.voiceKey,
-      schema: voiceKeyAnswerSchema,
+      schema: voiceTranscribersSchema,
     });
     return null;
   } catch (error) {

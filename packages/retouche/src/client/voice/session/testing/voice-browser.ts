@@ -33,6 +33,7 @@ const microphone = {
   devices: new Array<FakeMicrophone>(),
   isActivated: false,
   isAllowed: false,
+  isAudioStuck: false,
   isDenied: false,
   loudness: 0,
   prompt: Promise.resolve(null),
@@ -197,6 +198,10 @@ export function denyMicrophone(): void {
   microphone.isDenied = true;
 }
 
+export function stallAudio(): void {
+  microphone.isAudioStuck = true;
+}
+
 export function holdMicrophone(): () => void {
   const prompt = Promise.withResolvers<null>();
   microphone.prompt = prompt.promise;
@@ -244,7 +249,9 @@ function fakeAudioContext() {
   return {
     audioWorklet: {
       addModule: async () => {
-        await Promise.resolve();
+        await (microphone.isAudioStuck
+          ? Promise.withResolvers<null>().promise
+          : Promise.resolve());
       },
     },
     close: async () => {
@@ -314,6 +321,7 @@ export function browseWith(brands: readonly string[]): void {
 export function fakeVoiceBrowser(): void {
   Reflect.deleteProperty(navigator, "userAgentData");
   microphone.isDenied = false;
+  microphone.isAudioStuck = false;
   microphone.isActivated = false;
   microphone.isAllowed = false;
   microphone.devices = [];

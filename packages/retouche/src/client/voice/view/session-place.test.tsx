@@ -11,7 +11,6 @@ import type { ListedAgent } from "../../../protocol";
 import { CONVERSATION_NAME } from "../feedback/feedback-list";
 import { VoiceView } from "../voice-view";
 import { RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
-import { NEXT_RUN_NAME } from "./sent/next-run";
 import { COPY_ALL_NAME } from "./session-actions";
 import { BACK_TO_START_NAME } from "./spots/voice-head";
 import { VoiceHarness } from "./testing/voice-harness";
@@ -73,6 +72,13 @@ describe("after recording", () => {
     expect(actions.analyze).toHaveBeenCalledOnce();
   });
 
+  it("offers no Write feedback while the recording settles", () => {
+    const { voice } = fakeVoice({ isSettling: true, session: spoken });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    expect(screen.queryByRole("button", { name: WRITE_NAME })).toBeNull();
+  });
+
   it("marks the raw passages while the agent reads them", () => {
     const { voice } = fakeVoice({
       analysis: { agent: CLAUDE, kind: "running" },
@@ -122,16 +128,6 @@ describe("the writer line after recording", () => {
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "codex" });
     expect(actions.analyze).toHaveBeenCalledOnce();
-  });
-
-  it("tucks what the next run sends under the writer line", () => {
-    const { voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(screen.queryByRole("button", { name: NEXT_RUN_NAME })).toBeNull();
-    fireEvent.click(writerLine());
-
-    expect(screen.getByRole("button", { name: NEXT_RUN_NAME })).toBeTruthy();
   });
 });
 

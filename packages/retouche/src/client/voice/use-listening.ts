@@ -60,6 +60,10 @@ function canRecordSpeech(): boolean {
   );
 }
 
+export function canListenThrough(transcriber: ListedTranscriber): boolean {
+  return transcriber.source !== "local" || transcriber.state === "ready";
+}
+
 function fallback(
   offered: Record<SpeechHearing, boolean>,
   transcribers: readonly ListedTranscriber[]
@@ -68,7 +72,9 @@ function fallback(
   if (speech !== undefined) {
     return { hearing: speech, transcriber: null };
   }
-  const chosenHere = transcribers.find(({ source }) => source !== "env");
+  const chosenHere = transcribers.find(
+    (each) => each.source !== "env" && canListenThrough(each)
+  );
   return chosenHere === undefined
     ? null
     : { hearing: "transcriber", transcriber: chosenHere.id };
@@ -95,7 +101,9 @@ export function useListening(options: {
     stored.hearing === "transcriber"
       ? canRecord &&
         (status === null ||
-          transcribers.some(({ id }) => id === stored.transcriber))
+          transcribers.some(
+            (each) => each.id === stored.transcriber && canListenThrough(each)
+          ))
       : possible[stored.hearing];
   const listening = isStoredPossible
     ? { hearing: stored.hearing, transcriber: stored.transcriber }

@@ -19,6 +19,7 @@ import {
   toolTitle,
 } from "./agent-cli";
 import { claudeSettings } from "./settings/claude-settings";
+import { namedAct } from "./tool-acts";
 
 const STRUCTURED_OUTPUT = "StructuredOutput";
 
@@ -96,7 +97,15 @@ function eventSteps(
     tools.set(event.index, { id, input: "", name });
     return name === STRUCTURED_OUTPUT
       ? []
-      : [{ id, kind: "tool", state: "running", title: name }];
+      : [
+          {
+            act: namedAct(name),
+            id,
+            kind: "tool",
+            state: "running",
+            title: name,
+          },
+        ];
   }
   const tool = tools.get(event.index);
   if (event.type === "content_block_delta") {
@@ -108,7 +117,8 @@ function eventSteps(
   }
   const input = parseLine(tool.input, toolInputSchema) ?? {};
   const title = toolTitle(tool.name, input);
-  return [{ id: tool.id, kind: "tool", state: "done", title }];
+  const act = namedAct(tool.name, input.command);
+  return [{ act, id: tool.id, kind: "tool", state: "done", title }];
 }
 
 function claudeSteps(): StepReader {

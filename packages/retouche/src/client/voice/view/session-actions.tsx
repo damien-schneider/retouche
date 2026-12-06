@@ -3,8 +3,7 @@ import { sessionMarkdown } from "../../../voice/voice-markdown";
 import { CopyButton } from "../feedback/feedback-card";
 import type { ReviewCopy } from "../feedback/use-review-copy";
 import { isHandled } from "../follow/follow-status";
-import type { FollowView } from "../follow/use-follow";
-import { PHASE_TRAITS, type Voice } from "../voice";
+import { type FollowView, PHASE_TRAITS, type Voice } from "../voice";
 
 export const COPY_ALL_NAME = "Copy all";
 export const COPY_LEFT_NAME = "Copy what's left";

@@ -70,10 +70,16 @@ export const LIVE_STYLES = `
   display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 18px; margin: 0;
   color: var(--rt-text-faint); font-size: 12px; line-height: 18px;
 }
-.dt-voice-pointing { flex: 1; min-width: 0; overflow: hidden; color: var(--rt-text-muted); text-overflow: ellipsis; white-space: nowrap; }
-.dt-voice-pointing[data-idle="true"] { color: var(--rt-text-faint); }
-.dt-voice-pointing code { color: var(--rt-accent-ink); font-size: 11.5px; }
-.dt-voice-pointing q { margin-left: 6px; color: var(--rt-text); }
+.dt-voice-pointing { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-voice-pointing code {
+  display: inline-block; vertical-align: bottom; color: var(--rt-text-muted); font-size: 11.5px;
+  animation: dt-voice-aim 220ms var(--rt-ease) backwards;
+}
+@keyframes dt-voice-aim { from { opacity: 0; filter: blur(4px); } }
+@keyframes dt-voice-aim-still { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .dt-voice-pointing code { animation-name: dt-voice-aim-still; }
+}
 .dt-voice-hold { flex: none; margin-inline-start: auto; }
 .dt-voice-hold[data-held="true"] { color: var(--rt-text-muted); }
 ${HOVER_CAPABLE} {

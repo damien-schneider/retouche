@@ -4,6 +4,7 @@ import { VoiceRecorder } from "../record/voice-recorder";
 import type {
   CaptureProblem,
   HaltedPhase,
+  ListeningActions,
   VoiceActions,
   VoicePreferences,
 } from "../voice";
@@ -28,7 +29,7 @@ export interface VoiceSettings {
 
 export type ControllerActions = Omit<
   VoiceActions,
-  "forgetKey" | "newSession" | "openSession" | "saveKey" | "setPreferences"
+  keyof ListeningActions | "newSession" | "openSession" | "setPreferences"
 >;
 
 export class VoiceController {
@@ -335,7 +336,7 @@ export class VoiceController {
     const endedAt = Date.now();
     this.#generation++;
     this.#halt();
-    this.#store.set({ capture: { phase: "idle", problem: capture.problem } });
+    this.#store.stopCapture(capture.problem);
     if (capture.phase === "starting" && this.#stopping) {
       return;
     }
@@ -345,6 +346,7 @@ export class VoiceController {
       await stopping;
     } finally {
       this.#stopping = null;
+      this.#store.set({ isSettling: false });
     }
   }
 

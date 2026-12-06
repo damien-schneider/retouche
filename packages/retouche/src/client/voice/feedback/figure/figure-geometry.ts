@@ -85,3 +85,24 @@ export function planFigure(options: {
     stroke: Math.max(STROKE.least, shot.width * STROKE.share),
   };
 }
+
+export interface FigureFocus {
+  scale: number;
+  x: string;
+  y: string;
+}
+
+const FOCUS = { fill: 0.45, least: 1.15, most: 2.2 } as const;
+
+function percentOf(part: number, whole: number): string {
+  return `${Math.round((part / whole) * 1000) / 10}%`;
+}
+
+export function focusOf({ outline }: FigurePlan, shot: ShotSize): FigureFocus {
+  const fit = (shot.width * FOCUS.fill) / outline.width;
+  return {
+    scale: Math.min(FOCUS.most, Math.max(FOCUS.least, fit)),
+    x: percentOf(outline.x + outline.width / 2, shot.width),
+    y: percentOf(outline.y + outline.height / 2, shot.height),
+  };
+}

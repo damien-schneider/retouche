@@ -4,16 +4,19 @@ import type {
   FollowSetup,
   ListedAgent,
   ListedTranscriber,
+  LocalModel,
   TranscriberProvider,
   VoiceAgent,
   VoiceAnalysisPreview,
   VoiceFigureUpload,
   VoiceSession,
 } from "../../protocol";
+import type { VoiceFollow } from "../../voice/follow-cards";
 import type { RunFeed } from "./session/sync/analysis-run";
 import type { SessionLoad } from "./session/sync/session-sync";
 
 export type CaptureProblem =
+  | "audio-failed"
   | "interrupted"
   | "mic-denied"
   | "mic-missing"
@@ -70,6 +73,7 @@ export type VoiceProblem =
 export type ProblemChoice = "hearing" | "language";
 
 export const PROBLEM_CHOICES: Partial<Record<VoiceProblem, ProblemChoice>> = {
+  "audio-failed": "hearing",
   "speech-language": "language",
   "speech-network": "hearing",
   "speech-pack": "language",
@@ -128,10 +132,24 @@ export function isFixedBy(
   );
 }
 
-export interface VoiceActions {
+export type ModelDownload =
+  | { kind: "downloading"; received: number; total: number }
+  | { error: string; kind: "failed" };
+
+export interface ListeningActions {
+  cancelModel: (model: LocalModel) => Promise<void>;
+  deleteModel: (model: LocalModel) => Promise<string | null>;
+  downloadModel: (model: LocalModel) => void;
+  forgetKey: (provider: TranscriberProvider) => Promise<string | null>;
+  saveKey: (
+    provider: TranscriberProvider,
+    key: string
+  ) => Promise<string | null>;
+}
+
+export interface VoiceActions extends ListeningActions {
   analyze: () => void;
   dismiss: (feedbackId: string) => void;
-  forgetKey: (provider: TranscriberProvider) => Promise<string | null>;
   loadShot: (shotId: string) => Promise<string | null>;
   newSession: () => void;
   openSession: (id: string) => Promise<SessionLoad>;
@@ -139,10 +157,6 @@ export interface VoiceActions {
   preview: (images: number) => Promise<VoiceAnalysisPreview>;
   resume: () => void;
   retrySync: () => void;
-  saveKey: (
-    provider: TranscriberProvider,
-    key: string
-  ) => Promise<string | null>;
   setPreferences: (next: Partial<VoicePreferences>) => void;
   start: () => void;
   stop: () => void;
@@ -158,14 +172,22 @@ export interface VoiceListeningOffer {
   transcribers: readonly ListedTranscriber[];
 }
 
+export interface FollowView {
+  cards: VoiceFollow["cards"];
+  isFollowing: boolean;
+}
+
 export interface Voice extends VoiceListeningOffer {
   actions: VoiceActions;
   agents: ListedAgent[] | null;
   analysis: VoiceAnalysis;
   catalog: CatalogAgent[];
+  downloads: ReadonlyMap<LocalModel, ModelDownload>;
   feed: VoiceFeed;
   isOffered: boolean;
   follow: FollowSetup | null;
+  followed: FollowView;
+  isSettling: boolean;
   phase: RecorderPhase;
   preferences: VoicePreferences;
   problem: VoiceProblem | null;

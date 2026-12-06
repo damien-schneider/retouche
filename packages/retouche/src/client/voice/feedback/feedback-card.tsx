@@ -16,6 +16,7 @@ import {
   RetryIcon,
 } from "../../shell/icons";
 import { type FollowCard, FollowStatus } from "../follow/follow-status";
+import { landFromDraft } from "../view/run/card-landing";
 import type { Voice } from "../voice";
 import { FeedbackFigure } from "./figure/feedback-figure";
 import type { CopyRequest, ReviewCopy } from "./use-review-copy";
@@ -190,7 +191,7 @@ export function FeedbackCard(props: CardProps) {
       data-kind={item.kind}
       data-understanding={isUnderstanding}
     >
-      <h3>
+      <h3 ref={isFeedback ? landFromDraft : undefined}>
         {isFeedback ? (
           item.title
         ) : (

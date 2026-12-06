@@ -17,6 +17,7 @@ import {
   type StoredPreference,
   useStoredPreference,
 } from "../shell/stored-preference";
+import { useFollow } from "./follow/use-follow";
 import {
   isLeftLongAgo,
   markSessionSeen,
@@ -24,15 +25,17 @@ import {
   storeSession,
 } from "./session/sync/voice-storage";
 import {
+  type ControllerActions,
   VoiceController,
   type VoiceSettings,
 } from "./session/voice-controller";
 import type { SyncState, VoiceState } from "./session/voice-store";
-import { transcriberKeyActions } from "./transcriber-keys";
 import { useListening } from "./use-listening";
+import { useListeningActions, useWarmModel } from "./use-listening-actions";
 import {
   HEARINGS,
   type Voice,
+  type VoiceActions,
   type VoicePreferences,
   type VoiceProblem,
 } from "./voice";
@@ -186,6 +189,16 @@ function useControllerLifecycle(
 
 const SEEN_BEAT_MS = 30_000;
 
+function sessionFields({
+  analysis,
+  isSettling,
+  recordStarts,
+  session,
+  shotUrls,
+}: VoiceState) {
+  return { analysis, isSettling, recordStarts, session, shotUrls };
+}
+
 function isLeftBehind(state: VoiceState): boolean {
   const stored = readStoredSession();
   return (
@@ -259,6 +272,31 @@ function useVoiceController(settings: VoiceSettings) {
   return { controller, sessionActions, state };
 }
 
+function unlessBlocked(
+  actions: ControllerActions,
+  blocker: VoiceProblem | null
+): Pick<VoiceActions, "resume" | "start"> {
+  const guarded = (action: () => void) => () => {
+    if (blocker === null) {
+      action();
+    }
+  };
+  return { resume: guarded(actions.resume), start: guarded(actions.start) };
+}
+
+function useRouteFollow(
+  route: DevRouteState,
+  isShown: boolean,
+  session: VoiceState["session"]
+) {
+  const follow = route.kind === "ready" ? route.status.follow : null;
+  const followed = useFollow({
+    isOffered: isShown && follow !== null,
+    session: session?.id ?? "",
+  });
+  return { follow, followed };
+}
+
 export function useVoice(options: {
   components: readonly string[];
   isOffered: boolean;
@@ -274,37 +312,37 @@ export function useVoice(options: {
   useNewSessionOnReturn(controller, isShown, sessionActions.newSession);
   const blocker = blockerOf(isSupported, route);
   useControllerLifecycle(controller, settings, route);
-  const unlessBlocked = (action: () => void) => () => {
-    if (blocker === null) {
-      action();
-    }
-  };
   const setPreferences = (next: Partial<VoicePreferences>) => {
     controller.setPreferences(next);
     setStored((current) => ({ ...current, ...next }));
   };
+  const listening = useListeningActions({
+    choose: setPreferences,
+    refreshRoute,
+    transcribers: offer.transcribers,
+  });
+  useWarmModel(isShown, preferences);
+  const { follow, followed } = useRouteFollow(route, isShown, state.session);
   return {
     ...offer,
     actions: {
       ...controller.actions,
-      ...transcriberKeyActions({ choose: setPreferences, refreshRoute }),
+      ...listening.actions,
       ...sessionActions,
-      resume: unlessBlocked(controller.actions.resume),
+      ...unlessBlocked(controller.actions, blocker),
       setPreferences,
-      start: unlessBlocked(controller.actions.start),
     },
     isOffered,
     agents,
-    analysis: state.analysis,
+    ...sessionFields(state),
     catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
+    downloads: listening.downloads,
     feed: controller.recorder.feed,
-    follow: route.kind === "ready" ? route.status.follow : null,
+    follow,
+    followed,
     phase: state.capture.phase,
     preferences,
     problem: blocker ?? state.capture.problem ?? SYNC_PROBLEMS[state.sync],
-    recordStarts: state.recordStarts,
     run: controller.run,
-    session: state.session,
-    shotUrls: state.shotUrls,
   };
 }

@@ -1,4 +1,5 @@
 const TARGET_RATE = 16_000;
+const WORKLET_DEADLINE_MS = 5000;
 const WORKLET_NAME = "retouche-pcm";
 const BASE64_CHUNK = 0x80_00;
 const FULL_SCALE = 0x7f_ff;
@@ -60,13 +61,19 @@ function base64Of(chunks: readonly Int16Array[]): string {
   return btoa(binary);
 }
 
+// A long-lived Chromium tab can leave addModule pending forever: fail instead of listening to nothing.
 async function loadWorklet(context: AudioContext): Promise<void> {
   const url = URL.createObjectURL(
     new Blob([WORKLET_SOURCE], { type: "text/javascript" })
   );
+  const overdue = Promise.withResolvers<never>();
+  const deadline = window.setTimeout(() => {
+    overdue.reject(new Error("The audio worklet never loaded."));
+  }, WORKLET_DEADLINE_MS);
   try {
-    await context.audioWorklet.addModule(url);
+    await Promise.race([context.audioWorklet.addModule(url), overdue.promise]);
   } finally {
+    window.clearTimeout(deadline);
     URL.revokeObjectURL(url);
   }
 }

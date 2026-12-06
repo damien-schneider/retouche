@@ -11,6 +11,7 @@ import {
   isEndpointReady,
 } from "../endpoint/endpoint-call";
 import type { EndpointConfig } from "../voice-options";
+import type { LocalSpeech } from "./local/local-speech";
 import { readSavedKeys, type SavedKeys } from "./saved-keys";
 
 export const CONFIGURED_TRANSCRIBER = "configured";
@@ -49,6 +50,7 @@ export const PRESET_KEY_ENVS: readonly string[] = Object.values(PRESETS).map(
 
 export interface TranscriberSetting {
   env: RouteEnv;
+  local: LocalSpeech | null;
   transcriber: EndpointConfig | null;
 }
 
@@ -127,5 +129,6 @@ export async function listedTranscribers(
   setting: TranscriberSetting
 ): Promise<ListedTranscriber[]> {
   const usable = await usableTranscribers(setting);
-  return usable.map(({ listed }) => listed);
+  const local = (await setting.local?.listed()) ?? [];
+  return [...usable.map(({ listed }) => listed), ...local];
 }

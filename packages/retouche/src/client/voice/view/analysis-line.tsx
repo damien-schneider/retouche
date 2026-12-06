@@ -1,14 +1,12 @@
-import { type ReactNode, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { VoiceAgent } from "../../../protocol";
 import { pendingPassages } from "../../../voice/session-items";
 import { glideIn } from "../../motion/height-glide";
 import { AlertIcon, ChevronDownIcon, RetryIcon } from "../../shell/icons";
-import type { ReviewCopy } from "../feedback/use-review-copy";
 import { PHASE_TRAITS, type Voice } from "../voice";
 import { timeAgo, useNow } from "./history/time-ago";
 import { RunActivityView } from "./run/run-activity";
-import { NextRun } from "./sent/next-run";
 import { RunUsage } from "./sent/run-usage";
 import { RETRY_NAME } from "./voice-problem";
 
@@ -110,12 +108,10 @@ function RunFacts({
 
 function RunDetails({
   agent,
-  children,
   id,
   voice,
 }: {
   agent: VoiceAgent;
-  children: ReactNode;
   id: string;
   voice: Voice;
 }) {
@@ -128,7 +124,6 @@ function RunDetails({
           <RunUsage runs={runs} />
         </p>
       )}
-      {children}
     </div>
   );
 }
@@ -136,12 +131,10 @@ function RunDetails({
 function DoneLine({
   agent,
   at,
-  children,
   voice,
 }: {
   agent: VoiceAgent;
   at: number;
-  children: ReactNode;
   voice: Voice;
 }) {
   const bodyId = useId();
@@ -175,11 +168,7 @@ function DoneLine({
         {facts}
         <ChevronDownIcon />
       </button>
-      {isOpen && (
-        <RunDetails agent={agent} id={bodyId} voice={voice}>
-          {children}
-        </RunDetails>
-      )}
+      {isOpen && <RunDetails agent={agent} id={bodyId} voice={voice} />}
     </div>
   );
 }
@@ -209,7 +198,7 @@ function WriteButton({ voice }: { voice: Voice }) {
   );
 }
 
-function StateLine({ preview, voice }: { preview: ReactNode; voice: Voice }) {
+export function AnalysisLine({ voice }: { voice: Voice }) {
   const { agents, analysis, phase, preferences, session } = voice;
   if (agents === null || agents.length === 0 || session === null) {
     return null;
@@ -224,53 +213,12 @@ function StateLine({ preview, voice }: { preview: ReactNode; voice: Voice }) {
   const hasPending = pendingPassages(session).length > 0;
   const { isUnderway } = PHASE_TRAITS[phase];
   if (isUnderway && hasPending && !preferences.isLive) {
-    return <p className="dt-voice-note">Feedback is written when you stop.</p>;
+    return null;
   }
   const { agent, at } = session.analysis;
   if (at !== null && agent !== null) {
-    return (
-      <DoneLine agent={agent} at={at} voice={voice}>
-        {preview}
-      </DoneLine>
-    );
+    return <DoneLine agent={agent} at={at} voice={voice} />;
   }
-  return hasPending && !isUnderway ? <WriteButton voice={voice} /> : null;
-}
-
-function isRunTucked(voice: Voice): boolean {
-  const run = voice.session?.analysis;
-  return (
-    !PHASE_TRAITS[voice.phase].isUnderway &&
-    voice.analysis.kind !== "running" &&
-    failureOf(voice) === null &&
-    run !== undefined &&
-    run.at !== null &&
-    run.agent !== null
-  );
-}
-
-export function AnalysisLine({
-  copier,
-  voice,
-}: {
-  copier: ReviewCopy;
-  voice: Voice;
-}) {
-  const { agents, analysis, session } = voice;
-  const isPreviewed =
-    agents !== null &&
-    agents.length > 0 &&
-    analysis.kind !== "running" &&
-    session !== null &&
-    session.passages.length > 0;
-  const preview = isPreviewed ? (
-    <NextRun copier={copier} voice={voice} />
-  ) : null;
-  const isTucked = isRunTucked(voice);
-  return (
-    <>
-      <StateLine preview={isTucked ? preview : null} voice={voice} />
-      {!isTucked && preview}
-    </>
-  );
+  const isAskable = hasPending && !isUnderway && !voice.isSettling;
+  return isAskable ? <WriteButton voice={voice} /> : null;
 }

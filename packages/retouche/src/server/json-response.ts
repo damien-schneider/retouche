@@ -9,7 +9,7 @@ import type {
 import type { AgentSettings } from "../voice/analysis-wire";
 import type { VoiceFollow } from "../voice/follow-cards";
 import type {
-  VoiceKeyAnswer,
+  VoiceTranscribers,
   VoiceStream,
   VoiceTranscript,
 } from "../voice/transcription-wire";
@@ -31,7 +31,7 @@ type RouteBody =
   | VoiceAnalysisPreview
   | VoiceFollow
   | VoiceHistory
-  | VoiceKeyAnswer
+  | VoiceTranscribers
   | VoiceSession
   | VoiceStream
   | VoiceTranscript;

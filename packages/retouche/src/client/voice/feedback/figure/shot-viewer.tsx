@@ -26,6 +26,7 @@ function FigureMarks({ figure }: { figure: ShotFigure }) {
       <rect
         className="dt-voice-mark"
         height={outline.height}
+        pathLength={1}
         rx={outline.radius}
         width={outline.width}
         x={outline.x}
@@ -36,10 +37,10 @@ function FigureMarks({ figure }: { figure: ShotFigure }) {
           className="dt-voice-arrow"
           transform={`translate(${arrow.x} ${arrow.y}) scale(${arrow.aimX} ${arrow.aimY})`}
         >
-          <path d={arrow.shaft} data-halo="true" />
-          <path d={arrow.head} data-halo="true" />
-          <path d={arrow.shaft} />
-          <path d={arrow.head} />
+          <path d={arrow.shaft} data-halo="true" pathLength={1} />
+          <path d={arrow.head} data-halo="true" pathLength={1} />
+          <path d={arrow.shaft} pathLength={1} />
+          <path d={arrow.head} pathLength={1} />
         </g>
       )}
     </svg>

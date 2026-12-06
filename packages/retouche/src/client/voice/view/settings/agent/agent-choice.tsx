@@ -59,13 +59,7 @@ function agentHint(agent: ListedAgent, isChosen: boolean): string | null {
   return isChosen || agent.kind === "endpoint" ? KIND_HINTS[agent.kind] : null;
 }
 
-function AgentExtras({
-  chosen,
-  voice,
-}: {
-  chosen: ListedAgent;
-  voice: Voice;
-}) {
+function AgentExtras({ chosen, voice }: { chosen: ListedAgent; voice: Voice }) {
   if (chosen.state === "signed-out") {
     return (
       <p className="dt-voice-reason">

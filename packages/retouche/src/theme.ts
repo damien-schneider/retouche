@@ -38,6 +38,10 @@ const LIGHT_TOKENS = `
   --rt-tooltip-text: #ffffff;
   --rt-tooltip-muted: rgb(255 255 255 / 62%);
   --rt-canvas: #f4f4f3;
+  --rt-clay-top: 0.97;
+  --rt-clay: 0.89;
+  --rt-clay-low: 0.8;
+  --rt-clay-ink: 0.45;
   --rt-glass: rgb(255 255 255 / 80%);
   --rt-glass-highlight: rgb(255 255 255 / 90%);
   --rt-glass-rim: rgb(255 255 255 / 55%);
@@ -89,6 +93,10 @@ const DARK_TOKENS = `
   --rt-syntax-type: #c9aaee;
   --rt-tooltip: #2e2e2e;
   --rt-canvas: #121212;
+  --rt-clay-top: 0.56;
+  --rt-clay: 0.45;
+  --rt-clay-low: 0.36;
+  --rt-clay-ink: 0.93;
   --rt-glass: rgb(29 29 29 / 86%);
   --rt-glass-highlight: rgb(255 255 255 / 10%);
   --rt-glass-rim: rgb(255 255 255 / 7%);

@@ -36,6 +36,16 @@ ${themeTokens(".dt")}
 .dt-tip[data-side="top"] { --rise: 2px; }
 .dt-tip:is([data-starting-style], [data-ending-style]) { opacity: 0; translate: 0 var(--rise); }
 .dt-tip[data-ending-style] { transition-duration: 90ms; transition-timing-function: var(--rt-ease-exit); }
+.dt-popover {
+  --rise: -4px;
+  border-radius: var(--rt-radius-card); background: linear-gradient(var(--rt-card), var(--rt-card)) var(--rt-bg);
+  box-shadow: inset 0 0 0 var(--hairline) var(--rt-glass-rim), 0 0 0 var(--hairline) var(--rt-glass-stroke), var(--rt-shadow);
+  color: var(--rt-text); outline: none; transform-origin: var(--transform-origin);
+  transition: opacity 180ms var(--rt-ease), scale 180ms var(--rt-ease), translate 180ms var(--rt-ease);
+}
+.dt-popover[data-side="top"] { --rise: 4px; }
+.dt-popover:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: .98; translate: 0 var(--rise); }
+.dt-popover[data-ending-style] { transition-duration: 120ms; transition-timing-function: var(--rt-ease-exit); }
 button { margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; touch-action: manipulation; }
 :is(button, select, option, summary) { cursor: pointer; }
 :is(button, select, option):disabled { cursor: not-allowed; }

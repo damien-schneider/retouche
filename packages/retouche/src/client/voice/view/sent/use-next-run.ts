@@ -11,10 +11,8 @@ export type NextRunAnswer =
 export interface NextRun {
   answer: NextRunAnswer | null;
   isBusy: boolean;
-  isOpen: boolean;
-  ref: RefObject<HTMLDivElement | null>;
+  ref: RefObject<HTMLElement | null>;
   retry: () => void;
-  toggle: () => void;
 }
 
 function contentOf({ preferences, session }: Voice): string {
@@ -46,8 +44,8 @@ async function answerOf(
   }
 }
 
-function useAnswer(voice: Voice, request: string | null) {
-  const ref = useRef<HTMLDivElement>(null);
+function useAnswer(voice: Voice, request: string) {
+  const ref = useRef<HTMLElement>(null);
   const [answered, setAnswered] = useState<{
     answer: NextRunAnswer;
     request: string;
@@ -56,9 +54,6 @@ function useAnswer(voice: Voice, request: string | null) {
   const { preview } = voice.actions;
 
   useEffect(() => {
-    if (request === null) {
-      return;
-    }
     let isCurrent = true;
     const load = async () => {
       const answer = await answerOf(preview, images);
@@ -78,23 +73,15 @@ function useAnswer(voice: Voice, request: string | null) {
 }
 
 export function useNextRun(voice: Voice): NextRun {
-  const [isOpen, setIsOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const request = isOpen ? `${contentOf(voice)}#${attempt}` : null;
+  const request = `${contentOf(voice)}#${attempt}`;
   const { answered, ref } = useAnswer(voice, request);
   return {
     answer: answered?.answer ?? null,
-    isBusy: request !== null && answered?.request !== request,
-    isOpen,
+    isBusy: answered?.request !== request,
     ref,
     retry: () => {
       setAttempt(attempt + 1);
-    },
-    toggle: () => {
-      glideIn(ref, () => {
-        setIsOpen(!isOpen);
-        setAttempt(attempt + 1);
-      });
     },
   };
 }

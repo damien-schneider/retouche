@@ -29,7 +29,7 @@ function showStart(): StartScreen {
         });
       }}
     >
-      <VoiceStart>{null}</VoiceStart>
+      <VoiceStart />
     </div>
   );
   return { escapesPassedOn: () => escapes };

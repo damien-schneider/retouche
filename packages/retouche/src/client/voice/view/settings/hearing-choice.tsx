@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import type {
-  ListedTranscriber,
-  TranscriberProvider,
-} from "../../../../protocol";
+import type { ListedTranscriber } from "../../../../protocol";
 import type { SpeechHearing, Voice } from "../../voice";
-import { type OptionRow, OptionRows } from "./choice";
+import { ChoiceLink, type OptionRow, OptionRows } from "./choice";
+import { LocalModels } from "./local/local-model";
 import { MicrophoneChoice } from "./microphone/microphone-choice";
 import { FORGET_KEY_NAME, KeyReason, TranscriberKey } from "./transcriber-key";
 
@@ -21,7 +19,11 @@ const SPEECH: Record<SpeechHearing, { hint: string; label: string }> = {
   device: { hint: "Audio stays on this computer.", label: DEVICE_NAME },
 };
 
-function TranscriberHint({ transcriber }: { transcriber: ListedTranscriber }) {
+function TranscriberHint({
+  transcriber,
+}: {
+  transcriber: Exclude<ListedTranscriber, { source: "local" }>;
+}) {
   const { name } = transcriber;
   if (transcriber.source === "env") {
     return (
@@ -55,18 +57,6 @@ function useFocusOnSave() {
   };
 }
 
-function ForgetKey({ onForget }: { onForget: () => void }) {
-  return (
-    <button
-      className="dt-voice-link dt-voice-add-key"
-      onClick={onForget}
-      type="button"
-    >
-      {FORGET_KEY_NAME}
-    </button>
-  );
-}
-
 const NO_LISTENING_LABEL = "None";
 
 export function listeningLabel(voice: Voice): string {
@@ -88,12 +78,54 @@ function optionsOf(voice: Voice): OptionRow[] {
       label: SPEECH[each].label,
       value: each,
     })),
-    ...voice.transcribers.map((transcriber) => ({
-      hint: <TranscriberHint transcriber={transcriber} />,
-      label: transcriber.name,
-      value: transcriber.id,
-    })),
+    ...voice.transcribers.flatMap((transcriber) =>
+      transcriber.source === "local"
+        ? []
+        : [
+            {
+              hint: <TranscriberHint transcriber={transcriber} />,
+              label: transcriber.name,
+              value: transcriber.id,
+            },
+          ]
+    ),
   ];
+}
+
+function pick(voice: Voice, value: string): void {
+  const speech = voice.hearings.find((each) => each === value);
+  voice.actions.setPreferences(
+    speech === undefined
+      ? { hearing: "transcriber", transcriber: value }
+      : { hearing: speech }
+  );
+}
+
+function ListeningLinks({
+  onReason,
+  voice,
+}: {
+  onReason: (reason: string | null) => void;
+  voice: Voice;
+}) {
+  const { actions, preferences, transcribers } = voice;
+  const chosen =
+    preferences.hearing === "transcriber"
+      ? transcribers.find(({ id }) => id === preferences.transcriber)
+      : undefined;
+  if (chosen?.source !== "saved") {
+    return null;
+  }
+  return (
+    <ChoiceLink
+      name={FORGET_KEY_NAME}
+      onPress={() => {
+        void (async () => {
+          onReason(await actions.forgetKey(chosen.id));
+        })();
+      }}
+    />
+  );
 }
 
 export function ListeningOptions({
@@ -106,13 +138,8 @@ export function ListeningOptions({
   const reasonId = useId();
   const [reason, setReason] = useState<string | null>(null);
   const { chosenRef, onSaved } = useFocusOnSave();
-  const { actions, hearings, preferences, transcribers } = voice;
-  const { hearing } = preferences;
-  const chosen = transcribers.find(({ id }) => id === preferences.transcriber);
+  const { hearing, transcriber } = voice.preferences;
   const options = optionsOf(voice);
-  const forget = async (provider: TranscriberProvider) => {
-    setReason(await actions.forgetKey(provider));
-  };
   return (
     <div className="dt-voice-listening">
       <MicrophoneChoice voice={voice} />
@@ -121,27 +148,21 @@ export function ListeningOptions({
           chosenRef={chosenRef}
           name={LISTENING_GROUP_NAME}
           onPick={(value) => {
-            const speech = hearings.find((each) => each === value);
-            actions.setPreferences(
-              speech === undefined
-                ? { hearing: "transcriber", transcriber: value }
-                : { hearing: speech }
-            );
+            pick(voice, value);
             onPicked?.();
           }}
           options={options}
-          value={hearing === "transcriber" ? preferences.transcriber : hearing}
+          value={hearing === "transcriber" ? transcriber : hearing}
         />
       )}
-      {hearing === "transcriber" && chosen?.source === "saved" && (
-        <ForgetKey
-          onForget={() => {
-            void forget(chosen.id);
-          }}
-        />
-      )}
-      {reason !== null && <KeyReason id={reasonId} reason={reason} />}
+      <ListeningLinks onReason={setReason} voice={voice} />
       <TranscriberKey onSaved={onSaved} voice={voice} />
+      <LocalModels
+        onPicked={() => onPicked?.()}
+        onReason={setReason}
+        voice={voice}
+      />
+      {reason !== null && <KeyReason id={reasonId} reason={reason} />}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   type VoiceSession,
   type VoiceStoredShot,
 } from "../../../protocol";
+import { UNFOLLOWED } from "../follow/use-follow";
 import type { RunActivity, RunFeed } from "../session/sync/analysis-run";
 import type { Voice, VoiceActions, VoiceFeed, VoiceLive } from "../voice";
 
@@ -67,7 +68,10 @@ function fakeFeed() {
 function fakeActions(): FakeActions {
   return {
     analyze: vi.fn<VoiceActions["analyze"]>(),
+    cancelModel: vi.fn<VoiceActions["cancelModel"]>().mockResolvedValue(),
+    deleteModel: vi.fn<VoiceActions["deleteModel"]>().mockResolvedValue(null),
     dismiss: vi.fn<VoiceActions["dismiss"]>(),
+    downloadModel: vi.fn<VoiceActions["downloadModel"]>(),
     forgetKey: vi.fn<VoiceActions["forgetKey"]>().mockResolvedValue(null),
     loadShot: vi.fn<VoiceActions["loadShot"]>().mockResolvedValue(null),
     newSession: vi.fn<VoiceActions["newSession"]>(),
@@ -122,10 +126,13 @@ export function fakeVoice(
       analysis: { kind: "idle" },
       catalog: [],
       canAddKey: false,
+      downloads: new Map(),
       feed,
       follow: null,
+      followed: UNFOLLOWED,
       hearings: ["browser"],
       isOffered: true,
+      isSettling: false,
       phase: "idle",
       preferences: {
         agent: "claude",

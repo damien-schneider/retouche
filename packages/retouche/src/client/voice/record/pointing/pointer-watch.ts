@@ -44,10 +44,9 @@ export class PointerWatch {
   }
 
   readonly #move = (event: PointerEvent): void => {
-    if (startsInWidget(event)) {
-      return;
-    }
-    this.#pointer = { x: event.clientX, y: event.clientY };
+    this.#pointer = startsInWidget(event)
+      ? null
+      : { x: event.clientX, y: event.clientY };
     this.#frame ||= requestAnimationFrame(this.#aim);
   };
 

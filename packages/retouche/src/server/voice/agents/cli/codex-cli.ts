@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { VoiceUsage } from "../../../../protocol";
 import type {
   RunToolState,
+  ToolAct,
   VoiceRunStep,
 } from "../../../../voice/analysis-wire";
 import { addTokens, tokenCount } from "../usage";
@@ -22,6 +23,7 @@ import {
   textSteps,
 } from "./agent-cli";
 import { codexSettings } from "./settings/codex-settings";
+import { commandAct, namedAct } from "./tool-acts";
 
 const CONFIG = [
   "features.shell_tool=false",
@@ -103,11 +105,23 @@ function toolState(event: ItemEvent["type"], item: ToolItem): RunToolState {
   return event === "item.completed" ? "done" : "running";
 }
 
+function shellCommand(command: string): string {
+  return SHELL_WRAPPER.exec(command)?.groups?.inner ?? command;
+}
+
+function toolAct(item: ToolItem): ToolAct {
+  if (item.type === "command_execution") {
+    return commandAct(shellCommand(item.command));
+  }
+  if (item.type === "file_change") {
+    return "edit";
+  }
+  return item.type === "mcp_tool_call" ? namedAct(item.tool) : "fetch";
+}
+
 function toolItemTitle(item: ToolItem): string {
   if (item.type === "command_execution") {
-    return shortTitle(
-      SHELL_WRAPPER.exec(item.command)?.groups?.inner ?? item.command
-    );
+    return shortTitle(shellCommand(item.command));
   }
   if (item.type === "file_change") {
     return shortTitle(
@@ -137,6 +151,7 @@ function codexSteps(): StepReader {
       return textSteps(TEXT_KINDS[item.type], delta);
     }
     const step: VoiceRunStep = {
+      act: toolAct(item),
       id: item.id,
       kind: "tool",
       state: toolState(type, item),

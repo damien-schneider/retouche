@@ -66,6 +66,19 @@ describe("an ACP agent run as it happens", () => {
     expect(tools.at(-1)?.title).toStrictEqual(tools.at(-2)?.title);
   });
 
+  it("keeps what each tool does from start to outcome", async () => {
+    const steps = await stepsOf(["--tool-calls"]);
+    const tools = steps.flatMap((step) => (step.kind === "tool" ? [step] : []));
+
+    expect(tools.map(({ act }) => act)).toStrictEqual([
+      "read",
+      "read",
+      "read",
+      "search",
+      "search",
+    ]);
+  });
+
   it("streams its thinking and its words, without the plan", async () => {
     const steps = await stepsOf([]);
     const kinds = new Set(steps.map(({ kind }) => kind));

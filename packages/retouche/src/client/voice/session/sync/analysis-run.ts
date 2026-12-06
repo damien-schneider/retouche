@@ -6,12 +6,14 @@ import {
 } from "../../../../protocol";
 import {
   type RunToolState,
+  type ToolAct,
   type VoiceRunStep,
   voiceAnalysisLineSchema,
 } from "../../../../voice/analysis-wire";
 import { DevRouteError, streamDevRoute } from "../../../route/dev-route";
 
 export interface RunTool {
+  act: ToolAct;
   id: string;
   state: RunToolState;
   title: string;
@@ -23,6 +25,7 @@ export interface RunActivity {
   model: string | null;
   startedAt: number;
   thinking: string;
+  thinkingFrom: number;
   tools: RunTool[];
 }
 
@@ -49,14 +52,20 @@ function stepped(activity: RunActivity, step: VoiceRunStep): RunActivity {
     return { ...activity, model: step.model };
   }
   if (step.kind === "thinking") {
-    const thinking = (activity.thinking + step.text).slice(-THINKING_KEPT);
-    return { ...activity, thinking };
+    const grown = activity.thinking + step.text;
+    const dropped = Math.max(0, grown.length - THINKING_KEPT);
+    return {
+      ...activity,
+      thinking: grown.slice(dropped),
+      thinkingFrom: activity.thinkingFrom + dropped,
+    };
   }
   if (step.kind === "answer") {
     return { ...activity, answer: activity.answer + step.text };
   }
-  const { id, state, title } = step;
-  return { ...activity, tools: withTool(activity.tools, { id, state, title }) };
+  const { act, id, state, title } = step;
+  const tool = { act, id, state, title };
+  return { ...activity, tools: withTool(activity.tools, tool) };
 }
 
 export class RunActivityStore implements RunFeed {
@@ -79,6 +88,7 @@ export class RunActivityStore implements RunFeed {
       model: null,
       startedAt: Date.now(),
       thinking: "",
+      thinkingFrom: 0,
       tools: [],
     });
   }

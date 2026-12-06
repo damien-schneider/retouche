@@ -10,7 +10,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { captureClipboard } from "../../../testing/layer-page";
-import { VoiceView } from "../../voice-view";
+import { VoiceHarness } from "../testing/voice-harness";
 import {
   fakeVoice,
   voicePassage,
@@ -52,7 +52,7 @@ async function open(): Promise<void> {
 describe("what the next analysis run sends", () => {
   it("stays folded until asked", () => {
     const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region", { name: NEXT_RUN_NAME })).toBeNull();
@@ -66,7 +66,7 @@ describe("what the next analysis run sends", () => {
       shotUrls: new Map([["h1", "blob:h1"]]),
     });
     fake.actions.preview.mockResolvedValue(sent);
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(<VoiceHarness voice={fake.voice} />);
 
     await open();
 
@@ -90,7 +90,7 @@ describe("what the next analysis run sends", () => {
     const fake = fakeVoice({ session: spoken });
     const answer = Promise.withResolvers<typeof sent>();
     fake.actions.preview.mockReturnValue(answer.promise);
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(<VoiceHarness voice={fake.voice} />);
 
     await open();
 
@@ -108,7 +108,7 @@ describe("copying what the next run sends", () => {
     const writeText = captureClipboard();
     const fake = fakeVoice({ session: spoken });
     fake.actions.preview.mockResolvedValue(sent);
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(<VoiceHarness voice={fake.voice} />);
 
     await open();
     fireEvent.click(
@@ -126,7 +126,7 @@ describe("when the next run cannot be shown", () => {
     const fake = fakeVoice({ session: spoken });
     fake.actions.preview.mockRejectedValueOnce(new Error("Down."));
     fake.actions.preview.mockResolvedValue(sent);
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(<VoiceHarness voice={fake.voice} />);
 
     await open();
     expect(within(nextRun()).queryAllByRole("figure")).toStrictEqual([]);
@@ -142,7 +142,7 @@ describe("when the next run cannot be shown", () => {
 
   it("says when there is nothing to send", async () => {
     const fake = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(<VoiceHarness voice={fake.voice} />);
 
     await open();
 
@@ -156,13 +156,12 @@ describe("the next run while it is open", () => {
   it("follows new sentences and the screenshots setting while open", async () => {
     const fake = fakeVoice({ session: spoken });
     fake.actions.preview.mockResolvedValue(sent);
-    const { rerender } = render(<VoiceView editor={null} voice={fake.voice} />);
+    const { rerender } = render(<VoiceHarness voice={fake.voice} />);
     await open();
 
     await act(async () => {
       rerender(
-        <VoiceView
-          editor={null}
+        <VoiceHarness
           voice={{
             ...fake.voice,
             session: {
@@ -175,8 +174,7 @@ describe("the next run while it is open", () => {
     });
     await act(async () => {
       rerender(
-        <VoiceView
-          editor={null}
+        <VoiceHarness
           voice={{
             ...fake.voice,
             preferences: { ...fake.voice.preferences, images: 0 },
@@ -193,7 +191,7 @@ describe("the next run while it is open", () => {
 describe("putting the next run away", () => {
   it("folds back up", async () => {
     const fake = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(<VoiceHarness voice={fake.voice} />);
     await open();
 
     fireEvent.click(toggle());
@@ -210,7 +208,7 @@ describe("putting the next run away", () => {
       },
       session: spoken,
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(<VoiceHarness voice={voice} />);
 
     expect(screen.queryByRole("button", { name: NEXT_RUN_NAME })).toBeNull();
   });

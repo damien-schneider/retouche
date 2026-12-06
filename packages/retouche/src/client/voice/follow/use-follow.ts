@@ -1,20 +1,12 @@
 import { useEffect, useState } from "react";
 
 import { ENDPOINTS } from "../../../protocol";
-import {
-  type VoiceFollow,
-  voiceFollowSchema,
-} from "../../../voice/follow-cards";
+import { voiceFollowSchema } from "../../../voice/follow-cards";
 import { callDevRoute } from "../../route/dev-route";
-import type { Voice } from "../voice";
+import type { FollowView } from "../voice";
 
 const POLL_EVERY_MS = 2000;
 const FOLLOWING_MS = 120_000;
-
-export interface FollowView {
-  cards: VoiceFollow["cards"];
-  isFollowing: boolean;
-}
 
 interface FollowAnswer {
   cards: FollowView["cards"];
@@ -22,12 +14,16 @@ interface FollowAnswer {
   session: string;
 }
 
-const UNFOLLOWED: FollowView = { cards: {}, isFollowing: false };
+export const UNFOLLOWED: FollowView = { cards: {}, isFollowing: false };
 
-export function useFollow(voice: Voice): FollowView {
+export function useFollow({
+  isOffered,
+  session,
+}: {
+  isOffered: boolean;
+  session: string;
+}): FollowView {
   const [answer, setAnswer] = useState<FollowAnswer | null>(null);
-  const isOffered = voice.follow !== null;
-  const session = voice.session?.id ?? "";
 
   useEffect(() => {
     if (!isOffered) {

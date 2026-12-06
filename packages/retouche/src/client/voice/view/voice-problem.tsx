@@ -12,6 +12,10 @@ export const PROBLEM_HINTS: Record<
   VoiceProblem,
   { remedy: Remedy; text: ReactNode }
 > = {
+  "audio-failed": {
+    remedy: "record",
+    text: "The browser couldn’t open the microphone’s audio: reload the page, or pick another way to listen.",
+  },
   interrupted: {
     remedy: "record",
     text: "The page reloaded while you were recording.",

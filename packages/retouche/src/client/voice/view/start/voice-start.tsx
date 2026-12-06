@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 
 import { InfoTip } from "../settings/info-tip";
 import { StartPicture } from "./start-picture";
@@ -24,10 +24,9 @@ function SessionKeeps() {
   );
 }
 
-export function VoiceStart({ children }: { children: ReactNode }) {
+export function VoiceStart() {
   return (
     <div className="dt-voice-start">
-      {children}
       <div className="dt-voice-empty">
         <StartPicture />
         <SessionKeeps />

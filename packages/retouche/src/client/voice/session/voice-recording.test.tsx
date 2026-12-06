@@ -205,6 +205,18 @@ describe("following the pointer", () => {
     expect(voice().feed.read().pointed).toBe(upgradeButton());
   });
 
+  it("lets go of the page when the pointer moves into Retouche", async () => {
+    await startRecording();
+    await moveOver(screen.getByRole("heading"));
+    const panel = document.createElement("div");
+    panel.setAttribute(WIDGET_MARKER, "");
+    document.body.append(panel);
+    await moveOver(panel);
+
+    expect(voice().feed.read().pointed).toBeNull();
+    panel.remove();
+  });
+
   it("keeps its aim while the developer scrolls inside Retouche", async () => {
     await startRecording();
     const heading = screen.getByRole("heading");
