@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { CaptureProblem } from "./voice";
+import type { CaptureProblem } from "../voice";
 
 // Browsers without the Permissions API, or without its "microphone" name, only answer at the prompt.
 async function micPermission(): Promise<PermissionStatus | null> {

@@ -18,6 +18,7 @@ import {
   useStoredPreference,
 } from "../shell/stored-preference";
 import { useFollow } from "./follow/use-follow";
+import { useMicBlocker } from "./record/use-mic-blocker";
 import {
   isLeftLongAgo,
   markSessionSeen,
@@ -32,7 +33,6 @@ import {
 import type { SyncState, VoiceState } from "./session/voice-store";
 import { useListening } from "./use-listening";
 import { useListeningActions, useWarmModel } from "./use-listening-actions";
-import { useMicBlocker } from "./use-mic-blocker";
 import {
   HEARINGS,
   type Voice,
