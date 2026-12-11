@@ -7,60 +7,49 @@ const NOTCH_IMAGE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
 const SIDE = "linear-gradient(#000 0 0)";
 const DOCK_MASK = `${NOTCH_IMAGE} 50% 0 / 100px 48px no-repeat, ${SIDE} 0 0 / calc(50% - 49.5px) 100% no-repeat, ${SIDE} 100% 0 / calc(50% - 49.5px) 100% no-repeat, ${SIDE} 50% 100% / 100px calc(100% - 48px) no-repeat`;
 const ORB_LIGHT = "color-mix(in srgb, var(--rt-accent) 40%, transparent)";
-// Taller than any tray: the dock's top edge rises inside this reach.
-const DOCK_REACH = "100vh";
-const DOCK_RISE = "var(--dock-rise, 0px)";
-// How far the dock shape sits below its raised position.
-const DOCK_SINK = `calc(${DOCK_REACH} - ${DOCK_RISE})`;
 const RAISED = `[data-tray-open="true"]`;
-// The dock's layers: each frame clips its sides and bottom in place, and each frame's ::before carries the top edge and notch up.
-const DOCK_LAYERS = [
-  ".dt-voice-dock",
-  ".dt-voice-dock::before",
-  ".dt-voice-dock-fill",
-  ".dt-voice-dock-fill::before",
-];
+// How open the dock is, 0 to 1. It glides on open and close while the anchors it scales follow layout at once.
+// Shadow roots ignore @property, so the page registers it.
+const DOCK_OPEN = "--retouche-dock-open";
+export const DOCK_OPEN_PROPERTY = `@property ${DOCK_OPEN} { syntax: "<number>"; inherits: true; initial-value: 0; }`;
+const OPEN = `var(${DOCK_OPEN})`;
+// Where the dock's top edge sits in the row: its own top closed, the open tray's top raised.
+const DOCK_TOP = `calc(anchor(--dock-tray top, 0px) * ${OPEN})`;
 
-function dockLayersIn(scope: string): string {
-  return DOCK_LAYERS.map((layer) => `${scope} ${layer}`).join(", ");
+function besideBar(side: "left" | "right"): string {
+  return `calc((anchor(--dock-bar ${side}) - var(--dock-pad)) * (1 - ${OPEN}))`;
 }
 // How far the notch dips below the dock's top edge.
 const NOTCH_DEPTH = "36px";
 
 export const COMPOSER_STYLES = `
 .dt-voice-composer { display: flex; flex: none; flex-direction: column; gap: 8px; padding: 38px 16px 14px; }
-.dt-voice-composer .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
+.dt-voice-composer-controls > .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
 /* The dock: a bar with the orb set in a notch cut into its top edge. Closed, it hugs the controls; an open tray widens it and raises the edge, notch and orb together.
    Its sides keep the pickers' top and bottom inset, so their pills sit concentric with its rounded ends. */
 .dt-voice-composer-row {
   --dock-pad: calc((48px - var(--hit)) / 2);
-  position: relative; z-index: 1; display: flex; justify-content: center; height: 48px; padding-inline: var(--dock-pad);
-  --dock-side: max(var(--dock-fit, 0px) - var(--dock-pad), 0px);
+  position: relative; z-index: 1; display: flex; justify-content: center; height: 48px; padding-inline: var(--dock-pad); anchor-scope: --dock-bar, --dock-tray;
 }
-${RAISED} .dt-voice-composer-row { --dock-side: 0px; }
-/* Sized by the wider side: both sides take its width, so the pickers fill them evenly. */
-.dt-voice-composer-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 12px; min-width: 0; }
-/* The bottom and sides stay put; only the ::before layers travel, so the top edge never tears from the bottom mid-rise. */
+.dt-voice-composer-controls { transition: ${DOCK_OPEN} 200ms var(--rt-ease-exit); }
+.dt-voice-composer-controls${RAISED} { ${DOCK_OPEN}: 1; transition: ${DOCK_OPEN} 260ms var(--rt-ease-morph); }
+/* Sized by the wider side: both sides take its width, so the pickers fill them evenly. The orb sits over the middle column. */
+.dt-voice-composer-bar { display: grid; grid-template-columns: 1fr 56px 1fr; align-items: center; column-gap: 12px; min-width: 0; anchor-name: --dock-bar; }
+.dt-voice-composer-end { grid-column: 3; }
+.dt-voice-tray-host { display: contents; }
+/* A browser without anchors keeps the dock across the row, and the orb on its edge. */
 .dt-voice-dock {
-  position: absolute; inset: auto 0 0; z-index: -1; height: calc(48px + ${DOCK_REACH}); pointer-events: none;
-  clip-path: inset(0 var(--dock-side) 0 round 24px);
-}
-.dt-voice-dock-fill { position: absolute; inset: 0 0 var(--hairline); clip-path: inset(0 calc(var(--dock-side) + var(--hairline)) 0 round 23px); }
-/* Two copies of the dock's top: the rim behind, the fill 1px lower, so light catches the top edge and the notch. */
-.dt-voice-dock::before, .dt-voice-dock-fill::before {
-  content: ""; position: absolute; inset: 0; -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK}; translate: 0 ${DOCK_SINK};
-}
-.dt-voice-dock::before {
-  clip-path: inset(0 var(--dock-side) 0 round 24px);
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 24px;
+  top: ${DOCK_TOP}; left: ${besideBar("left")}; right: ${besideBar("right")};
+  -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK};
   background: radial-gradient(circle 64px at 50% 0, ${ORB_LIGHT}, transparent), linear-gradient(var(--rt-dock-edge), var(--rt-dock-edge)), linear-gradient(var(--rt-glass-highlight), var(--rt-glass-rim));
 }
-.dt-voice-dock-fill::before { top: 1px; clip-path: inset(0 calc(var(--dock-side) + var(--hairline)) 0 round 23px); background: var(--rt-dock); }
-${dockLayersIn("[data-fitted]")} { transition: translate 200ms var(--rt-ease-exit), clip-path 200ms var(--rt-ease-exit); }
-${dockLayersIn(`${RAISED} [data-fitted]`)} { transition: translate 260ms var(--rt-ease-morph), clip-path 260ms var(--rt-ease-morph); }
-.dt-voice-composer-bar > .dt-voice-orb {
-  align-self: start; margin-top: -28px; translate: 0 calc(-1 * ${DOCK_RISE}); transition: translate 200ms var(--rt-ease-exit);
+/* The fill sits 1px under the rim, so light catches the top edge and the notch. */
+.dt-voice-dock-fill {
+  position: absolute; inset: 1px var(--hairline) var(--hairline); border-radius: 23px;
+  -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK}; background: var(--rt-dock);
 }
-${RAISED} .dt-voice-composer-bar > .dt-voice-orb { transition: translate 260ms var(--rt-ease-morph); }
+.dt-voice-composer-bar > .dt-voice-orb { position: absolute; top: -28px; top: calc(${DOCK_TOP} - 28px); left: calc(50% - 28px); }
 /* The time sits in the notch's bowl under the stop square, rising in after it. */
 .dt-voice-orb-time {
   translate: 0 31px; color: var(--rt-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .01em;
@@ -88,7 +77,8 @@ ${RAISED} .dt-voice-composer-bar > .dt-voice-orb { transition: translate 260ms v
   display: flex; flex-direction: column; gap: 10px; width: var(--anchor-width); max-height: min(50vh, 380px, var(--available-height)); padding: 6px;
   overflow-y: auto; overscroll-behavior: contain;
 }
-.dt-voice-tray > * > * { padding-inline: 8px; }
+/* The dock tray holds its sections one level deeper, inside the slot that swaps trays. */
+.dt-voice-tray:not(.dt-voice-dock-tray) > * > *, .dt-voice-dock-tray > * > * > * { padding-inline: 8px; }
 /* The tray already pads each line, so a link's text lines up with the labels without pulling into the gutter. */
 .dt-voice-tray .dt-voice-add-key { margin-inline-start: 0; }
 .dt-voice-tray .dt-voice-choice, .dt-voice-tray .dt-voice-listening { gap: 10px; padding-bottom: 4px; }
@@ -142,20 +132,27 @@ ${RAISED} .dt-voice-composer-bar > .dt-voice-orb { transition: translate 260ms v
 }
 .dt-voice-glow[data-on="true"]::before { opacity: calc(.35 + var(--level, 0) * .65); transition: opacity 160ms var(--rt-ease); }
 .dt-voice-glow[data-drawn="true"]::before { display: none; }
-/* The tray fills the raised dock to its top edge: rows start below the notch, scroll up beside it, and are cut around the orb. */
-.dt-voice-dock-reach { -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK}; }
-/* It unrolls with the top edge, then its rows fade in. */
-.dt-voice-dock-tray {
-  max-height: min(calc(50vh + ${NOTCH_DEPTH}), calc(380px + ${NOTCH_DEPTH}), var(--available-height)); padding: calc(8px + ${NOTCH_DEPTH}) 6px 8px;
-  color: var(--rt-text); outline: none; clip-path: inset(0); transition: clip-path 260ms var(--rt-ease-morph);
+/* The tray fills the raised dock to its top edge: rows start below the notch, scroll up beside it, and are cut around the orb.
+   Its sheet holds the height: it unrolls with the top edge, and glides to the next tray's height on a swap. */
+.dt-voice-dock-reach { width: var(--anchor-width); }
+.dt-voice-dock-sheet {
+  display: flex; flex-direction: column; width: var(--anchor-width); height: var(--popup-height, auto);
+  max-height: min(calc(50vh + ${NOTCH_DEPTH}), calc(380px + ${NOTCH_DEPTH}), var(--available-height));
+  outline: none; anchor-name: --dock-tray; -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK};
+  clip-path: inset(0); transition: clip-path 260ms var(--rt-ease-morph), height 260ms var(--rt-ease-morph);
 }
-.dt-voice-dock-tray:is([data-starting-style], [data-ending-style]) { clip-path: inset(100% 0 0); }
-.dt-voice-dock-tray[data-ending-style] { transition: clip-path 200ms var(--rt-ease-exit); }
-.dt-voice-dock-tray > * { transition: opacity 160ms 80ms var(--rt-ease); }
-.dt-voice-dock-tray:is([data-starting-style], [data-ending-style]) > * { opacity: 0; transition: opacity 100ms var(--rt-ease-exit); }
+.dt-voice-dock-sheet:is([data-starting-style], [data-ending-style]) { clip-path: inset(100% 0 0); }
+.dt-voice-dock-sheet[data-ending-style] { transition: clip-path 200ms var(--rt-ease-exit); }
+.dt-voice-dock-tray { position: relative; min-height: 0; max-height: none; padding: calc(8px + ${NOTCH_DEPTH}) 6px 8px; color: var(--rt-text); }
+/* Each tray's rows fade in after the sheet moves; on a swap, the last tray fades out over the next. */
+.dt-voice-dock-tray > * { display: flex; flex-direction: column; gap: 10px; transition: opacity 160ms 80ms var(--rt-ease); }
+.dt-voice-dock-tray > [data-previous] { left: 6px; right: 6px; }
+.dt-voice-dock-tray > :is([data-starting-style], [data-ending-style]), .dt-voice-dock-sheet:is([data-starting-style], [data-ending-style]) .dt-voice-dock-tray > * {
+  opacity: 0; transition: opacity 100ms var(--rt-ease-exit);
+}
 @media ${REDUCED_MOTION} {
-  ${dockLayersIn("")}, .dt-voice-composer-bar > .dt-voice-orb, .dt-voice-dock-tray, .dt-voice-orb-time { transition: none !important; }
-  .dt-voice-dock-tray:is([data-starting-style], [data-ending-style]) { clip-path: inset(0); }
+  .dt-voice-composer-controls, .dt-voice-dock-sheet, .dt-voice-dock-tray > *, .dt-voice-orb-time { transition: none !important; }
+  .dt-voice-dock-sheet:is([data-starting-style], [data-ending-style]) { clip-path: inset(0); }
 }
 ${HOVER_CAPABLE} {
   .dt-voice-picker:enabled:hover { background: var(--rt-bg-hover); color: var(--rt-text); }

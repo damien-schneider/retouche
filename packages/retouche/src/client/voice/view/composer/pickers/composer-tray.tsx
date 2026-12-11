@@ -1,11 +1,9 @@
 import { Popover } from "@base-ui/react/popover";
 import {
   type ReactNode,
-  type RefCallback,
   type RefObject,
   use,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -159,6 +157,7 @@ function TrayBody({ tray, voice }: { tray: TrayId; voice: Voice }) {
 }
 
 // Shows the tray's current choice. Until the route answers, it holds its place under its tray's name.
+// Its payload names its tray: a new payload makes the open sheet measure the next tray and glide to its height.
 export function TrayButton({
   id,
   trays,
@@ -178,6 +177,7 @@ export function TrayButton({
       className="dt-voice-picker"
       disabled={isChecking}
       id={trays.ids[id]}
+      payload={id}
       title={name}
       type="button"
     >
@@ -192,76 +192,55 @@ export function TrayButton({
   );
 }
 
+// The tray mounts in the composer row, before the dock and orb, so they can follow its top in CSS: an anchor must come first.
 function ComposerTray({
   anchor,
-  measures,
+  host,
   trays,
   voice,
 }: {
   anchor: RefObject<HTMLDivElement | null>;
-  measures: RefCallback<HTMLDivElement>;
+  host: HTMLElement | null;
   trays: Trays;
   voice: Voice;
 }) {
   const container = use(PopupContainer);
   return (
-    <Popover.Portal container={container}>
+    <Popover.Portal container={host}>
       <Popover.Positioner
         anchor={anchor}
         className="dt-voice-dock-reach"
         collisionAvoidance={STAYS_ON_DOCK}
         collisionPadding={TRAY_EDGE_MARGIN}
-        ref={measures}
         side="top"
       >
         <Popover.Popup
           aria-label={TRAY_NAMES[trays.tray]}
-          className="dt-voice-tray dt-voice-dock-tray"
+          className="dt-voice-dock-sheet"
           initialFocus={movesFocusIn}
           ref={closesOnPressAway({ anchor, layer: container, tray: trays })}
         >
-          <TrayBody tray={trays.tray} voice={voice} />
+          <Popover.Viewport className="dt-voice-tray dt-voice-dock-tray">
+            <TrayBody tray={trays.tray} voice={voice} />
+          </Popover.Viewport>
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
   );
 }
 
-// The dock's top edge, notch and orb rise by the open tray's height, so the tray fills the dock up to its top edge.
-function useDockRise(
-  anchor: RefObject<HTMLDivElement | null>,
-  isOpen: boolean
-): RefCallback<HTMLDivElement> {
-  const [trayHeight, setTrayHeight] = useState(0);
-  const rise = isOpen ? trayHeight : 0;
-  useLayoutEffect(() => {
-    anchor.current?.style.setProperty("--dock-rise", `${rise}px`);
-  }, [anchor, rise]);
-  return (positioner) => {
-    if (!positioner || typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(() => {
-      setTrayHeight(positioner.offsetHeight);
-    });
-    observer.observe(positioner);
-    return () => {
-      observer.disconnect();
-    };
-  };
-}
-
 export function ComposerTrays({
   children,
+  host,
   trays,
   voice,
 }: {
   children: ReactNode;
+  host: HTMLElement | null;
   trays: Trays;
   voice: Voice;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
-  const measures = useDockRise(anchor, trays.isOpen);
   return (
     <Popover.Root
       onOpenChange={followsTrigger(trays)}
@@ -275,12 +254,7 @@ export function ComposerTrays({
       >
         {children}
       </div>
-      <ComposerTray
-        anchor={anchor}
-        measures={measures}
-        trays={trays}
-        voice={voice}
-      />
+      <ComposerTray anchor={anchor} host={host} trays={trays} voice={voice} />
     </Popover.Root>
   );
 }

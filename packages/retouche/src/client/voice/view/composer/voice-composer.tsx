@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { hoverTarget } from "../../../shell/hover-target";
 import { OrbMicIcon, PauseIcon, ResumeIcon } from "../../../shell/icons";
@@ -12,6 +13,7 @@ import {
 import { Timer } from "../live/live-values";
 import { closesOnEscape } from "../tray-dismiss";
 import { ProblemReason } from "../voice-problem";
+import { DOCK_OPEN_PROPERTY } from "./composer-styles";
 import { EdgeGlow } from "./glow/edge-glow";
 import { OrbBall } from "./orb/orb-ball";
 import {
@@ -128,38 +130,23 @@ function OrbButton({ face, feed, isLive, reasonId }: OrbOptions) {
 
 interface ComposerRowProps {
   reasonId: string;
+  setTrayHost: (host: HTMLElement | null) => void;
   trays: Trays;
   voice: Voice;
 }
 
-// Keeps the closed dock hugging the controls bar as it changes. The first fit lands unanimated; later ones glide.
-function hugsControls(row: HTMLDivElement | null) {
-  const bar = row?.querySelector<HTMLElement>(".dt-voice-composer-bar");
-  if (!(row && bar) || typeof ResizeObserver === "undefined") {
-    return;
-  }
-  const observer = new ResizeObserver(() => {
-    const slack = (row.clientWidth - bar.offsetWidth) / 2;
-    row.style.setProperty("--dock-fit", `${slack}px`);
-    if (row.dataset.fitted === undefined) {
-      requestAnimationFrame(() => {
-        row.dataset.fitted = "true";
-      });
-    }
-  });
-  observer.observe(row);
-  observer.observe(bar);
-  return () => {
-    observer.disconnect();
-  };
-}
-
-function ComposerRow({ reasonId, trays, voice }: ComposerRowProps) {
+function ComposerRow({
+  reasonId,
+  setTrayHost,
+  trays,
+  voice,
+}: ComposerRowProps) {
   const { feed, phase, problem } = voice;
   const { side } = COMPOSER_LOOKS[phase];
   const isListening = isOffered("listening", voice);
   return (
-    <div className="dt-voice-composer-row" ref={hugsControls}>
+    <div className="dt-voice-composer-row">
+      <span className="dt-voice-tray-host" ref={setTrayHost} />
       <span aria-hidden="true" className="dt-voice-dock">
         <span className="dt-voice-dock-fill" />
       </span>
@@ -192,6 +179,7 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
   const reasonId = useId();
   const { feed, phase } = voice;
   const trays = useTrays(voice);
+  const [trayHost, setTrayHost] = useState<HTMLElement | null>(null);
   useRemedyTray(trays, voice);
   return (
     <div
@@ -201,9 +189,15 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
       ref={closesOnEscape(trays)}
       role="group"
     >
+      {createPortal(<style>{DOCK_OPEN_PROPERTY}</style>, document.head)}
       <EdgeGlow feed={feed} isOn={COMPOSER_LOOKS[phase].isGlowing} />
-      <ComposerTrays trays={trays} voice={voice}>
-        <ComposerRow reasonId={reasonId} trays={trays} voice={voice} />
+      <ComposerTrays host={trayHost} trays={trays} voice={voice}>
+        <ComposerRow
+          reasonId={reasonId}
+          setTrayHost={setTrayHost}
+          trays={trays}
+          voice={voice}
+        />
         <ProblemReason id={reasonId} voice={voice} />
       </ComposerTrays>
     </div>
