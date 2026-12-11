@@ -65,9 +65,12 @@ export const AGENT_STATES = ["ready", "signed-out", "unchecked"] as const;
 
 export type AgentState = (typeof AGENT_STATES)[number];
 
+// `acp` agents can also edit the code. `adapter` names the catalog entry that
+// would let a `command` agent edit, when it has one.
 const listedAgentSchema = voiceAgentSchema.extend({
+  adapter: voiceIdSchema.optional(),
   hasSettings: z.boolean().default(false),
-  kind: z.enum(["command", "endpoint"]),
+  kind: z.enum(["acp", "command", "endpoint"]),
   state: z.enum(AGENT_STATES),
 });
 

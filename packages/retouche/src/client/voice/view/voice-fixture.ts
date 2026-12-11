@@ -11,9 +11,19 @@ import {
   type VoiceSession,
   type VoiceStoredShot,
 } from "../../../protocol";
+import type { Edits } from "../edits/use-edits";
 import { UNFOLLOWED } from "../follow/use-follow";
 import type { RunActivity, RunFeed } from "../session/sync/analysis-run";
 import type { Voice, VoiceActions, VoiceFeed, VoiceLive } from "../voice";
+
+const NO_EDITS: Edits = {
+  answer: async () => await Promise.resolve(false),
+  refusal: null,
+  run: { kind: "off" },
+  start: () => {},
+  steer: () => {},
+  stop: () => {},
+};
 
 export type FakeActions = {
   [Name in keyof VoiceActions]: Mock<VoiceActions[Name]>;
@@ -129,6 +139,7 @@ export function fakeVoice(
       catalog: [],
       canAddKey: false,
       downloads: new Map(),
+      edits: NO_EDITS,
       feed,
       follow: null,
       followed: UNFOLLOWED,

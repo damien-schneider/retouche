@@ -38,6 +38,12 @@ import { network } from "../../../../testing/network";
 import { wordOffsetsOf } from "../fake-media-recorder";
 import { forgetWordsSaid, wordsSaid } from "../voice-browser";
 import { analyzed, previewOf, streamedAnalysis } from "./fake-analysis";
+import {
+  applyRoute,
+  type FakeApply,
+  fakeApply,
+  type FakeApplyState,
+} from "./fake-apply";
 import { changed, created, upsert } from "./fake-sessions";
 
 export interface RouteCall {
@@ -49,6 +55,7 @@ export interface RouteCall {
 
 export interface VoiceServer {
   agentSettings: Map<string, AgentSettings>;
+  apply: FakeApply;
   analysisSteps: VoiceRunStep[];
   calls: RouteCall[];
   catalog: CatalogAgent[];
@@ -66,6 +73,7 @@ export interface VoiceServer {
 }
 
 interface ServerState extends VoiceServer {
+  apply: FakeApplyState;
   analysisError: string | null;
   analysisGate: Promise<null> | null;
   isAnalysisDropped: boolean;
@@ -276,6 +284,10 @@ type RouteHandler = (
 
 const ROUTES = new Map<string, RouteHandler>([
   [ENDPOINTS.status, statusRoute],
+  [
+    ENDPOINTS.voiceApply,
+    (server, call) => applyRoute(server.apply, call, (id) => agentOf(id).name),
+  ],
   [ENDPOINTS.voiceAgent, agentRoute],
   [ENDPOINTS.voiceAnalysis, analysisRoute],
   [ENDPOINTS.voiceFigure, figureRoute],
@@ -353,6 +365,7 @@ function gateHolders(
 function serverState(): ServerState {
   const server: ServerState = {
     agentSettings: new Map(),
+    apply: fakeApply(),
     analysisError: null,
     analysisGate: null,
     analysisSteps: [],

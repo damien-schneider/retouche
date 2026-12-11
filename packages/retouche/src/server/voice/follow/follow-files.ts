@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { z } from "zod";
@@ -112,6 +112,11 @@ export async function writeFollower(
     join(projectFolder, FOLLOWER_FILE),
     JSON.stringify(follower)
   );
+}
+
+/** A follower that quit reads as gone at once, not after its quiet window or a handed card's. */
+export async function removeFollower(projectFolder: string): Promise<void> {
+  await rm(join(projectFolder, FOLLOWER_FILE), { force: true });
 }
 
 export async function readFollowMode(projectFolder: string): Promise<boolean> {

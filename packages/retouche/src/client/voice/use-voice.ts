@@ -17,6 +17,7 @@ import {
   type StoredPreference,
   useStoredPreference,
 } from "../shell/stored-preference";
+import { useEdits } from "./edits/use-edits";
 import { useFollow } from "./follow/use-follow";
 import { useMicBlocker } from "./record/use-mic-blocker";
 import {
@@ -300,11 +301,17 @@ function useRouteFollow(
   session: VoiceState["session"]
 ) {
   const follow = route.kind === "ready" ? route.status.follow : null;
+  const isOffered = isShown && follow !== null;
   const { followed, setFast } = useFollow({
-    isOffered: isShown && follow !== null,
+    isOffered,
     session: session?.id ?? "",
   });
-  return { follow, followed, setFast };
+  const fields: Pick<Voice, "edits" | "follow" | "followed"> = {
+    edits: useEdits(isOffered),
+    follow,
+    followed,
+  };
+  return { fields, setFast };
 }
 
 function routeFields(
@@ -370,8 +377,7 @@ export function useVoice(options: {
     ...routeFields(route),
     downloads: listening.downloads,
     feed: controller.recorder.feed,
-    follow: routeFollow.follow,
-    followed: routeFollow.followed,
+    ...routeFollow.fields,
     phase: state.capture.phase,
     preferences,
     ...problemFields(blocker, state),

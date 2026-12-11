@@ -48,7 +48,12 @@ const RUN: ApplyLine[] = [
   { card: "f-1", isReported: true, kind: "turn-end", stopReason: "end_turn" },
 ];
 
-const EXITED: ApplyLine = { at: 2, kind: "exited", reason: "Stopped." };
+const EXITED: ApplyLine = {
+  at: 2,
+  end: "stopped",
+  kind: "exited",
+  reason: "Stopped.",
+};
 
 async function writeLog(lines: ApplyLine[]): Promise<void> {
   const [first, ...rest] = lines;

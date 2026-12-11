@@ -8,7 +8,6 @@ import {
   pickedOption,
 } from "../../../../../voice/analysis-wire";
 import { AlertIcon } from "../../../../shell/icons";
-import type { Voice } from "../../../voice";
 import { SelectField } from "../choice";
 import { ModelField } from "./model/model-field";
 import { useAgentSettings } from "./use-agent-settings";
@@ -44,7 +43,7 @@ function SettingSelect({
   );
 }
 
-function Reason({ text }: { text: string }) {
+export function Reason({ text }: { text: string }) {
   return (
     <p className="dt-voice-reason">
       <AlertIcon />
@@ -98,15 +97,16 @@ function SettingFields({
   );
 }
 
+// Writing cards and editing code keep their own choices, so the caller owns them.
 export function AgentSettingFields({
   agent,
-  voice,
+  choices,
+  onChoose,
 }: {
   agent: ListedAgent;
-  voice: Voice;
+  choices: AgentChoices;
+  onChoose: (next: AgentChoices) => void;
 }) {
-  const all = voice.preferences.agentSettings;
-  const choices: AgentChoices = all[agent.id] ?? {};
   const { fields, isSettled, problem } = useAgentSettings(
     agent.id,
     choices.model
@@ -127,12 +127,7 @@ export function AgentSettingFields({
           fields={fields}
           isSettled={isSettled}
           onPick={(category, value) => {
-            voice.actions.setPreferences({
-              agentSettings: {
-                ...all,
-                [agent.id]: { ...choices, [category]: value },
-              },
-            });
+            onChoose({ ...choices, [category]: value });
           }}
         />
       )}

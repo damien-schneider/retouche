@@ -11,6 +11,7 @@ import { conversationItems } from "../../../voice/review-items";
 import { pendingPassages } from "../../../voice/session-items";
 import { presence } from "../../motion/presence";
 import { claimLostFocus } from "../../shell/focused-element";
+import { StrayEdit } from "../edits/edit-turn";
 import type { FollowView, Voice } from "../voice";
 import { FeedbackCard } from "./feedback-card";
 import type { ReviewCopy } from "./use-review-copy";
@@ -188,6 +189,7 @@ export function Conversation({
           </li>
         )
       )}
+      <StrayEdit cards={cards} edits={voice.edits} />
       {tail && <li>{tail}</li>}
     </ol>
   );

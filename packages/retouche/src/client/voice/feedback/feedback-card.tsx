@@ -15,6 +15,7 @@ import {
   CopyIcon,
   UndoIcon,
 } from "../../shell/icons";
+import { EditTurnView, liveTurn } from "../edits/edit-turn";
 import { type FollowCard, FollowStatus } from "../follow/follow-status";
 import { landFromDraft } from "../view/run/card-landing";
 import type { Voice } from "../voice";
@@ -41,7 +42,7 @@ export function CopyButton({
   copier: ReviewCopy;
   label: string;
   request: Omit<CopyRequest, "anchor">;
-  variant?: "icon" | "primary";
+  variant?: "icon" | "primary" | undefined;
 }) {
   const state = copier.stateOf(request.key);
   const face = state === "working" ? null : state;
@@ -204,6 +205,7 @@ export function FeedbackCard(props: CardProps) {
     voice,
   } = props;
   const isFeedback = item.kind === "feedback";
+  const edit = liveTurn(voice.edits, (card) => card === item.id);
   return (
     <article
       className="dt-voice-card"
@@ -227,9 +229,12 @@ export function FeedbackCard(props: CardProps) {
             </q>
           )}
         </h3>
-        {isFeedback && (
-          <FollowStatus card={followCard} isUndoAsked={isUndoAsked} />
-        )}
+        {isFeedback &&
+          (edit === null ? (
+            <FollowStatus card={followCard} isUndoAsked={isUndoAsked} />
+          ) : (
+            <EditTurnView edits={voice.edits} run={edit.run} turn={edit.turn} />
+          ))}
         {isFeedback && item.detail && <p>{item.detail}</p>}
       </div>
       <footer>

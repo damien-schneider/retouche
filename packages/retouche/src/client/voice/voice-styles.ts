@@ -1,3 +1,4 @@
+import { EDIT_STYLES } from "./edits/edit-styles";
 import { FEEDBACK_STYLES } from "./feedback/feedback-styles";
 import { FIGURE_STYLES } from "./feedback/figure/figure-styles";
 import { FOLLOW_STYLES } from "./follow/follow-styles";
@@ -22,6 +23,7 @@ ${FEEDBACK_STYLES}
 ${RUN_STYLES}
 ${FIGURE_STYLES}
 ${FOLLOW_STYLES}
+${EDIT_STYLES}
 ${PAGE_STYLES}
 ${HISTORY_STYLES}
 ${SENT_STYLES}

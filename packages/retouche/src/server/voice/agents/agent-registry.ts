@@ -29,6 +29,7 @@ import { cliSettings } from "./cli/settings/cli-settings";
 import { signInState } from "./cli/sign-in-state";
 import { speaksAcp } from "./registry/acp-handshake";
 import {
+  ADAPTERS,
   type DetectedLaunch,
   SELF_ADAPTERS,
 } from "./registry/registry-detection";
@@ -37,6 +38,8 @@ import type { RegistryEntry, RegistrySource } from "./registry/registry-source";
 
 export interface RegisteredAgent {
   acp: AcpLaunch | null;
+  // The registry id of the ACP adapter that would let this CLI agent edit.
+  adapter?: string;
   agent: VoiceAgent;
   backend: AgentBackend;
   checkSignIn: (() => Promise<AgentState>) | null;
@@ -96,7 +99,7 @@ function acpAgent(
     agent,
     backend: createAcpBackend(launch),
     checkSignIn: null,
-    kind: "command",
+    kind: "acp",
     settings: remember(
       agent.id,
       async (model) => await probeSettings(launch, env, model)
@@ -153,7 +156,7 @@ async function builtInAgent(
     return null;
   }
   const settings = remember(id, cliSettings(cli, { command, env, name }));
-  return {
+  const cliAgent: RegisteredAgent = {
     acp: null,
     agent,
     backend: createCliBackend({ agent, cli, command, settings }),
@@ -161,6 +164,10 @@ async function builtInAgent(
     kind: "command",
     settings,
   };
+  const installable = ADAPTERS.find((entry) => entry.agent === id);
+  return installable === undefined
+    ? cliAgent
+    : { ...cliAgent, adapter: installable.registryId };
 }
 
 async function configuredAgent(
@@ -232,17 +239,26 @@ async function findAvailable(
   };
 }
 
+async function listedAgent({
+  adapter,
+  agent,
+  checkSignIn,
+  kind,
+  settings,
+}: RegisteredAgent): Promise<ListedAgent> {
+  const listed: ListedAgent = {
+    ...agent,
+    hasSettings: settings !== null,
+    kind,
+    state: checkSignIn ? await checkSignIn() : "unchecked",
+  };
+  return adapter === undefined ? listed : { ...listed, adapter };
+}
+
 async function listAgents(
   registered: RegisteredAgent[]
 ): Promise<ListedAgent[]> {
-  return await Promise.all(
-    registered.map(async ({ agent, checkSignIn, kind, settings }) => ({
-      ...agent,
-      hasSettings: settings !== null,
-      kind,
-      state: checkSignIn ? await checkSignIn() : "unchecked",
-    }))
-  );
+  return await Promise.all(registered.map(listedAgent));
 }
 
 function settingsCache(): RememberSettings {

@@ -12,6 +12,7 @@ import type {
   VoiceSession,
 } from "../../protocol";
 import type { VoiceFollow } from "../../voice/follow-cards";
+import type { Edits } from "./edits/use-edits";
 import type { RunFeed } from "./session/sync/analysis-run";
 import type { SessionLoad } from "./session/sync/session-sync";
 
@@ -192,6 +193,7 @@ export interface Voice extends VoiceListeningOffer {
   catalog: CatalogAgent[];
   downloads: ReadonlyMap<LocalModel, ModelDownload>;
   feed: VoiceFeed;
+  edits: Edits;
   // The dev route has not answered yet, so the agents and transcribers on offer are unknown.
   isChecking: boolean;
   // `problem` is sure to fail a start or resume until it is fixed outside the recorder.

@@ -55,7 +55,7 @@ function Elapsed({ since }: { since: number }) {
   return <time className="dt-voice-run-time">{clock(now - since)}</time>;
 }
 
-function ToolList({ tools }: { tools: RunTool[] }) {
+export function ToolList({ tools }: { tools: RunTool[] }) {
   return (
     <ol aria-label={RUN_TOOLS_NAME} className="dt-voice-run-tools">
       {tools.slice(-TOOLS_SHOWN).map(({ act, id, state, title }) => (

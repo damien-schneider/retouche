@@ -13,7 +13,7 @@ export const COPY_INSTALL_NAME = "Copy install command";
 const CATALOG_GAP = 6;
 const CATALOG_EDGE_MARGIN = 8;
 
-function InstallCommand({
+export function InstallCommand({
   copier,
   entry,
 }: {

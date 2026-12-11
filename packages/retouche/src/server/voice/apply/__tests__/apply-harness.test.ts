@@ -30,7 +30,7 @@ import {
   writeSession,
 } from "../../follow/__tests__/follow-fixture";
 import type { FollowReport } from "../../follow/follow-feed";
-import { readFollow } from "../../follow/follow-files";
+import { readFollow, readFollower } from "../../follow/follow-files";
 import { serveReport } from "../apply-cli";
 import {
   askStop,
@@ -255,7 +255,11 @@ describe("edit mode handing cards to a coding agent", () => {
   it("prompts the agent once per card, in the repo, with the report tool", async () => {
     const { ended, fake } = await reportedRun("prompted");
 
-    expect(ended).toStrictEqual({ kind: "ended", reason: "Stopped." });
+    expect(ended).toStrictEqual({
+      end: "stopped",
+      kind: "ended",
+      reason: "Stopped.",
+    });
     expect(fake.sessions).toMatchObject([
       { cwd: sandbox, mcpServers: [REPORT] },
     ]);
@@ -264,7 +268,7 @@ describe("edit mode handing cards to a coding agent", () => {
     expect(fake.calls[0]).toContain(`\`${REPORT_TOOL}\` called with`);
   });
 
-  it("keeps the card the agent reports, and logs the turn for the page", async () => {
+  it("keeps the card the agent reports, logs the turn, and stops reading as following", async () => {
     const { folder } = await reportedRun("reported");
 
     await expect(cardOf(folder, "f-1")).resolves.toMatchObject({
@@ -280,6 +284,7 @@ describe("edit mode handing cards to a coding agent", () => {
     });
     expect(lines.at(-1)).toMatchObject({ kind: "exited", reason: "Stopped." });
     await expect(readLock(folder)).resolves.toBeNull();
+    await expect(readFollower(folder)).resolves.toBeNull();
   });
 
   it("records a card skipped when the agent ends its turn without reporting it", async () => {
@@ -364,6 +369,7 @@ describe("edit mode asking the page before the agent acts", () => {
     await askStop(folder, Date.now());
 
     await expect(run.ended).resolves.toStrictEqual({
+      end: "stopped",
       kind: "ended",
       reason: "Stopped.",
     });

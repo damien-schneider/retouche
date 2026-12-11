@@ -26,6 +26,14 @@ const approvalOptionSchema = z.object({
 
 export type ApprovalOption = z.infer<typeof approvalOptionSchema>;
 
+// Stop, no voice session for too long, or the agent failed or left.
+const applyEndingSchema = z.object({
+  end: z.enum(["failed", "rested", "stopped"]),
+  reason: z.string(),
+});
+
+export type ApplyEnding = z.infer<typeof applyEndingSchema>;
+
 /**
  * One line of `apply.jsonl`: what the edit harness did, in order. The stream
  * route sends these lines as they are, so a page that reloads reads them
@@ -56,7 +64,7 @@ export const applyLineSchema = z.discriminatedUnion("kind", [
     kind: z.literal("turn-end"),
     stopReason: z.string(),
   }),
-  z.object({ at: z.number(), kind: z.literal("exited"), reason: z.string() }),
+  applyEndingSchema.extend({ at: z.number(), kind: z.literal("exited") }),
 ]);
 
 export type ApplyLine = z.infer<typeof applyLineSchema>;

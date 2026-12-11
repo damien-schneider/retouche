@@ -1,11 +1,19 @@
 import { Tooltip } from "@base-ui/react/tooltip";
-import { use, useId, useRef, useState } from "react";
+import { type ReactNode, use, useId, useRef, useState } from "react";
 
-import type { FollowSetup } from "../../../protocol";
+import type { FollowSetup, ListedAgent } from "../../../protocol";
 import { followCommand, shellFollowPrompt } from "../../../voice/follow-prompt";
 import { glideIn } from "../../motion/height-glide";
 import { BoltIcon, ChevronDownIcon } from "../../shell/icons";
 import { PopupContainer } from "../../shell/portal/overlay-root";
+import { useEditAgent } from "../edits/edit-agent";
+import {
+  EditOutcome,
+  EditorChoice,
+  LiveLine,
+  StartButton,
+  startableAgent,
+} from "../edits/edit-section";
 import { CopyButton } from "../feedback/feedback-card";
 import { type ReviewCopy, useReviewCopy } from "../feedback/use-review-copy";
 import { ChoiceName } from "../view/settings/choice";
@@ -103,7 +111,14 @@ function FastToggle({ voice }: { voice: Voice }) {
   );
 }
 
-function FollowOffer({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
+interface FollowProps {
+  // Retouche's own edit run, offered before the prompt for your own chat.
+  lead: ReactNode;
+  setup: FollowSetup;
+  voice: Voice;
+}
+
+function FollowOffer({ lead, setup, voice }: FollowProps) {
   const previewId = useId();
   const [isPreviewed, setIsPreviewed] = useState(false);
   const [isHandedOut, setIsHandedOut] = useState(false);
@@ -116,11 +131,12 @@ function FollowOffer({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
   return (
     <div className="dt-voice-follow" ref={ref}>
       <div className="dt-voice-follow-offer">
+        {lead}
         <CopyButton
           copier={copier}
           label={COPY_PROMPT_NAME}
           request={{ format: () => prompt, items: [], key: "follow-prompt" }}
-          variant="primary"
+          variant={lead === null ? "primary" : undefined}
         />
         <PreviewToggle
           isPreviewed={isPreviewed}
@@ -148,15 +164,58 @@ function FollowOffer({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
   );
 }
 
-function FollowState({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
+function FollowState({ lead, setup, voice }: FollowProps) {
   if (!voice.followed.isFollowing) {
-    return <FollowOffer setup={setup} voice={voice} />;
+    return <FollowOffer lead={lead} setup={setup} voice={voice} />;
   }
   return (
     <p className="dt-voice-follow" data-state="following">
       <span aria-hidden="true" className="dt-voice-follow-dot" />
       {FOLLOWING_NAME}
     </p>
+  );
+}
+
+function EditBody({
+  agents,
+  setup,
+  voice,
+}: {
+  agents: ListedAgent[];
+  setup: FollowSetup;
+  voice: Voice;
+}) {
+  const editAgent = useEditAgent(agents);
+  const { edits } = voice;
+  const { run } = edits;
+  const agent = startableAgent(editAgent);
+  const lead = agent && (
+    <StartButton agent={agent} editAgent={editAgent} edits={edits} />
+  );
+  return (
+    <>
+      <EditorChoice editAgent={editAgent} voice={voice} />
+      {run.kind === "live" ? (
+        <LiveLine run={run} voice={voice} />
+      ) : (
+        <FollowState lead={lead} setup={setup} voice={voice} />
+      )}
+      <EditOutcome edits={edits} />
+    </>
+  );
+}
+
+function FollowAbout({ isEditing }: { isEditing: boolean }) {
+  return isEditing ? (
+    <>
+      Start editing runs your agent here, and it changes the code as you talk.
+      To use your own chat instead, paste the prompt there.
+    </>
+  ) : (
+    <>
+      Paste the prompt once in your coding agent’s chat. It makes each change
+      while you talk, session after session.
+    </>
   );
 }
 
@@ -169,6 +228,9 @@ export function FollowSection({
 }) {
   const nameId = useId();
   const tipId = useId();
+  const { agents } = voice;
+  // Until the route lists the agents, there is no editor to offer yet.
+  const isEditing = voice.edits.run.kind !== "off" && agents !== null;
   return (
     <div
       aria-describedby={tipId}
@@ -178,19 +240,18 @@ export function FollowSection({
     >
       <span className="dt-voice-follow-head">
         <ChoiceName
-          about={
-            <>
-              Paste the prompt once in your coding agent’s chat. It makes each
-              change while you talk, session after session.
-            </>
-          }
+          about={<FollowAbout isEditing={isEditing} />}
           labelId={nameId}
           name={FOLLOW_GROUP_NAME}
           tipId={tipId}
         />
         <FastToggle voice={voice} />
       </span>
-      <FollowState setup={setup} voice={voice} />
+      {isEditing ? (
+        <EditBody agents={agents} setup={setup} voice={voice} />
+      ) : (
+        <FollowState lead={null} setup={setup} voice={voice} />
+      )}
     </div>
   );
 }

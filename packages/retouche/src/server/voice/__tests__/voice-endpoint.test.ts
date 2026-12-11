@@ -224,8 +224,8 @@ describe("agents listed in the status", () => {
     await expect(
       agentsListed(voice, { OPENROUTER_KEY: " ", PATH: sandbox })
     ).resolves.toStrictEqual([
-      { kind: "command", name: "Gemini" },
-      { kind: "command", name: "On path" },
+      { kind: "acp", name: "Gemini" },
+      { kind: "acp", name: "On path" },
       { kind: "endpoint", name: "Ollama" },
     ]);
   });

@@ -19,15 +19,26 @@ export interface RunTool {
   title: string;
 }
 
-export interface RunActivity {
-  agent: VoiceAgent;
+export interface RunSteps {
   answer: string;
   model: string | null;
-  startedAt: number;
   thinking: string;
   thinkingFrom: number;
   tools: RunTool[];
 }
+
+export interface RunActivity extends RunSteps {
+  agent: VoiceAgent;
+  startedAt: number;
+}
+
+export const NO_STEPS: RunSteps = {
+  answer: "",
+  model: null,
+  thinking: "",
+  thinkingFrom: 0,
+  tools: [],
+};
 
 export interface RunFeed {
   read: () => RunActivity | null;
@@ -47,7 +58,10 @@ function withTool(tools: RunTool[], tool: RunTool): RunTool[] {
   );
 }
 
-function stepped(activity: RunActivity, step: VoiceRunStep): RunActivity {
+export function stepped<Steps extends RunSteps>(
+  activity: Steps,
+  step: VoiceRunStep
+): Steps {
   if (step.kind === "model") {
     return { ...activity, model: step.model };
   }
@@ -82,15 +96,7 @@ export class RunActivityStore implements RunFeed {
   };
 
   begin(agent: VoiceAgent): void {
-    this.#set({
-      agent,
-      answer: "",
-      model: null,
-      startedAt: Date.now(),
-      thinking: "",
-      thinkingFrom: 0,
-      tools: [],
-    });
+    this.#set({ ...NO_STEPS, agent, startedAt: Date.now() });
   }
 
   step(step: VoiceRunStep): void {

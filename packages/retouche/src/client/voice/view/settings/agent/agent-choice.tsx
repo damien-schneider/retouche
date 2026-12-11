@@ -23,7 +23,7 @@ interface AgentChoiceProps {
   voice: Voice;
 }
 
-function NoAgentHelp() {
+export function NoAgentHelp() {
   return (
     <p className="dt-voice-hint">
       Install {BUILT_IN_LIST}, or add one to <code>voice.agents</code>.
@@ -63,19 +63,32 @@ function agentOption(agent: ListedAgent): SelectOption {
     : option;
 }
 
+export function SignInReason({ agent }: { agent: ListedAgent }) {
+  return (
+    <p className="dt-voice-reason">
+      <AlertIcon />
+      <span>
+        Run <code>{agent.id}</code> in a terminal and sign in.
+      </span>
+    </p>
+  );
+}
+
 function AgentExtras({ chosen, voice }: { chosen: ListedAgent; voice: Voice }) {
   if (chosen.state === "signed-out") {
-    return (
-      <p className="dt-voice-reason">
-        <AlertIcon />
-        <span>
-          Run <code>{chosen.id}</code> in a terminal and sign in.
-        </span>
-      </p>
-    );
+    return <SignInReason agent={chosen} />;
   }
+  const all = voice.preferences.agentSettings;
   return chosen.hasSettings ? (
-    <AgentSettingFields agent={chosen} voice={voice} />
+    <AgentSettingFields
+      agent={chosen}
+      choices={all[chosen.id] ?? {}}
+      onChoose={(choices) => {
+        voice.actions.setPreferences({
+          agentSettings: { ...all, [chosen.id]: choices },
+        });
+      }}
+    />
   ) : null;
 }
 
@@ -86,7 +99,7 @@ export function AgentChoice({ agents, voice }: AgentChoiceProps) {
   }
   const { catalog } = voice;
   const chosen = agents.find(({ id }) => id === voice.preferences.agent);
-  const hasCommand = agents.some(({ kind }) => kind === "command");
+  const hasCommand = agents.some(({ kind }) => kind !== "endpoint");
   return (
     <div className="dt-voice-choice">
       <SelectField

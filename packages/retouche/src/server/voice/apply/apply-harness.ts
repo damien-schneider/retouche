@@ -8,6 +8,7 @@ import {
 } from "@agentclientprotocol/sdk";
 
 import type { AgentChoices, VoiceSession } from "../../../protocol";
+import type { ApplyEnding } from "../../../voice/apply/apply-wire";
 import { deferred } from "../../deferred";
 import type { RouteEnv } from "../../options";
 import { acpFailure } from "../agents/acp/acp-backend";
@@ -26,10 +27,9 @@ import {
 } from "../agents/acp/acp-session-config";
 import { openSession } from "../agents/acp/acp-turn";
 import type { FollowEvent } from "../follow/follow-feed";
-import { BEAT_MS } from "../follow/follow-files";
+import { BEAT_MS, removeFollower } from "../follow/follow-files";
 import {
   beat,
-  endCall,
   IDLE_LIMIT_MS,
   isRested,
   waitForEvent,
@@ -53,7 +53,7 @@ import { cardOf, closeCard, takeEditTurn } from "./apply-turn";
 
 const CANCEL_GRACE_MS = 2000;
 
-const STOPPED = "Stopped.";
+const STOPPED: ApplyEnding = { end: "stopped", reason: "Stopped." };
 
 export const ALREADY_RUNNING = "Edit mode already runs for this project.";
 
@@ -70,7 +70,7 @@ export interface HarnessRun {
   start: typeof startAgentProcess;
 }
 
-export type HarnessEnd = { kind: "busy" } | { kind: "ended"; reason: string };
+export type HarnessEnd = { kind: "busy" } | (ApplyEnding & { kind: "ended" });
 
 interface Running {
   approvals: Approvals;
@@ -81,7 +81,7 @@ interface Running {
   sessionId: string | null;
   /** Aborts on halt, so a wait for the next event ends at once. */
   halted: AbortController;
-  stopped: string | null;
+  stopped: ApplyEnding | null;
 }
 
 type TurnEvent = Exclude<FollowEvent, { kind: "ended" }>;
@@ -124,11 +124,11 @@ async function cancelTurn(
   }
 }
 
-function halt(running: Running, reason: string): void {
+function halt(running: Running, ending: ApplyEnding): void {
   if (running.stopped !== null) {
     return;
   }
-  running.stopped = reason;
+  running.stopped = ending;
   running.halted.abort();
   running.approvals.cancelAll();
   const { connection, sessionId } = running;
@@ -137,11 +137,15 @@ function halt(running: Running, reason: string): void {
   }
 }
 
-async function exitReason(
+function failed(reason: string): ApplyEnding {
+  return { end: "failed", reason };
+}
+
+async function exitEnding(
   launch: AcpLaunch,
   agentProcess: AgentProcess
-): Promise<string> {
-  return exitMessage(launch.name, await agentProcess.exit);
+): Promise<ApplyEnding> {
+  return failed(exitMessage(launch.name, await agentProcess.exit));
 }
 
 async function nextEvent(running: Running): Promise<Next> {
@@ -206,7 +210,7 @@ async function turnOn(
 async function serve(
   running: Running,
   setup: SessionSetup<"edits">
-): Promise<string> {
+): Promise<ApplyEnding> {
   const { agent } = running.connection;
   const { imagesInline, session } = await openSession(agent, setup);
   running.sessionId = session.sessionId;
@@ -218,14 +222,19 @@ async function serve(
     session,
   });
   if (prepared.kind === "unknown-mode") {
-    return unknownMode(running.launch.name, undefined, prepared.available);
+    return failed(
+      unknownMode(running.launch.name, undefined, prepared.available)
+    );
   }
   let ready = prepared;
   let isFirst = true;
   while (running.stopped === null) {
     const next = await nextEvent(running);
     if (next.kind === "rested") {
-      return `No voice session for ${IDLE_LIMIT_MS / 60_000} minutes.`;
+      return {
+        end: "rested",
+        reason: `No voice session for ${IDLE_LIMIT_MS / 60_000} minutes.`,
+      };
     }
     if (next.kind === "event") {
       const handed = { event: next.event, session: next.session };
@@ -244,7 +253,7 @@ async function serve(
 
 async function checkControls(
   running: Running,
-  onStop: (reason: string) => void
+  onStop: (ending: ApplyEnding) => void
 ): Promise<void> {
   if (await isStopAsked(running.harness.folder)) {
     onStop(STOPPED);
@@ -254,7 +263,7 @@ async function checkControls(
 
 function watchStop(
   running: Running,
-  onStop: (reason: string) => void
+  onStop: (ending: ApplyEnding) => void
 ): () => void {
   const { folder, signal } = running.harness;
   const onAbort = (): void => {
@@ -273,31 +282,33 @@ function watchStop(
   };
 }
 
-async function within(work: Promise<string>, ms: number): Promise<void> {
+async function within(work: Promise<unknown>, ms: number): Promise<void> {
   const { promise, resolve } = deferred<null>();
   const timer = setTimeout(resolve, ms, null);
   await Promise.race([work, promise]);
   clearTimeout(timer);
 }
 
-async function servedReason(
+async function servedEnding(
   running: Running,
   agentProcess: AgentProcess,
   setup: SessionSetup<"edits">
-): Promise<string> {
+): Promise<ApplyEnding> {
   try {
     return await serve(running, setup);
   } catch (error) {
-    return running.connection.signal.aborted
-      ? exitMessage(running.launch.name, await agentProcess.exit)
-      : acpFailure(running.launch, error).message;
+    return failed(
+      running.connection.signal.aborted
+        ? exitMessage(running.launch.name, await agentProcess.exit)
+        : acpFailure(running.launch, error).message
+    );
   }
 }
 
 async function runAgent(
   harness: HarnessRun,
   running: Omit<Running, "connection">
-): Promise<string> {
+): Promise<ApplyEnding> {
   const { run } = harness;
   const agentProcess = harness.start(running.launch, {
     env: harness.env,
@@ -312,21 +323,21 @@ async function runAgent(
     ...running,
     connection: setup.connect(agentProcess.stream),
   };
-  const stop = deferred<string>();
+  const stop = deferred<ApplyEnding>();
   const unwatch = watchStop(started, stop.resolve);
   try {
-    const served = servedReason(started, agentProcess, setup);
-    const reason = await Promise.race([
+    const served = servedEnding(started, agentProcess, setup);
+    const ending = await Promise.race([
       served,
       stop.promise,
-      exitReason(running.launch, agentProcess),
+      exitEnding(running.launch, agentProcess),
     ]);
-    halt(started, reason);
+    halt(started, ending);
     await within(served, CANCEL_GRACE_MS);
     started.connection.close();
     await agentProcess.stop();
     await served;
-    return reason;
+    return ending;
   } finally {
     unwatch();
   }
@@ -335,7 +346,7 @@ async function runAgent(
 async function runLocked(
   harness: HarnessRun,
   lock: ApplyLock
-): Promise<string> {
+): Promise<ApplyEnding> {
   const { folder, run } = harness;
   await clearControls(folder);
   const log = await openLog(folder, {
@@ -347,7 +358,7 @@ async function runLocked(
     void beatLock(folder, { ...lock, beatAt: harness.now() });
   }, BEAT_MS);
   try {
-    const reason = await runAgent(harness, {
+    const ending = await runAgent(harness, {
       approvals: createApprovals({ folder, log, runId: lock.startedAt }),
       harness,
       launch: launchOf(run),
@@ -356,12 +367,12 @@ async function runLocked(
       sessionId: null,
       stopped: null,
     });
-    log.write({ at: harness.now(), kind: "exited", reason });
-    return reason;
+    log.write({ ...ending, at: harness.now(), kind: "exited" });
+    return ending;
   } finally {
     clearInterval(beating);
     await log.flushed();
-    await endCall(folder, harness.now());
+    await removeFollower(folder);
   }
 }
 
@@ -383,7 +394,7 @@ export async function runHarness(harness: HarnessRun): Promise<HarnessEnd> {
     return { kind: "busy" };
   }
   try {
-    return { kind: "ended", reason: await runLocked(harness, lock) };
+    return { ...(await runLocked(harness, lock)), kind: "ended" };
   } finally {
     await releaseLock(folder, pid);
   }
