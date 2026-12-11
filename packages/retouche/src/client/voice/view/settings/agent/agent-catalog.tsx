@@ -1,13 +1,17 @@
-import { useId, useRef, useState } from "react";
+import { Popover } from "@base-ui/react/popover";
+import { use } from "react";
 
 import type { CatalogAgent } from "../../../../../protocol";
-import { glideIn } from "../../../../motion/height-glide";
-import { ChevronDownIcon } from "../../../../shell/icons";
+import { PlusIcon } from "../../../../shell/icons";
+import { PopupContainer } from "../../../../shell/portal/overlay-root";
 import { CopyButton } from "../../../feedback/feedback-card";
 import type { ReviewCopy } from "../../../feedback/use-review-copy";
 
 export const CATALOG_NAME = "Agents you can install";
 export const COPY_INSTALL_NAME = "Copy install command";
+
+const CATALOG_GAP = 6;
+const CATALOG_EDGE_MARGIN = 8;
 
 function InstallCommand({
   copier,
@@ -38,18 +42,17 @@ function InstallCommand({
     </span>
   );
 }
+
 function CatalogList({
   copier,
   entries,
-  id,
 }: {
   copier: ReviewCopy;
   entries: CatalogAgent[];
-  id: string;
 }) {
   return (
-    <div className="dt-voice-fold-body dt-voice-catalog" id={id}>
-      <p className="dt-voice-hint">Once installed, they show up here.</p>
+    <div className="dt-voice-catalog">
+      <p className="dt-voice-hint">Once installed, they show up in Agent.</p>
       <ul aria-label={CATALOG_NAME}>
         {entries.map((entry) => (
           <li key={entry.id}>
@@ -65,33 +68,38 @@ function CatalogList({
   );
 }
 
-export function CatalogFold({
+export function CatalogButton({
   copier,
   entries,
 }: {
   copier: ReviewCopy;
   entries: CatalogAgent[];
 }) {
-  const bodyId = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const container = use(PopupContainer);
   return (
-    <div className="dt-voice-fold" data-open={isOpen} ref={ref}>
-      <button
-        aria-controls={bodyId}
-        aria-expanded={isOpen}
-        className="dt-voice-link dt-voice-fold-toggle"
-        onClick={() => {
-          glideIn(ref, () => {
-            setIsOpen(!isOpen);
-          });
-        }}
+    <Popover.Root modal={false}>
+      <Popover.Trigger
+        aria-label={CATALOG_NAME}
+        className="dt-voice-catalog-button"
+        title={CATALOG_NAME}
         type="button"
       >
-        <span>{CATALOG_NAME}</span>
-        <ChevronDownIcon />
-      </button>
-      {isOpen && <CatalogList copier={copier} entries={entries} id={bodyId} />}
-    </div>
+        <PlusIcon />
+      </Popover.Trigger>
+      <Popover.Portal container={container}>
+        <Popover.Positioner
+          align="end"
+          collisionPadding={CATALOG_EDGE_MARGIN}
+          sideOffset={CATALOG_GAP}
+        >
+          <Popover.Popup
+            aria-label={CATALOG_NAME}
+            className="dt-popover dt-voice-catalog-popup"
+          >
+            <CatalogList copier={copier} entries={entries} />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

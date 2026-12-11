@@ -4,6 +4,7 @@ import { Conversation } from "./feedback/feedback-list";
 import { useReviewCopy } from "./feedback/use-review-copy";
 import { warmCapture } from "./record/screens/snapdom-capture";
 import { AnalysisLine } from "./view/analysis-line";
+import { counted } from "./view/counted";
 import { VoiceRecording } from "./view/live/voice-recording";
 import { CopyFeedback } from "./view/session-actions";
 import { showsStart, VoiceStart } from "./view/start/voice-start";
@@ -27,7 +28,7 @@ function news(voice: Voice): string {
     return "Writing feedback";
   }
   const count = session?.feedback.length ?? 0;
-  return count > 0 ? `${count} feedback ${count === 1 ? "item" : "items"}` : "";
+  return count > 0 ? counted(count, "feedback item") : "";
 }
 
 export function VoiceView({
@@ -46,7 +47,7 @@ export function VoiceView({
         {news(voice)}
       </p>
       {showsStart(voice) ? (
-        <VoiceStart voice={voice} />
+        <VoiceStart />
       ) : (
         <div className="dt-voice-session" ref={stickToBottom}>
           <Conversation

@@ -5,6 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { ListedAgent } from "../../../protocol";
 import { ProblemReason } from "../view/voice-problem";
 import {
+  holdMicrophone,
+  offerOnDevice,
+  plugMicrophones,
+  setMicPermission,
+} from "./testing/voice-browser";
+import { chooseHearing, clickStart } from "./testing/voice-listening";
+import {
   press,
   readyRoute,
   setUpVoicePage,
@@ -53,6 +60,48 @@ describe("before recording", () => {
     expect(voice()).toMatchObject({ phase: "idle", problem: "route-refused" });
     expect(screen.getByText(reason)).toBeTruthy();
     expect(screen.queryByText(/allowedHosts/)).toBeNull();
+  });
+});
+
+describe("what the browser already tells before recording", () => {
+  it("refuses to start while the browser blocks the microphone", async () => {
+    setMicPermission("denied");
+    showVoicePage();
+    await wait(0);
+    await clickStart();
+
+    expect(voice()).toMatchObject({ phase: "idle", problem: "mic-denied" });
+  });
+
+  it("starts as soon as the microphone is allowed again", async () => {
+    plugMicrophones(["MacBook Pro Microphone"], { isAllowed: true });
+    setMicPermission("denied");
+    showVoicePage();
+    await wait(0);
+    await press(() => {
+      setMicPermission("granted");
+    });
+    await clickStart();
+
+    expect(voice()).toMatchObject({ phase: "recording", problem: null });
+  });
+
+  it("refuses to start when the microphone is allowed but none is plugged in", async () => {
+    setMicPermission("granted");
+    showVoicePage();
+    await wait(0);
+    await clickStart();
+
+    expect(voice()).toMatchObject({ phase: "idle", problem: "mic-missing" });
+  });
+
+  it("refuses to listen on this device in a language it can't recognize", async () => {
+    offerOnDevice({ "en-US": "unavailable" });
+    await chooseHearing("device");
+    holdMicrophone();
+    await clickStart();
+
+    expect(voice()).toMatchObject({ phase: "idle", problem: "speech-pack" });
   });
 });
 

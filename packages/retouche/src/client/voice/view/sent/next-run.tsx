@@ -4,16 +4,11 @@ import type { VoiceAnalysisPreview } from "../../../../protocol";
 import { AlertIcon, RetryIcon } from "../../../shell/icons";
 import { PreviewText } from "../../follow/follow-tray";
 import type { Voice } from "../../voice";
+import { counted } from "../counted";
 import { RETRY_NAME } from "../voice-problem";
 import { type NextRunAnswer, useNextRun } from "./use-next-run";
 
 export const NEXT_RUN_NAME = "What the next run sends";
-
-const COUNT = new Intl.NumberFormat();
-
-function counted(count: number, noun: string): string {
-  return `${COUNT.format(count)} ${count === 1 ? noun : `${noun}s`}`;
-}
 
 function SentShot({
   id,
@@ -57,7 +52,7 @@ function SentPreview({
         <span>{counted(passages, "sentence")}</span>
         <span>{counted(moments, "element")}</span>
         <span>{counted(images.length, "screenshot")}</span>
-        <span>~{counted(textTokens, "token")} of text, estimated</span>
+        <span>~{counted(textTokens, "text token")}</span>
       </p>
       {images.length > 0 && (
         <ul className="dt-voice-sent-shots">

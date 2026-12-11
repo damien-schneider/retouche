@@ -1,16 +1,10 @@
 import type { Crumb } from "../../../panel/panel-head";
-import { EyeIcon, HistoryIcon, LinkIcon } from "../../../shell/icons";
+import { EyeIcon, HistoryIcon } from "../../../shell/icons";
 import type { VoiceSpot } from "../../../use-layer-navigation";
-import {
-  FOLLOW_GROUP_NAME,
-  FOLLOWING_NAME,
-  FollowTray,
-} from "../../follow/follow-tray";
 import { PHASE_TRAITS, type Voice } from "../../voice";
 import { dayAndTime, useNow } from "../history/time-ago";
 import { hasNextRun, NEXT_RUN_NAME, NextRunTray } from "../sent/next-run";
 import { NEW_SESSION_NAME } from "../session-actions";
-import { showsStart } from "../start/voice-start";
 import { HeadTool } from "./head-tool";
 
 export const SESSIONS_NAME = "Sessions";
@@ -58,7 +52,7 @@ export function VoiceHeadTools({
   if (spot !== "session") {
     return null;
   }
-  const { follow, followed, phase } = voice;
+  const { phase } = voice;
   return (
     <span className="dt-crumb-tools">
       {!PHASE_TRAITS[phase].isUnderway && (
@@ -74,17 +68,8 @@ export function VoiceHeadTools({
         </button>
       )}
       {hasNextRun(voice) && (
-        <HeadTool icon={<EyeIcon />} name={NEXT_RUN_NAME} status={null}>
+        <HeadTool icon={<EyeIcon />} name={NEXT_RUN_NAME}>
           <NextRunTray voice={voice} />
-        </HeadTool>
-      )}
-      {follow !== null && !showsStart(voice) && (
-        <HeadTool
-          icon={<LinkIcon />}
-          name={FOLLOW_GROUP_NAME}
-          status={followed.isFollowing ? FOLLOWING_NAME : null}
-        >
-          <FollowTray setup={follow} voice={voice} />
         </HeadTool>
       )}
     </span>

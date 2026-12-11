@@ -63,6 +63,11 @@ export type Hearing = (typeof HEARINGS)[number];
 
 export type SpeechHearing = (typeof SPEECH_HEARINGS)[number];
 
+// Browser and on-device speech need the spoken language up front; transcribers take none.
+export function needsLanguage(hearing: Hearing): boolean {
+  return hearing !== "transcriber";
+}
+
 export type VoiceProblem =
   | CaptureProblem
   | "route-missing"
@@ -161,6 +166,7 @@ export interface VoiceActions extends PanelActions {
   loadShot: (shotId: string) => Promise<string | null>;
   pause: () => void;
   preview: (images: number) => Promise<VoiceAnalysisPreview>;
+  restore: (feedbackId: string) => void;
   resume: () => void;
   retrySync: () => void;
   start: () => void;
@@ -186,6 +192,10 @@ export interface Voice extends VoiceListeningOffer {
   catalog: CatalogAgent[];
   downloads: ReadonlyMap<LocalModel, ModelDownload>;
   feed: VoiceFeed;
+  // The dev route has not answered yet, so the agents and transcribers on offer are unknown.
+  isChecking: boolean;
+  // `problem` is sure to fail a start or resume until it is fixed outside the recorder.
+  isBlocked: boolean;
   isOffered: boolean;
   follow: FollowSetup | null;
   followed: FollowView;

@@ -24,7 +24,6 @@ export class StreamSource implements SpeechSource {
   readonly #queue: PassageQueue;
   #tap: PcmTap | null = null;
   #live: LiveStream | null = null;
-  #language = "";
   #ending = "";
   #isRunning = false;
   #aborter = new AbortController();
@@ -55,15 +54,10 @@ export class StreamSource implements SpeechSource {
     });
   }
 
-  start(language: string): void {
-    this.#language = language;
+  start(): void {
     this.#isRunning = true;
     this.#queue.reset();
     void this.#listen();
-  }
-
-  setLanguage(language: string): void {
-    this.#language = language;
   }
 
   stop(): void {
@@ -133,7 +127,6 @@ export class StreamSource implements SpeechSource {
       opening: {
         action: "open",
         audio: tap.take(),
-        language: this.#language,
         phrases: [...this.#phrases.read()],
         sampleRate: tap.sampleRate,
         transcriber: this.#transcriber,

@@ -30,7 +30,7 @@ export async function postTranscript(
   if (!body.ok) {
     return body;
   }
-  const { audio, language, transcriber } = body.value;
+  const { audio, transcriber } = body.value;
   const usable = await usableTranscribers(setting);
   const chosen = usable.find(({ listed }) => listed.id === transcriber);
   if (chosen === undefined) {
@@ -44,7 +44,6 @@ export async function postTranscript(
     audio: clip.value,
     config: chosen.config,
     key: chosen.key,
-    language,
     signal: request.signal,
     timesWords: chosen.timesWords,
   });

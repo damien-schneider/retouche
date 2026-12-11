@@ -31,7 +31,7 @@ function MicLevel({
   if (test?.problem) {
     return (
       <p className="dt-voice-mic-level" role="alert">
-        {PROBLEM_HINTS[test.problem].text}
+        {PROBLEM_HINTS[test.problem]}
       </p>
     );
   }

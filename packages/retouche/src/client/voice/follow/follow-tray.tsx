@@ -1,12 +1,14 @@
-import { useId, useRef, useState } from "react";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { use, useId, useRef, useState } from "react";
 
 import type { FollowSetup } from "../../../protocol";
 import { followCommand, shellFollowPrompt } from "../../../voice/follow-prompt";
 import { glideIn } from "../../motion/height-glide";
-import { ChevronDownIcon } from "../../shell/icons";
+import { BoltIcon, ChevronDownIcon } from "../../shell/icons";
+import { PopupContainer } from "../../shell/portal/overlay-root";
 import { CopyButton } from "../feedback/feedback-card";
 import { type ReviewCopy, useReviewCopy } from "../feedback/use-review-copy";
-import { Choice, type ChoiceOption } from "../view/settings/choice";
+import { ChoiceName } from "../view/settings/choice";
 import type { Voice } from "../voice";
 import { FollowContext, useFollowContext } from "./follow-context";
 
@@ -16,14 +18,12 @@ export const FOLLOWING_NAME = "Agent following";
 export const WAITING_NAME = "Waiting for your agent";
 export const PREVIEW_NAME = "Preview";
 export const PROMPT_PREVIEW_NAME = "Prompt";
-export const FAST_GROUP_NAME = "Your agent gets";
-export const CARDS_NAME = "Cards";
 export const FAST_NAME = "Fast";
 
-const SPEEDS: ChoiceOption<boolean>[] = [
-  { label: CARDS_NAME, value: false },
-  { label: FAST_NAME, value: true },
-];
+const FAST_ABOUT =
+  "Off, your agent gets each card once it is written. On, it gets what you say as soon as you say it.";
+const FAST_TIP_GAP = 4;
+const FAST_TIP_EDGE_MARGIN = 8;
 
 export function PreviewText({ label, text }: { label: string; text: string }) {
   const id = useId();
@@ -68,15 +68,38 @@ function handingOut(copier: ReviewCopy, onCopied: () => void): ReviewCopy {
   };
 }
 
-function FastChoice({ voice }: { voice: Voice }) {
+function FastToggle({ voice }: { voice: Voice }) {
+  const { isFast } = voice.followed;
+  const tipId = useId();
+  const container = use(PopupContainer);
   return (
-    <Choice
-      about="Fast hands your agent what you say as soon as you say it, without waiting for the written card. Good for quick explorations."
-      name={FAST_GROUP_NAME}
-      onPick={voice.actions.setFollowFast}
-      options={SPEEDS}
-      value={voice.followed.isFast}
-    />
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        aria-describedby={tipId}
+        aria-pressed={isFast}
+        className="dt-voice-follow-fast"
+        closeOnClick={false}
+        onClick={() => {
+          voice.actions.setFollowFast(!isFast);
+        }}
+        type="button"
+      >
+        <BoltIcon />
+        <span>{FAST_NAME}</span>
+      </Tooltip.Trigger>
+      <Tooltip.Portal container={container} keepMounted>
+        <Tooltip.Positioner
+          align="end"
+          collisionPadding={FAST_TIP_EDGE_MARGIN}
+          side="bottom"
+          sideOffset={FAST_TIP_GAP}
+        >
+          <Tooltip.Popup className="dt-tip dt-info-tip" id={tipId}>
+            {FAST_ABOUT}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 
@@ -92,17 +115,12 @@ function FollowOffer({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
   const prompt = shellFollowPrompt(followCommand(setup), context);
   return (
     <div className="dt-voice-follow" ref={ref}>
-      <p className="dt-voice-follow-lead">
-        Paste the prompt once in your coding agent’s chat. It makes each change
-        while you talk, session after session.
-      </p>
-      <FollowContext context={context} setContext={setContext} />
-      <FastChoice voice={voice} />
       <div className="dt-voice-follow-offer">
         <CopyButton
           copier={copier}
           label={COPY_PROMPT_NAME}
           request={{ format: () => prompt, items: [], key: "follow-prompt" }}
+          variant="primary"
         />
         <PreviewToggle
           isPreviewed={isPreviewed}
@@ -121,7 +139,8 @@ function FollowOffer({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
         </p>
       )}
       {isPreviewed && (
-        <div id={previewId}>
+        <div className="dt-voice-follow-preview" id={previewId}>
+          <FollowContext context={context} setContext={setContext} />
           <PreviewText label={PROMPT_PREVIEW_NAME} text={prompt} />
         </div>
       )}
@@ -129,24 +148,15 @@ function FollowOffer({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
   );
 }
 
-export function FollowTray({
-  setup,
-  voice,
-}: {
-  setup: FollowSetup;
-  voice: Voice;
-}) {
+function FollowState({ setup, voice }: { setup: FollowSetup; voice: Voice }) {
   if (!voice.followed.isFollowing) {
     return <FollowOffer setup={setup} voice={voice} />;
   }
   return (
-    <div className="dt-voice-follow">
-      <p className="dt-voice-follow" data-state="following">
-        <span aria-hidden="true" className="dt-voice-follow-dot" />
-        {FOLLOWING_NAME}
-      </p>
-      <FastChoice voice={voice} />
-    </div>
+    <p className="dt-voice-follow" data-state="following">
+      <span aria-hidden="true" className="dt-voice-follow-dot" />
+      {FOLLOWING_NAME}
+    </p>
   );
 }
 
@@ -157,13 +167,30 @@ export function FollowSection({
   setup: FollowSetup;
   voice: Voice;
 }) {
-  const headingId = useId();
+  const nameId = useId();
+  const tipId = useId();
   return (
-    <section aria-labelledby={headingId} className="dt-voice-follow-section">
-      <h3 className="dt-head-tray-title" id={headingId}>
-        {FOLLOW_GROUP_NAME}
-      </h3>
-      <FollowTray setup={setup} voice={voice} />
-    </section>
+    <div
+      aria-describedby={tipId}
+      aria-labelledby={nameId}
+      className="dt-voice-choice dt-voice-follow-section"
+      role="group"
+    >
+      <span className="dt-voice-follow-head">
+        <ChoiceName
+          about={
+            <>
+              Paste the prompt once in your coding agent’s chat. It makes each
+              change while you talk, session after session.
+            </>
+          }
+          labelId={nameId}
+          name={FOLLOW_GROUP_NAME}
+          tipId={tipId}
+        />
+        <FastToggle voice={voice} />
+      </span>
+      <FollowState setup={setup} voice={voice} />
+    </div>
   );
 }

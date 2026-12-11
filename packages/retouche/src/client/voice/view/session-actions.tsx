@@ -41,6 +41,7 @@ export function CopyFeedback({
         items: left,
         key: session.id,
       }}
+      variant="primary"
     />
   );
 }

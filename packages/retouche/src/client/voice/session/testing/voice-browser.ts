@@ -29,6 +29,11 @@ interface FakeMicrophone {
 
 const SYSTEM_DEFAULT = "default";
 
+const micPermission = Object.assign<EventTarget, { state: PermissionState }>(
+  new EventTarget(),
+  { state: "prompt" }
+);
+
 const microphone = {
   devices: new Array<FakeMicrophone>(),
   isActivated: false,
@@ -151,6 +156,11 @@ export function withActivation(action: () => void): void {
   } finally {
     microphone.isActivated = false;
   }
+}
+
+export function setMicPermission(state: PermissionState): void {
+  micPermission.state = state;
+  micPermission.dispatchEvent(new Event("change"));
 }
 
 export function unplugMicrophone(): void {
@@ -318,6 +328,22 @@ export function browseWith(brands: readonly string[]): void {
   });
 }
 
+function fakeMicPermission(): void {
+  micPermission.state = "prompt";
+  Object.defineProperty(navigator, "permissions", {
+    configurable: true,
+    value: {
+      query: async ({ name }: PermissionDescriptor) => {
+        await Promise.resolve();
+        if (name !== "microphone") {
+          throw new TypeError(`No fake permission for ${name}`);
+        }
+        return micPermission;
+      },
+    },
+  });
+}
+
 export function fakeVoiceBrowser(): void {
   Reflect.deleteProperty(navigator, "userAgentData");
   microphone.isDenied = false;
@@ -329,6 +355,7 @@ export function fakeVoiceBrowser(): void {
   microphone.prompt = Promise.resolve(null);
   microphone.tracks = [];
   microphone.said = [];
+  fakeMicPermission();
   recognitions.length = 0;
   forgetRecorders();
   installs.length = 0;

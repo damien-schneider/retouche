@@ -57,6 +57,7 @@ import {
   dismissFeedback,
   recordShot,
   recordSpeech,
+  restoreFeedback,
 } from "./session-changes";
 import { SessionFiles, type SessionStore } from "./session-store";
 import { postKey } from "./transcribers/key-route";
@@ -103,6 +104,12 @@ export interface VoiceContext {
   voice: ResolvedVoiceOptions;
 }
 
+const CARD_CHANGES = {
+  dismiss: dismissFeedback,
+  restore: restoreFeedback,
+  undo: askUndo,
+} as const;
+
 async function postSession(
   store: SessionStore,
   request: Request
@@ -123,9 +130,7 @@ async function postSession(
     if (change.kind === "record") {
       return { ok: true, value: recordSpeech(session, change) };
     }
-    return change.kind === "dismiss"
-      ? dismissFeedback(session, change.feedbackId)
-      : askUndo(session, change.feedbackId);
+    return CARD_CHANGES[change.kind](session, change.feedbackId);
   });
 }
 

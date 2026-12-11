@@ -192,6 +192,30 @@ describe("voice analysis reruns", () => {
   });
 });
 
+describe("restoring a dismissed card", () => {
+  it("puts it back where it was, once", async () => {
+    const items = [
+      item({ title: "First" }),
+      item({ passages: ["P2"], title: "Second" }),
+    ];
+    const { handler } = handlerWith("claude", claudeReply({ items }));
+    const { id } = await recordedSession(handler);
+    const analyzed = await analyze(handler, id, "claude");
+    const feedbackId = analyzed.feedback[0]?.id ?? "";
+    const change = async (kind: "dismiss" | "restore") =>
+      await handler(routeRequest("/voice/session", { feedbackId, id, kind }));
+    await change("dismiss");
+    const restored = await sessionFrom(await change("restore"));
+    expect(restored.feedback.map(({ title }) => title)).toStrictEqual([
+      "First",
+      "Second",
+    ]);
+    expect(restored.dismissed).toStrictEqual([]);
+    const again = await sessionFrom(await change("restore"));
+    expect(again.feedback).toStrictEqual(restored.feedback);
+  });
+});
+
 const REDRAWN_PNG = Buffer.from([...PNG_BYTES, 3]);
 
 async function postFigure(

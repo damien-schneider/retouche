@@ -7,7 +7,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fakeVoice } from "../voice-fixture";
 import { VoiceStart } from "./voice-start";
 
 afterEach(cleanup);
@@ -30,7 +29,7 @@ function showStart(): StartScreen {
         });
       }}
     >
-      <VoiceStart voice={fakeVoice().voice} />
+      <VoiceStart />
     </div>
   );
   return { escapesPassedOn: () => escapes };

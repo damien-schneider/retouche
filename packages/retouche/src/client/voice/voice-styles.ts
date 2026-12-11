@@ -7,12 +7,16 @@ import { HISTORY_STYLES } from "./view/history/history-styles";
 import { LIVE_STYLES, RECORDING_MARK } from "./view/live/live-styles";
 import { RUN_STYLES } from "./view/run/run-styles";
 import { SENT_STYLES } from "./view/sent/sent-styles";
+import { MODEL_STYLES } from "./view/settings/agent/model/model-styles";
+import { NUMBER_FIELD_STYLES } from "./view/settings/number-field-styles";
 import { PICTURE_STYLES } from "./view/start/picture-styles";
 import { VIEW_STYLES } from "./view/view-styles";
 
 export const VOICE_STYLES = `
 ${LIVE_STYLES}
 ${VIEW_STYLES}
+${MODEL_STYLES}
+${NUMBER_FIELD_STYLES}
 ${PICTURE_STYLES}
 ${FEEDBACK_STYLES}
 ${RUN_STYLES}

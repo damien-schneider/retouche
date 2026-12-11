@@ -10,6 +10,11 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type ListedTranscriber, VOICE_MAX_IMAGES } from "../../../../protocol";
+import {
+  optionLabels,
+  pickedLabel,
+  pickOption,
+} from "../../../testing/select-field";
 import { localModel } from "../../session/testing/server/fake-model-route";
 import type { Voice, VoicePreferences } from "../../voice";
 import { VoiceHarness } from "../testing/voice-harness";
@@ -18,10 +23,12 @@ import {
   BROWSER_NAME,
   DEVICE_NAME,
   LISTENING_GROUP_NAME,
+  SPEECH_TO_TEXT_NAME,
 } from "./hearing-choice";
 import { MICROPHONE_NAME } from "./microphone/microphone-choice";
 import {
   ADD_KEY_NAME,
+  CONFIRM_FORGET_NAME,
   FORGET_KEY_NAME,
   KEY_NAME,
   PROVIDER_NAME,
@@ -77,10 +84,7 @@ function named(name: string): RegExp {
 }
 
 function listeningOptions(): string[] {
-  const listening = screen.getByRole("group", { name: LISTENING_GROUP_NAME });
-  return within(listening)
-    .getAllByRole("button")
-    .map((option) => option.textContent);
+  return optionLabels(SPEECH_TO_TEXT_NAME);
 }
 
 function enterKey(provider: string, key: string): void {
@@ -116,34 +120,26 @@ describe("how Retouche listens", () => {
     }
   });
 
-  it("saves the way of listening", () => {
+  it("saves the way of listening", async () => {
     const { actions, voice } = fakeVoice({ hearings: ["browser", "device"] });
     showListening(voice);
 
-    fireEvent.click(
-      within(
-        screen.getByRole("group", { name: LISTENING_GROUP_NAME })
-      ).getByRole("button", { name: named(DEVICE_NAME) })
-    );
+    await pickOption(SPEECH_TO_TEXT_NAME, DEVICE_NAME);
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ hearing: "device" });
   });
 
-  it("listens through a key found on the dev server only once it is picked", () => {
+  it("listens through a key found on the dev server only once it is picked", async () => {
     const { actions, voice } = fakeVoice({
       hearings: ["browser"],
       transcribers: [FROM_ENV],
     });
     showListening(voice);
-    const listening = screen.getByRole("group", { name: LISTENING_GROUP_NAME });
-    const openai = within(listening).getByRole("button", {
-      name: named("OpenAI"),
-    });
-    const wasPicked = openai.getAttribute("aria-pressed");
+    const pickedFirst = pickedLabel(SPEECH_TO_TEXT_NAME);
 
-    fireEvent.click(openai);
+    await pickOption(SPEECH_TO_TEXT_NAME, "OpenAI");
 
-    expect(wasPicked).toBe("false");
+    expect(pickedFirst).toBe(BROWSER_NAME);
     expect(actions.setPreferences).toHaveBeenCalledWith({
       hearing: "transcriber",
       transcriber: "openai",
@@ -177,7 +173,7 @@ describe("when Retouche asks how to listen", () => {
     showListening(voice);
 
     expect(
-      screen.queryByRole("group", { name: LISTENING_GROUP_NAME })
+      screen.queryByRole("combobox", { name: SPEECH_TO_TEXT_NAME })
     ).toBeNull();
   });
 });
@@ -215,7 +211,7 @@ describe("a speech-to-text key added from the start screen", () => {
     expect(screen.queryByRole("button", { name: ADD_KEY_NAME })).toBeNull();
   });
 
-  it("can be forgotten while listening through it, unlike a key the dev server holds", () => {
+  it("is forgotten on a second press while listening through it, unlike a key the dev server holds", () => {
     const { actions, voice } = fakeVoice({
       canAddKey: true,
       preferences: chosen({ hearing: "transcriber", transcriber: "groq" }),
@@ -224,6 +220,8 @@ describe("a speech-to-text key added from the start screen", () => {
     showListening(voice);
 
     fireEvent.click(screen.getByRole("button", { name: FORGET_KEY_NAME }));
+    expect(actions.forgetKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: CONFIRM_FORGET_NAME }));
     cleanup();
     const { voice: throughEnv } = fakeVoice({
       canAddKey: true,
@@ -274,11 +272,8 @@ describe("once a key is ready to listen through", () => {
     enterKey("Groq", "gsk-1");
 
     await waitFor(() => {
-      const listening = screen.getByRole("group", {
-        name: LISTENING_GROUP_NAME,
-      });
       expect(document.activeElement).toBe(
-        within(listening).getByRole("button", { name: named("Groq") })
+        screen.getByRole("combobox", { name: SPEECH_TO_TEXT_NAME })
       );
     });
   });

@@ -2,7 +2,7 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 import { morphFrom, morphTo } from "../../../motion/morph";
 import { CloseIcon } from "../../../shell/icons";
-import { dismissOnEscape } from "../../view/settings/info-tip";
+import { dismissOnEscape } from "../../../shell/info-tip";
 import type { FigurePlan, ShotSize } from "./figure-geometry";
 
 export const SHOT_NAME = "Screenshot";

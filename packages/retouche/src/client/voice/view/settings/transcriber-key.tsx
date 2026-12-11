@@ -6,11 +6,13 @@ import {
   type TranscriberProvider,
 } from "../../../../protocol";
 import { AlertIcon } from "../../../shell/icons";
+import { InfoTip } from "../../../shell/info-tip";
 import type { Voice } from "../../voice";
 import { Choice } from "./choice";
 
 export const ADD_KEY_NAME = "Add a speech-to-text key";
 export const FORGET_KEY_NAME = "Forget key";
+export const CONFIRM_FORGET_NAME = "Confirm forget";
 export const KEY_NAME = "API key";
 export const PROVIDER_NAME = "Provider";
 export const SAVE_KEY_NAME = "Save key";
@@ -65,7 +67,8 @@ export function KeyReason({ id, reason }: { id: string; reason: string }) {
 
 function KeyField({ isAsked, onType, provider, reason, value }: KeyFieldProps) {
   const keyId = useId();
-  const noteId = useId();
+  const tipId = useId();
+  const reasonId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (isAsked) {
@@ -75,9 +78,14 @@ function KeyField({ isAsked, onType, provider, reason, value }: KeyFieldProps) {
   return (
     <>
       <span className="dt-voice-field">
-        <label htmlFor={keyId}>{KEY_NAME}</label>
+        <span className="dt-voice-choice-head">
+          <label htmlFor={keyId}>{KEY_NAME}</label>
+          <InfoTip about={KEY_NAME} id={tipId}>
+            Kept on this computer for every project, never in the repo.
+          </InfoTip>
+        </span>
         <input
-          aria-describedby={noteId}
+          aria-describedby={reason === null ? tipId : `${reasonId} ${tipId}`}
           aria-invalid={reason !== null}
           autoComplete="off"
           className="dt-voice-key-input"
@@ -94,14 +102,13 @@ function KeyField({ isAsked, onType, provider, reason, value }: KeyFieldProps) {
         />
       </span>
       {reason === null ? (
-        <p className="dt-voice-hint" id={noteId}>
-          Kept on this computer for every project, never in the repo.{" "}
+        <p className="dt-voice-hint">
           <a href={KEY_PAGES[provider]} rel="noreferrer" target="_blank">
             Get a {TRANSCRIBER_PROVIDER_NAMES[provider]} key
           </a>
         </p>
       ) : (
-        <KeyReason id={noteId} reason={reason} />
+        <KeyReason id={reasonId} reason={reason} />
       )}
     </>
   );

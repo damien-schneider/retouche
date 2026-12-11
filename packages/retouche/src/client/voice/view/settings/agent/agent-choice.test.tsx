@@ -25,7 +25,7 @@ import type {
 } from "../../../../route/use-dev-route";
 import { captureClipboard } from "../../../../testing/layer-page";
 import {
-  optionLabels,
+  openOptions,
   pickedLabel,
   pickOption,
 } from "../../../../testing/select-field";
@@ -36,11 +36,11 @@ import {
   wait,
 } from "../../../session/testing/voice-page";
 import { useVoice } from "../../../use-voice";
-import { RERUN_WITH_NAME } from "../../analysis-line";
 import { START_NAME, STOP_NAME } from "../../composer/voice-composer";
 import { VoiceHarness } from "../../testing/voice-harness";
+import { SCREENSHOTS_NAME } from "../writing-options";
 import { CATALOG_NAME, COPY_INSTALL_NAME } from "./agent-catalog";
-import { AGENT_NAME } from "./agent-choice";
+import { AGENT_NAME, AGENT_SELECT_NAME } from "./agent-choice";
 
 const route = setUpVoicePage();
 
@@ -162,15 +162,6 @@ async function showPlace(
   await wait(50);
 }
 
-function pickAgent(name: string): void {
-  fireEvent.click(
-    within(screen.getByRole("group", { name: AGENT_NAME })).getByRole(
-      "button",
-      { name: new RegExp(`^${name}`, "u") }
-    )
-  );
-}
-
 async function recordAndStop(sentence: string): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: START_NAME }));
   await wait(50);
@@ -190,31 +181,41 @@ function sentSettings(): AgentChoices[] {
     .map(({ body }) => voiceAnalysisRequestSchema.parse(body).settings);
 }
 
-async function rerunWith(name: string): Promise<void> {
-  fireEvent.click(
-    screen.getByRole("button", {
-      expanded: false,
-      name: /^(?:Claude Code|Codex)/u,
-    })
-  );
-  await wait(50);
-  const group = screen.getByRole("group", { name: RERUN_WITH_NAME });
-  fireEvent.click(within(group).getByRole("button", { name }));
-  await wait(3000);
+// The effort sits under the model list, in the same popup.
+function effortSlider(): HTMLInputElement {
+  openOptions("Model");
+  return screen.getByRole<HTMLInputElement>("slider", { name: "Effort" });
+}
+
+function pickEffort(levels: string[], level: string): void {
+  fireEvent.change(effortSlider(), {
+    target: { value: String(levels.indexOf(level)) },
+  });
 }
 
 describe("an agent that offers settings", () => {
   it("shows the agent's own choices under Written by", async () => {
     await showPlace([CLAUDE, CODEX]);
 
-    expect(pickedLabel("Model")).toBe("Sonnet");
-    expect(optionLabels("Model")).toStrictEqual(["Sonnet", "Opus"]);
-    expect(screen.getByRole("combobox", { name: "Effort" })).toBeTruthy();
+    expect(pickedLabel("Model")).toBe("SonnetLow");
+    const list = openOptions("Model");
+    expect(within(list).getByRole("option", { name: "Sonnet" })).toBeTruthy();
+    expect(
+      within(list).getByRole("option", {
+        description: "Slower, sharper",
+        name: "Opus",
+      })
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("slider", { name: "Effort" })
+        .getAttribute("aria-valuetext")
+    ).toBe("Low");
   });
 
   it("shows another agent's choices once it is picked", async () => {
     await showPlace([CLAUDE, CODEX]);
-    pickAgent("Codex");
+    await pickOption(AGENT_SELECT_NAME, "Codex");
     await wait(50);
 
     expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
@@ -227,7 +228,7 @@ describe("an agent that offers settings", () => {
     cleanup();
     await showPlace([CLAUDE, CODEX]);
 
-    expect(pickedLabel("Model")).toBe("Opus");
+    expect(pickedLabel("Model")).toBe("OpusLow");
   });
 });
 
@@ -238,11 +239,9 @@ describe("picking another model", () => {
     await pickOption("Model", "Opus");
     await wait(50);
 
-    const effort = screen.getByRole<HTMLButtonElement>("combobox", {
-      name: "Effort",
-    });
+    const effort = effortSlider();
     expect(effort.disabled).toBeFalsy();
-    expect(optionLabels("Effort")).toStrictEqual(["Low", "High", "Max"]);
+    expect(effort.max).toBe("2");
   });
 
   it("keeps the model choosable when a model's settings can't be read", async () => {
@@ -261,10 +260,7 @@ describe("picking another model", () => {
       screen.getByRole<HTMLButtonElement>("combobox", { name: "Model" })
         .disabled
     ).toBeFalsy();
-    expect(
-      screen.getByRole<HTMLButtonElement>("combobox", { name: "Effort" })
-        .disabled
-    ).toBeTruthy();
+    expect(effortSlider().disabled).toBeTruthy();
   });
 });
 
@@ -276,12 +272,7 @@ describe("choices stored by an earlier version", () => {
     );
     await showPlace([CLAUDE, CODEX]);
 
-    expect(
-      within(screen.getByRole("group", { name: AGENT_NAME })).getByRole(
-        "button",
-        { pressed: true }
-      ).textContent
-    ).toMatch(/^Codex/u);
+    expect(pickedLabel(AGENT_SELECT_NAME)).toBe("Codex");
   });
 });
 
@@ -299,7 +290,7 @@ describe("running with the chosen settings", () => {
     await showPlace([CLAUDE, CODEX]);
     await pickOption("Model", "Opus");
     await wait(50);
-    await pickOption("Effort", "Max");
+    pickEffort(["Low", "High", "Max"], "Max");
     await recordAndStop("the title is too small");
 
     expect(sentSettings().at(-1)).toStrictEqual({
@@ -308,20 +299,21 @@ describe("running with the chosen settings", () => {
     });
   });
 
-  it("sends each agent's own values with a re-run", async () => {
+  it("keeps each agent's own values when switching back", async () => {
     await showPlace([CLAUDE, CODEX]);
-    pickAgent("Codex");
+    await pickOption(AGENT_SELECT_NAME, "Codex");
     await wait(50);
     await pickOption("Speed", "Fast");
-    pickAgent("Claude Code");
+    await pickOption(AGENT_SELECT_NAME, "Claude Code");
     await wait(50);
-    await pickOption("Effort", "High");
+    pickEffort(["Low", "High"], "High");
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    await wait(50);
+    await pickOption(AGENT_SELECT_NAME, "Codex");
+    await wait(50);
     await recordAndStop("the title is too small");
-    await rerunWith("Codex");
 
-    const sent = sentSettings();
-    expect(sent.at(0)).toStrictEqual({ thought_level: "high" });
-    expect(sent.at(-1)).toStrictEqual({ speed: "fast" });
+    expect(sentSettings().at(-1)).toStrictEqual({ speed: "fast" });
   });
 });
 
@@ -332,7 +324,7 @@ describe("an agent that can't list its settings", () => {
       message: "Codex needs you to sign in.",
     });
     await showPlace([CLAUDE, CODEX]);
-    pickAgent("Codex");
+    await pickOption(AGENT_SELECT_NAME, "Codex");
     await wait(50);
 
     expect(screen.getByText("Codex needs you to sign in.")).toBeTruthy();
@@ -345,7 +337,7 @@ describe("an agent that can't list its settings", () => {
       error: "Codex didn't start.",
       kind: "failed",
     });
-    pickAgent("Codex");
+    await pickOption(AGENT_SELECT_NAME, "Codex");
     await wait(50);
 
     expect(screen.getByText("Codex didn't start.")).toBeTruthy();
@@ -354,19 +346,23 @@ describe("an agent that can't list its settings", () => {
   it("says why when the dev server doesn't answer", async () => {
     await showPlace([CLAUDE, CODEX]);
     route.server().goDown();
-    pickAgent("Codex");
+    await pickOption(AGENT_SELECT_NAME, "Codex");
     await wait(50);
 
     expect(screen.getByText("Down.")).toBeTruthy();
-    expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
+    expect(pickedLabel(AGENT_SELECT_NAME)).toBe("Codex");
   });
 
   it("adds nothing when the agent has no choices", async () => {
     route.server().agentSettings.set("codex", { kind: "ready", settings: [] });
     await showPlace([CODEX]);
 
-    expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
-    expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+    expect(screen.getAllByRole("combobox")).toStrictEqual([
+      screen.getByRole("combobox", { name: AGENT_SELECT_NAME }),
+    ]);
+    expect(
+      screen.getByRole("textbox", { name: SCREENSHOTS_NAME })
+    ).toBeTruthy();
   });
 });
 

@@ -5,9 +5,10 @@ import type {
 } from "../../../../protocol";
 
 export interface LocalRecord {
-  dismissing: ReadonlySet<string>;
+  dismissing: ReadonlyMap<string, unknown>;
   moments: readonly VoiceMoment[];
   passages: readonly VoicePassage[];
+  restoring: ReadonlySet<string>;
 }
 
 export interface SessionDraft {
@@ -53,11 +54,19 @@ export function mergeSession(
   server: VoiceSession,
   local: LocalRecord
 ): VoiceSession {
-  const isDismissing = ({ id }: { id: string }) => local.dismissing.has(id);
+  const isRestoring = ({ id }: { id: string }) => local.restoring.has(id);
+  const isDismissing = (item: { id: string }) =>
+    local.dismissing.has(item.id) && !isRestoring(item);
   return {
     ...server,
-    dismissed: [...server.dismissed, ...server.feedback.filter(isDismissing)],
-    feedback: server.feedback.filter((item) => !isDismissing(item)),
+    dismissed: [
+      ...server.dismissed.filter((item) => !isRestoring(item)),
+      ...server.feedback.filter(isDismissing),
+    ],
+    feedback: [
+      ...server.feedback.filter((item) => !isDismissing(item)),
+      ...server.dismissed.filter(isRestoring),
+    ],
     moments: overlaid(server.moments, local.moments).toSorted(
       (first, second) => first.atMs - second.atMs
     ),

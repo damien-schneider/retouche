@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ListedAgent } from "../../../protocol";
 import { CONVERSATION_NAME } from "../feedback/feedback-list";
 import { VoiceView } from "../voice-view";
-import { RERUN_WITH_NAME, WRITE_NAME } from "./analysis-line";
+import { WRITE_NAME } from "./analysis-line";
 import { COPY_ALL_NAME } from "./session-actions";
 import { BACK_TO_START_NAME } from "./spots/voice-head";
 import { VoiceHarness } from "./testing/voice-harness";
@@ -29,7 +29,6 @@ const CLAUDE: ListedAgent = {
   name: "Claude Code",
   state: "ready",
 };
-const CODEX = { id: "codex", name: "Codex" };
 
 afterEach(cleanup);
 
@@ -101,35 +100,9 @@ describe("after recording", () => {
     expect(conversation.compareDocumentPosition(writerLine())).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
-    expect(screen.queryByText("claude-sonnet-5-5")).toBeNull();
+    expect(screen.queryByText("Claude Sonnet 5.5")).toBeNull();
     fireEvent.click(writerLine());
-    expect(screen.getByText("claude-sonnet-5-5")).toBeTruthy();
-  });
-});
-
-describe("the writer line after recording", () => {
-  it("keeps re-running folded under the writer line", () => {
-    const { actions, voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(screen.queryByRole("group", { name: RERUN_WITH_NAME })).toBeNull();
-    fireEvent.click(writerLine());
-    const rerun = screen.getByRole("group", { name: RERUN_WITH_NAME });
-    fireEvent.click(within(rerun).getByRole("button", { name: CLAUDE.name }));
-
-    expect(actions.analyze).toHaveBeenCalledOnce();
-  });
-
-  it("re-runs with another agent from the writer line", () => {
-    const { actions, voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    fireEvent.click(writerLine());
-    const rerun = screen.getByRole("group", { name: RERUN_WITH_NAME });
-    fireEvent.click(within(rerun).getByRole("button", { name: CODEX.name }));
-
-    expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "codex" });
-    expect(actions.analyze).toHaveBeenCalledOnce();
+    expect(screen.getByText("Claude Sonnet 5.5")).toBeTruthy();
   });
 });
 

@@ -98,7 +98,6 @@ function opening(transcriber: string, audio: string): VoiceStreamRequest {
   return {
     action: "open",
     audio,
-    language: "fr-FR",
     phrases: [],
     sampleRate: 16_000,
     transcriber,

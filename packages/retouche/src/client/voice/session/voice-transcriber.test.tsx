@@ -2,8 +2,6 @@ import "../../../instrument";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ENDPOINTS } from "../../../protocol";
-import { voiceTranscriptRequestSchema } from "../../../voice/transcription-wire";
 import { breakRecorders } from "./testing/fake-media-recorder";
 import {
   isMicrophoneOpen,
@@ -13,13 +11,7 @@ import {
   speakAt,
   stallAudio,
 } from "./testing/voice-browser";
-import {
-  chooseHearing,
-  clickStart,
-  passages,
-  speak,
-  startListening,
-} from "./testing/voice-listening";
+import { passages, speak, startListening } from "./testing/voice-listening";
 import {
   hover,
   press,
@@ -74,21 +66,6 @@ describe("through the configured transcriber", () => {
     ]);
     const [first, second] = voice().session?.passages ?? [];
     expect(first?.startMs).toBeLessThan(second?.startMs ?? 0);
-  });
-
-  it("tells the transcriber the language the developer chose", async () => {
-    await chooseHearing("transcriber", TRANSCRIBED);
-    await press(() => {
-      voice().actions.setPreferences({ language: "fr-FR" });
-    });
-    await clickStart();
-    await speak("le logo est flou");
-
-    const sent = route
-      .server()
-      .calls.filter(({ path }) => path === ENDPOINTS.voiceTranscript)
-      .map(({ body }) => voiceTranscriptRequestSchema.parse(body).language);
-    expect(sent).toStrictEqual(["fr"]);
   });
 });
 

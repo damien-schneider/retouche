@@ -1,21 +1,20 @@
 import { Popover } from "@base-ui/react/popover";
 import {
   type ReactNode,
+  type RefCallback,
   type RefObject,
   use,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
-import {
-  ChevronDownIcon,
-  SlidersIcon,
-  SparkIcon,
-  WaveIcon,
-} from "../../../../shell/icons";
+import { ChevronDownIcon, SparkIcon, WaveIcon } from "../../../../shell/icons";
 import { PopupContainer } from "../../../../shell/portal/overlay-root";
+import { FollowSection } from "../../../follow/follow-tray";
 import {
+  needsLanguage,
   PHASE_TRAITS,
   PROBLEM_CHOICES,
   type ProblemChoice,
@@ -27,37 +26,51 @@ import {
   ListeningOptions,
   listeningLabel,
 } from "../../settings/hearing-choice";
-import { VoiceOptions } from "../../settings/voice-options";
+import { LanguageSelect } from "../../settings/language-select";
 import { closesOnPressAway, movesFocusIn } from "../../tray-dismiss";
 
-export const SETTINGS_NAME = "Settings";
-
-const TRAY_IDS = ["listening", "settings", "writer"] as const;
+const TRAY_IDS = ["listening", "writer"] as const;
 
 export type TrayId = (typeof TRAY_IDS)[number];
 
 const TRAY_NAMES: Record<TrayId, string> = {
   listening: LISTENING_GROUP_NAME,
-  settings: SETTINGS_NAME,
   writer: AGENT_NAME,
 };
 
-const TRAY_ICONS: Record<Exclude<TrayId, "settings">, ReactNode> = {
+const TRAY_ICONS: Record<TrayId, ReactNode> = {
   listening: <WaveIcon />,
   writer: <SparkIcon />,
 };
 
 const CHOICE_TRAYS: Record<ProblemChoice, TrayId> = {
   hearing: "listening",
-  language: "settings",
+  language: "listening",
 };
 
-const TRAY_GAP = 8;
 const TRAY_EDGE_MARGIN = 8;
+const STAYS_ON_DOCK = { align: "none", side: "none" } as const;
 
 interface TrayState {
   isOpen: boolean;
   tray: TrayId;
+}
+
+// While it hears, the listening tray can only change the language, which a transcriber does not take.
+function listeningOffer(voice: Voice): "language" | "options" | null {
+  const { phase, preferences } = voice;
+  if (!PHASE_TRAITS[phase].isUnderway || phase === "paused") {
+    return "options";
+  }
+  return needsLanguage(preferences.hearing) ? "language" : null;
+}
+
+// Written by needs an agent to pick or a way for one to follow, and holds its place until the route says which.
+export function isOffered(tray: TrayId, voice: Voice): boolean {
+  const { agents, follow, isChecking } = voice;
+  return tray === "listening"
+    ? listeningOffer(voice) !== null
+    : isChecking || agents !== null || follow !== null;
 }
 
 export interface Trays {
@@ -68,13 +81,13 @@ export interface Trays {
   tray: TrayId;
 }
 
-export function useTrays(isLive: boolean): Trays {
+export function useTrays(voice: Voice): Trays {
   const [state, setState] = useState<TrayState>({
     isOpen: false,
-    tray: "settings",
+    tray: "listening",
   });
   const base = useId();
-  const isHidden = isLive && state.isOpen && state.tray !== "settings";
+  const isHidden = state.isOpen && !isOffered(state.tray, voice);
   if (isHidden) {
     setState({ ...state, isOpen: false });
   }
@@ -84,7 +97,6 @@ export function useTrays(isLive: boolean): Trays {
     },
     ids: {
       listening: `${base}listening`,
-      settings: `${base}settings`,
       writer: `${base}writer`,
     },
     isOpen: state.isOpen && !isHidden,
@@ -109,7 +121,7 @@ export function useRemedyTray(trays: Trays, voice: Voice): void {
   if (!hasRecordingHalted || choice === undefined) {
     return;
   }
-  trays.show(phase === "paused" ? "settings" : CHOICE_TRAYS[choice]);
+  trays.show(CHOICE_TRAYS[choice]);
 }
 
 function followsTrigger(trays: Trays) {
@@ -129,66 +141,52 @@ function writerLabel(voice: Voice): string {
   return chosen?.name ?? "No agent";
 }
 
-export function SettingsButton({ trays }: { trays: Trays }) {
-  return (
-    <Popover.Trigger
-      aria-label={SETTINGS_NAME}
-      className="icon-btn"
-      id={trays.ids.settings}
-      title={SETTINGS_NAME}
-      type="button"
-    >
-      <SlidersIcon />
-    </Popover.Trigger>
-  );
-}
-
-function TrayBody({
-  onPicked,
-  tray,
-  voice,
-}: {
-  onPicked: () => void;
-  tray: TrayId;
-  voice: Voice;
-}) {
-  if (tray === "listening") {
-    return <ListeningOptions onPicked={onPicked} voice={voice} />;
-  }
-  if (tray === "settings") {
+function TrayBody({ tray, voice }: { tray: TrayId; voice: Voice }) {
+  const { agents, follow } = voice;
+  if (tray === "writer") {
     return (
-      <div>
-        <VoiceOptions voice={voice} />
-      </div>
+      <>
+        {agents !== null && <AgentChoice agents={agents} voice={voice} />}
+        {follow !== null && <FollowSection setup={follow} voice={voice} />}
+      </>
     );
   }
-  return (
-    voice.agents !== null && <AgentChoice agents={voice.agents} voice={voice} />
+  return listeningOffer(voice) === "language" ? (
+    <LanguageSelect voice={voice} />
+  ) : (
+    <ListeningOptions voice={voice} />
   );
 }
 
+// Shows the tray's current choice. Until the route answers, it holds its place under its tray's name.
 export function TrayButton({
   id,
   trays,
   voice,
 }: {
-  id: Exclude<TrayId, "settings">;
+  id: TrayId;
   trays: Trays;
   voice: Voice;
 }) {
-  const isListening = id === "listening";
-  const label = isListening ? listeningLabel(voice) : writerLabel(voice);
+  const { isChecking } = voice;
+  const name = TRAY_NAMES[id];
+  const label = id === "listening" ? listeningLabel(voice) : writerLabel(voice);
   return (
     <Popover.Trigger
-      aria-label={`${TRAY_NAMES[id]}: ${label}`}
+      aria-busy={isChecking}
+      aria-label={isChecking ? name : `${name}: ${label}`}
       className="dt-voice-picker"
-      data-side={isListening ? "start" : "end"}
+      disabled={isChecking}
       id={trays.ids[id]}
-      title={TRAY_NAMES[id]}
+      title={name}
       type="button"
     >
       {TRAY_ICONS[id]}
-      <span className="dt-voice-picker-label">{label}</span>
+      <span
+        className={`dt-voice-picker-label${isChecking ? " dt-voice-shimmer" : ""}`}
+      >
+        {isChecking ? name : label}
+      </span>
       <ChevronDownIcon />
     </Popover.Trigger>
   );
@@ -196,10 +194,12 @@ export function TrayButton({
 
 function ComposerTray({
   anchor,
+  measures,
   trays,
   voice,
 }: {
   anchor: RefObject<HTMLDivElement | null>;
+  measures: RefCallback<HTMLDivElement>;
   trays: Trays;
   voice: Voice;
 }) {
@@ -208,21 +208,47 @@ function ComposerTray({
     <Popover.Portal container={container}>
       <Popover.Positioner
         anchor={anchor}
+        className="dt-voice-dock-reach"
+        collisionAvoidance={STAYS_ON_DOCK}
         collisionPadding={TRAY_EDGE_MARGIN}
+        ref={measures}
         side="top"
-        sideOffset={TRAY_GAP}
       >
         <Popover.Popup
           aria-label={TRAY_NAMES[trays.tray]}
-          className="dt-popover dt-voice-tray"
+          className="dt-voice-tray dt-voice-dock-tray"
           initialFocus={movesFocusIn}
           ref={closesOnPressAway({ anchor, layer: container, tray: trays })}
         >
-          <TrayBody onPicked={trays.close} tray={trays.tray} voice={voice} />
+          <TrayBody tray={trays.tray} voice={voice} />
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
   );
+}
+
+// The dock's top edge, notch and orb rise by the open tray's height, so the tray fills the dock up to its top edge.
+function useDockRise(
+  anchor: RefObject<HTMLDivElement | null>,
+  isOpen: boolean
+): RefCallback<HTMLDivElement> {
+  const [trayHeight, setTrayHeight] = useState(0);
+  const rise = isOpen ? trayHeight : 0;
+  useLayoutEffect(() => {
+    anchor.current?.style.setProperty("--dock-rise", `${rise}px`);
+  }, [anchor, rise]);
+  return (positioner) => {
+    if (!positioner || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      setTrayHeight(positioner.offsetHeight);
+    });
+    observer.observe(positioner);
+    return () => {
+      observer.disconnect();
+    };
+  };
 }
 
 export function ComposerTrays({
@@ -235,16 +261,26 @@ export function ComposerTrays({
   voice: Voice;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
+  const measures = useDockRise(anchor, trays.isOpen);
   return (
     <Popover.Root
       onOpenChange={followsTrigger(trays)}
       open={trays.isOpen}
       triggerId={trays.ids[trays.tray]}
     >
-      <div className="dt-voice-composer-controls" ref={anchor}>
+      <div
+        className="dt-voice-composer-controls"
+        data-tray-open={trays.isOpen}
+        ref={anchor}
+      >
         {children}
       </div>
-      <ComposerTray anchor={anchor} trays={trays} voice={voice} />
+      <ComposerTray
+        anchor={anchor}
+        measures={measures}
+        trays={trays}
+        voice={voice}
+      />
     </Popover.Root>
   );
 }

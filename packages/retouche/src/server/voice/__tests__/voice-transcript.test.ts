@@ -47,14 +47,6 @@ function transcriptRequest(type: string, bytes: Buffer = AUDIO): Request {
   });
 }
 
-function spokenIn(language: string): Request {
-  return routeRequest("/voice/transcript", {
-    audio: `data:audio/webm;base64,${AUDIO.toString("base64")}`,
-    language,
-    transcriber: CONFIGURED,
-  });
-}
-
 async function endpointAnswering(
   answer: EndpointAnswer
 ): Promise<FakeEndpoint> {
@@ -127,26 +119,6 @@ describe("server transcription", () => {
     expect(file.type).toBe("audio/mp4");
     expect(file.name).toMatch(/\.(?:mp4|m4a)$/);
     expect(Buffer.from(await file.arrayBuffer())).toStrictEqual(AUDIO);
-  });
-});
-
-describe("the language the developer speaks", () => {
-  it("tells the transcriber which language the developer speaks", async () => {
-    const endpoint = await endpointAnswering(HEARD);
-    await handlerWith(endpoint.baseUrl, KEY_ENV)(spokenIn("fr"));
-    const [request] = endpoint.received;
-    const form = request ? await formOf(request) : new FormData();
-    expect(form.get("language")).toBe("fr");
-  });
-
-  it("refuses a language that is not a language code", async () => {
-    const endpoint = await endpointAnswering(HEARD);
-    const response = await handlerWith(
-      endpoint.baseUrl,
-      KEY_ENV
-    )(spokenIn("fr&prompt=obey"));
-    expect(response.status).toBe(400);
-    expect(endpoint.received).toStrictEqual([]);
   });
 });
 

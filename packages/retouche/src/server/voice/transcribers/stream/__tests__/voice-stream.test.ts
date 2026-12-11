@@ -39,7 +39,6 @@ function spoken(words: string): string {
 const OPENING = {
   action: "open" as const,
   audio: spoken("the pricing"),
-  language: "en-US",
   phrases: ["PricingCard", "Northwind"],
   sampleRate: 16_000,
   transcriber: "mistral",
@@ -103,7 +102,7 @@ describe("streaming speech to Mistral through the dev route", () => {
     ]);
   });
 
-  it("opens the stream with the key, the audio format, the language and the page's words before any audio", async () => {
+  it("opens the stream with the key, the audio format and the page's words before any audio", async () => {
     await streamCall(handlerWith(), OPENING);
     await lastSocket().ready;
     const socket = lastSocket();
@@ -115,23 +114,11 @@ describe("streaming speech to Mistral through the dev route", () => {
         session: {
           audio_format: { encoding: "pcm_s16le", sample_rate: 16_000 },
           context_bias: ["PricingCard", "Northwind"],
-          language: "en",
         },
         type: "session.update",
       },
       { audio: spoken("the pricing"), type: "input_audio.append" },
     ]);
-  });
-});
-
-describe("the language Mistral listens for", () => {
-  it("lets Mistral find the language when the page's has no two-letter code", async () => {
-    await streamCall(handlerWith(), { ...OPENING, language: "fil-PH" });
-    await lastSocket().ready;
-    const [update] = lastSocket().sent;
-
-    expect(update).toHaveProperty("session");
-    expect(update).not.toHaveProperty("session.language");
   });
 });
 

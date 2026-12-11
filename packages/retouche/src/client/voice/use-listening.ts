@@ -8,6 +8,7 @@ import {
   recognitionClass,
 } from "./record/speech/speech-recognition";
 import {
+  type CaptureProblem,
   SPEECH_HEARINGS,
   type SpeechHearing,
   type VoiceListeningOffer,
@@ -22,6 +23,8 @@ interface DeviceCheck {
 type Listening = Pick<VoicePreferences, "hearing" | "transcriber">;
 
 interface ListeningChoice {
+  // The failure the chosen way of listening would meet, known before recording.
+  blocker: CaptureProblem | null;
   listening: Listening | null;
   offer: VoiceListeningOffer;
 }
@@ -80,6 +83,18 @@ function fallback(
     : { hearing: "transcriber", transcriber: chosenHere.id };
 }
 
+function blockerOf(
+  listening: Listening | null,
+  device: DeviceAvailability | null
+): CaptureProblem | null {
+  if (listening === null) {
+    return "unsupported";
+  }
+  const isDeviceLacking =
+    listening.hearing === "device" && device === "unavailable";
+  return isDeviceLacking ? "speech-pack" : null;
+}
+
 export function useListening(options: {
   isShown: boolean;
   status: RouteStatus | null;
@@ -112,6 +127,7 @@ export function useListening(options: {
     (each) => offered[each] || (each === listening?.hearing && possible[each])
   );
   return {
+    blocker: blockerOf(listening, device),
     listening,
     offer: { canAddKey: canRecord && status !== null, hearings, transcribers },
   };

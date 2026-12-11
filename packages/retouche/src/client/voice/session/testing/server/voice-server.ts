@@ -128,7 +128,12 @@ function analysisRoute(server: ServerState, call: RouteCall): Response {
       { agent: agentOf(request.agent), images: request.images },
       server.analysisError
     );
-    const next = { ...session, analysis, feedback };
+    const dismissed = new Set(session.dismissed.map(({ id }) => id));
+    const next = {
+      ...session,
+      analysis,
+      feedback: feedback.filter(({ id }) => !dismissed.has(id)),
+    };
     server.sessions.set(request.session, next);
     return next;
   });

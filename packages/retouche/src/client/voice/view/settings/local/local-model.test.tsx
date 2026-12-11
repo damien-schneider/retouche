@@ -9,14 +9,21 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { LocalModel } from "../../../../../protocol";
 import {
+  openOptions,
+  pickedLabel,
+  pickOption,
+} from "../../../../testing/select-field";
+import {
   LOCAL_FOLDER,
   localModel,
 } from "../../../session/testing/server/fake-model-route";
 import type { ModelDownload, Voice } from "../../../voice";
 import { VoiceHarness } from "../../testing/voice-harness";
 import { fakeVoice } from "../../voice-fixture";
-import { LISTENING_GROUP_NAME } from "../hearing-choice";
-import { LOCAL_MODELS_NAME } from "./local-model";
+import { LISTENING_GROUP_NAME, SPEECH_TO_TEXT_NAME } from "../hearing-choice";
+import { CANCEL_DOWNLOAD_NAME, CONFIRM_DELETE_NAME } from "./local-model";
+
+const DELETE_NAME = "Delete Local small";
 
 afterEach(cleanup);
 
@@ -30,19 +37,7 @@ function showListening(voice: Voice): void {
 }
 
 function line(name: string): HTMLElement {
-  return within(
-    screen.getByRole("group", { name: LOCAL_MODELS_NAME })
-  ).getByRole("group", { name });
-}
-
-function row(name: string): HTMLElement {
-  return within(line(name)).getByRole("button", {
-    name: new RegExp(`^${name}`, "u"),
-  });
-}
-
-function action(model: string, name: string): HTMLElement {
-  return within(line(model)).getByRole("button", { name });
+  return screen.getByRole("group", { name });
 }
 
 function downloading(
@@ -52,40 +47,50 @@ function downloading(
   return new Map([[model, download]]);
 }
 
-describe("local models in the Listening picker", () => {
-  it("sit apart from the other ways to listen, saying where they are kept", () => {
+// A full press, so the option around a button would pick its model if the press reached it.
+function pressInList(button: HTMLElement): void {
+  fireEvent.pointerDown(button);
+  fireEvent.mouseUp(button);
+  fireEvent.click(button);
+}
+
+describe("local models among the ways to listen", () => {
+  it("are offered with their download size, saying where they are kept", () => {
     const { voice } = fakeVoice({ transcribers: [localModel("local-small")] });
     showListening(voice);
 
-    expect(
-      within(
-        screen.getByRole("group", { name: LISTENING_GROUP_NAME })
-      ).queryByRole("button", { name: /^Local small/u })
-    ).toBeNull();
-    expect(screen.getByText(/^Audio stays on this computer/u).textContent).toBe(
-      `Audio stays on this computer. Each model downloads once to ${LOCAL_FOLDER}, for every project.`
+    const select = screen.getByRole("combobox", { name: SPEECH_TO_TEXT_NAME });
+    const tipId = select.getAttribute("aria-describedby") ?? "";
+    const tip = screen
+      .getAllByRole("tooltip", { hidden: true })
+      .find(({ id }) => id === tipId);
+    expect(tip?.textContent).toBe(
+      `Local models keep the audio on this computer. Each downloads once to ${LOCAL_FOLDER}, for every project.`
     );
+    expect(
+      within(openOptions(SPEECH_TO_TEXT_NAME)).getByRole("option", {
+        description: "Nemotron 3.5 · 486\u00A0MB download",
+        name: "Local small",
+      })
+    ).toBeTruthy();
   });
 
-  it("downloads only from its Download button, never by being picked", () => {
+  it("download when picked, and listen once ready rather than at once", async () => {
     const { actions, voice } = fakeVoice({
       transcribers: [localModel("local-small")],
     });
     showListening(voice);
 
-    fireEvent.click(row("Local small"));
-    const pickedFirst = actions.downloadModel.mock.calls.length;
-    fireEvent.click(action("Local small", "Download 486 MB"));
+    await pickOption(SPEECH_TO_TEXT_NAME, "Local small");
 
-    expect(row("Local small").hasAttribute("disabled")).toBeTruthy();
-    expect(pickedFirst).toBe(0);
     expect(actions.downloadModel).toHaveBeenCalledWith("local-small");
     expect(actions.setPreferences).not.toHaveBeenCalled();
+    expect(pickedLabel(SPEECH_TO_TEXT_NAME)).toBe("Browser");
   });
 });
 
-describe("a local model downloading in the Listening picker", () => {
-  it("shows how far it is on its row, with a way to stop it", () => {
+describe("a local model downloading", () => {
+  it("shows how far it is under the select, with a way to stop it", () => {
     const { actions, voice } = fakeVoice({
       downloads: downloading("local-small", {
         kind: "downloading",
@@ -96,20 +101,33 @@ describe("a local model downloading in the Listening picker", () => {
     });
     showListening(voice);
 
-    fireEvent.click(action("Local small", "Cancel"));
+    fireEvent.click(
+      within(line("Local small")).getByRole("button", {
+        name: CANCEL_DOWNLOAD_NAME,
+      })
+    );
 
-    expect(row("Local small").textContent).toBe(
-      "Local smallDownloading · 122 MB of 486 MB"
+    expect(line("Local small").textContent).toBe(
+      "Local smallDownloading · 122\u00A0MB of 486\u00A0MBCancel"
     );
     expect(
-      within(row("Local small"))
+      within(line("Local small"))
         .getByRole("progressbar")
         .getAttribute("aria-valuenow")
     ).toBe("25");
-    expect(
-      within(line("Local small")).queryByRole("button", { name: /^Download/u })
-    ).toBeNull();
     expect(actions.cancelModel).toHaveBeenCalledWith("local-small");
+  });
+
+  it("cannot be picked again while it downloads", () => {
+    const { voice } = fakeVoice({
+      transcribers: [localModel("local-small", "downloading")],
+    });
+    showListening(voice);
+
+    const local = within(openOptions(SPEECH_TO_TEXT_NAME)).getByRole("option", {
+      name: "Local small",
+    });
+    expect(local.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says it is starting before the first bytes arrive", () => {
@@ -118,8 +136,8 @@ describe("a local model downloading in the Listening picker", () => {
     });
     showListening(voice);
 
-    expect(row("Local small").textContent).toBe(
-      "Local smallStarting the download…"
+    expect(line("Local small").textContent).toBe(
+      "Local smallStarting the download…Cancel"
     );
   });
 });
@@ -133,54 +151,66 @@ describe("a local model whose download failed", () => {
     });
     showListening(voice);
 
-    fireEvent.click(action("Local small", "Download 486 MB"));
+    fireEvent.click(
+      within(line("Local small")).getByRole("button", {
+        name: "Download 486\u00A0MB",
+      })
+    );
 
-    expect(row("Local small").textContent).toBe(`Local small${error}`);
+    expect(line("Local small").textContent).toContain(error);
     expect(actions.downloadModel).toHaveBeenCalledWith("local-small");
   });
 });
 
 describe("a downloaded local model", () => {
-  it("listens through it when picked", () => {
+  it("listens through it when picked", async () => {
     const { actions, voice } = fakeVoice({
       transcribers: [localModel("local-small", "ready")],
     });
     showListening(voice);
-    const hint = row("Local small").textContent;
 
-    fireEvent.click(row("Local small"));
+    await pickOption(SPEECH_TO_TEXT_NAME, "Local small");
 
-    expect(hint).toBe("Local smallNemotron 3.5");
+    expect(actions.downloadModel).not.toHaveBeenCalled();
     expect(actions.setPreferences).toHaveBeenCalledWith({
       hearing: "transcriber",
       transcriber: "local-small",
     });
   });
 
-  it("deletes it on a second press, chosen or not", () => {
+  it("is deleted from the list on a second press, without being picked", () => {
     const { actions, voice } = fakeVoice({
       transcribers: [localModel("local-small", "ready")],
     });
     showListening(voice);
+    const list = openOptions(SPEECH_TO_TEXT_NAME);
 
-    fireEvent.click(action("Local small", "Delete Local small"));
+    pressInList(within(list).getByRole("button", { name: DELETE_NAME }));
     const deletedFirst = actions.deleteModel.mock.calls.length;
-    fireEvent.click(action("Local small", "Confirm delete"));
+    pressInList(
+      within(list).getByRole("button", { name: CONFIRM_DELETE_NAME })
+    );
 
     expect(deletedFirst).toBe(0);
     expect(actions.deleteModel).toHaveBeenCalledWith("local-small");
+    expect(actions.setPreferences).not.toHaveBeenCalled();
   });
 
-  it("keeps it when focus leaves before the second press", () => {
+  it("is kept when focus leaves before the second press", () => {
     const { actions, voice } = fakeVoice({
       transcribers: [localModel("local-small", "ready")],
     });
     showListening(voice);
+    const list = openOptions(SPEECH_TO_TEXT_NAME);
 
-    fireEvent.click(action("Local small", "Delete Local small"));
-    fireEvent.blur(action("Local small", "Confirm delete"));
+    pressInList(within(list).getByRole("button", { name: DELETE_NAME }));
+    fireEvent.blur(
+      within(list).getByRole("button", { name: CONFIRM_DELETE_NAME })
+    );
 
-    expect(action("Local small", "Delete Local small")).toBeTruthy();
+    expect(
+      within(list).getByRole("button", { name: DELETE_NAME })
+    ).toBeTruthy();
     expect(actions.deleteModel).not.toHaveBeenCalled();
   });
 });

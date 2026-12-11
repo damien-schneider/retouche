@@ -52,7 +52,10 @@ describe("the recorder before recording", () => {
   });
 
   it("says why it can't start and stays off", () => {
-    const { actions, voice } = fakeVoice({ problem: "route-missing" });
+    const { actions, voice } = fakeVoice({
+      isBlocked: true,
+      problem: "route-missing",
+    });
     render(<VoiceComposer voice={voice} />);
 
     fireEvent.click(

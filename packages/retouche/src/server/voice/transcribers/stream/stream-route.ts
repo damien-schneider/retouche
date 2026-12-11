@@ -67,12 +67,12 @@ async function openStream(
   if (Socket === null) {
     return failure("Streaming speech needs Node 22 or later.", 501);
   }
-  const { language, phrases, sampleRate } = opening;
+  const { phrases, sampleRate } = opening;
   try {
     const stream = new MistralStream({
       config: chosen.config,
       key,
-      settings: { language, phrases, sampleRate },
+      settings: { phrases, sampleRate },
       Socket,
     });
     return { ok: true, value: stream };

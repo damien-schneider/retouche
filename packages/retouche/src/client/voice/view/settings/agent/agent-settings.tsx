@@ -1,4 +1,8 @@
-import type { AgentChoices, ListedAgent } from "../../../../../protocol";
+import type {
+  AgentChoices,
+  AgentSettingCategory,
+  ListedAgent,
+} from "../../../../../protocol";
 import {
   type AgentSetting,
   pickedOption,
@@ -6,35 +10,30 @@ import {
 import { AlertIcon } from "../../../../shell/icons";
 import type { Voice } from "../../../voice";
 import { SelectField } from "../choice";
+import { ModelField } from "./model/model-field";
 import { useAgentSettings } from "./use-agent-settings";
 
+type OnPick = (category: AgentSettingCategory, value: string) => void;
+
 function SettingSelect({
-  agent,
+  choices,
   isSettled,
+  onPick,
   setting,
-  voice,
 }: {
-  agent: string;
+  choices: AgentChoices;
   isSettled: boolean;
+  onPick: OnPick;
   setting: AgentSetting;
-  voice: Voice;
 }) {
-  const all = voice.preferences.agentSettings;
-  const choices: AgentChoices = all[agent] ?? {};
   const picked = pickedOption(setting, choices);
-  const waitsForModel = !isSettled && setting.category !== "model";
   return (
     <SelectField
       about={picked?.description ?? null}
-      isDisabled={waitsForModel}
+      isDisabled={!isSettled}
       name={setting.name}
       onPick={(value) => {
-        voice.actions.setPreferences({
-          agentSettings: {
-            ...all,
-            [agent]: { ...choices, [setting.category]: value },
-          },
-        });
+        onPick(setting.category, value);
       }}
       options={setting.options.map(({ name, value }) => ({
         label: name,
@@ -54,6 +53,51 @@ function Reason({ text }: { text: string }) {
   );
 }
 
+function SettingFields({
+  agentId,
+  choices,
+  fields,
+  isSettled,
+  onPick,
+}: {
+  agentId: string;
+  choices: AgentChoices;
+  fields: AgentSetting[];
+  isSettled: boolean;
+  onPick: OnPick;
+}) {
+  const model = fields.find(({ category }) => category === "model");
+  const thinking = fields.find(({ category }) => category === "thought_level");
+  // Without a model, the thinking level keeps a select of its own.
+  const rest = fields.filter(
+    (setting) =>
+      setting !== model && (model === undefined || setting !== thinking)
+  );
+  return (
+    <>
+      {model !== undefined && (
+        <ModelField
+          agentId={agentId}
+          choices={choices}
+          isSettled={isSettled}
+          model={model}
+          onPick={onPick}
+          thinking={thinking}
+        />
+      )}
+      {rest.map((setting) => (
+        <SettingSelect
+          choices={choices}
+          isSettled={isSettled}
+          key={setting.id}
+          onPick={onPick}
+          setting={setting}
+        />
+      ))}
+    </>
+  );
+}
+
 export function AgentSettingFields({
   agent,
   voice,
@@ -61,8 +105,12 @@ export function AgentSettingFields({
   agent: ListedAgent;
   voice: Voice;
 }) {
-  const model = voice.preferences.agentSettings[agent.id]?.model;
-  const { fields, isSettled, problem } = useAgentSettings(agent.id, model);
+  const all = voice.preferences.agentSettings;
+  const choices: AgentChoices = all[agent.id] ?? {};
+  const { fields, isSettled, problem } = useAgentSettings(
+    agent.id,
+    choices.model
+  );
   if (fields === null && problem === null) {
     return (
       <p className="dt-voice-note dt-voice-agent-pending">
@@ -72,15 +120,22 @@ export function AgentSettingFields({
   }
   return (
     <>
-      {fields?.map((setting) => (
-        <SettingSelect
-          agent={agent.id}
+      {fields !== null && (
+        <SettingFields
+          agentId={agent.id}
+          choices={choices}
+          fields={fields}
           isSettled={isSettled}
-          key={setting.id}
-          setting={setting}
-          voice={voice}
+          onPick={(category, value) => {
+            voice.actions.setPreferences({
+              agentSettings: {
+                ...all,
+                [agent.id]: { ...choices, [category]: value },
+              },
+            });
+          }}
         />
-      ))}
+      )}
       {problem !== null && <Reason text={problem} />}
     </>
   );

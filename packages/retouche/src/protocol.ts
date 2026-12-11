@@ -331,7 +331,7 @@ export const voiceSessionRequestSchema = z.discriminatedUnion("kind", [
   z.object({
     feedbackId: voiceIdSchema,
     id: voiceIdSchema,
-    kind: z.literal(["dismiss", "undo"]),
+    kind: z.literal(["dismiss", "restore", "undo"]),
   }),
 ]);
 

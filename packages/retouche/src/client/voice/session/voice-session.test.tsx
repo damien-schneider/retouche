@@ -214,7 +214,7 @@ describe("closing the overlay mid-review", () => {
   });
 });
 
-describe("feedback cards", () => {
+describe("dismissed cards", () => {
   it("drops a dismissed card right away and remembers it", async () => {
     await record("the button label is vague");
     await stop();
@@ -228,6 +228,45 @@ describe("feedback cards", () => {
     expect(route.server().sessions.get("session-1")?.dismissed).toHaveLength(1);
   });
 
+  it("brings a dismissed card back, even before its dismissal is saved", async () => {
+    await record("the button label is vague");
+    await stop();
+    const [card] = voice().session?.feedback ?? [];
+    const id = card?.id ?? "";
+    await press(() => {
+      voice().actions.dismiss(id);
+      voice().actions.restore(id);
+    });
+    await wait(50);
+
+    expect(voice().session?.feedback).toStrictEqual([card]);
+    expect(voice().session?.dismissed).toStrictEqual([]);
+    const saved = route.server().sessions.get("session-1");
+    expect(saved?.feedback.map((item) => item.id)).toStrictEqual([id]);
+    expect(saved?.dismissed).toStrictEqual([]);
+  });
+
+  it("keeps a card dismissed when a run lands after it", async () => {
+    await record("the button label is vague");
+    await stop();
+    const [card] = voice().session?.feedback ?? [];
+    const release = route.server().holdAnalysis();
+    await press(() => {
+      voice().actions.analyze();
+    });
+    await press(() => {
+      voice().actions.dismiss(card?.id ?? "");
+    });
+    release();
+    await wait(100);
+
+    expect(analysisRuns()).toBe(2);
+    expect(voice().session?.feedback).toStrictEqual([]);
+    expect(voice().session?.dismissed).toStrictEqual([card]);
+  });
+});
+
+describe("feedback cards", () => {
   it("stores an annotated figure for a card", async () => {
     await record("the price is misaligned");
     await stop();

@@ -32,6 +32,7 @@ import {
 import type { SyncState, VoiceState } from "./session/voice-store";
 import { useListening } from "./use-listening";
 import { useListeningActions, useWarmModel } from "./use-listening-actions";
+import { useMicBlocker } from "./use-mic-blocker";
 import {
   HEARINGS,
   type Voice,
@@ -90,22 +91,24 @@ const SYNC_PROBLEMS: Record<SyncState, VoiceProblem | null> = {
   unsaved: "save-failed",
 };
 
+// What fails a start for sure: the route before the listening, the listening before the microphone.
 function blockerOf(
-  isSupported: boolean,
-  route: DevRouteState
+  route: DevRouteState,
+  listening: VoiceProblem | null,
+  mic: VoiceProblem | null
 ): VoiceProblem | null {
-  const routeProblem = ROUTE_PROBLEMS[route.kind];
-  if (routeProblem !== undefined) {
-    return routeProblem;
-  }
-  return isSupported ? null : "unsupported";
+  return ROUTE_PROBLEMS[route.kind] ?? listening ?? mic;
 }
 
 function useVoicePreferences(route: DevRouteState, isShown: boolean) {
   const [stored, setStored] = useStoredPreference(VOICE_PREFERENCES);
   const status = route.kind === "ready" ? route.status : null;
   const agents = status?.agents ?? null;
-  const { listening, offer } = useListening({ isShown, status, stored });
+  const { blocker, listening, offer } = useListening({
+    isShown,
+    status,
+    stored,
+  });
   const agent =
     agents?.find(({ id }) => id === stored.agent) ??
     agents?.find(({ state }) => state !== "signed-out") ??
@@ -113,7 +116,7 @@ function useVoicePreferences(route: DevRouteState, isShown: boolean) {
     null;
   return {
     agents,
-    isSupported: listening !== null,
+    listeningBlocker: blocker,
     offer,
     preferences: { ...stored, ...listening, agent: agent?.id ?? null },
     setStored,
@@ -306,10 +309,22 @@ function useRouteFollow(
 
 function routeFields(
   route: DevRouteState
-): Pick<Voice, "catalog" | "routeError"> {
+): Pick<Voice, "catalog" | "isChecking" | "routeError"> {
   return {
     catalog: route.kind === "ready" ? route.status.catalog : NO_CATALOG,
+    isChecking: route.kind === "checking",
     routeError: route.kind === "refused" ? route.message : null,
+  };
+}
+
+function problemFields(
+  blocker: VoiceProblem | null,
+  state: VoiceState
+): Pick<Voice, "isBlocked" | "problem"> {
+  const { capture, sync } = state;
+  return {
+    isBlocked: blocker !== null,
+    problem: blocker ?? capture.problem ?? SYNC_PROBLEMS[sync],
   };
 }
 
@@ -321,12 +336,12 @@ export function useVoice(options: {
   route: DevRouteState;
 }): Voice {
   const { components, isOffered, isShown, refreshRoute, route } = options;
-  const { agents, isSupported, offer, preferences, setStored } =
+  const { agents, listeningBlocker, offer, preferences, setStored } =
     useVoicePreferences(route, isShown);
   const settings = { agents: agents ?? NO_AGENTS, components, preferences };
   const { controller, sessionActions, state } = useVoiceController(settings);
   useNewSessionOnReturn(controller, isShown, sessionActions.newSession);
-  const blocker = blockerOf(isSupported, route);
+  const blocker = blockerOf(route, listeningBlocker, useMicBlocker(isShown));
   useControllerLifecycle(controller, settings, route);
   const setPreferences = (next: Partial<VoicePreferences>) => {
     controller.setPreferences(next);
@@ -359,7 +374,7 @@ export function useVoice(options: {
     followed: routeFollow.followed,
     phase: state.capture.phase,
     preferences,
-    problem: blocker ?? state.capture.problem ?? SYNC_PROBLEMS[state.sync],
+    ...problemFields(blocker, state),
     run: controller.run,
   };
 }

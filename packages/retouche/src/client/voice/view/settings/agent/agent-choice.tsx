@@ -4,16 +4,15 @@ import { BUILT_IN_AGENTS, type ListedAgent } from "../../../../../protocol";
 import { AlertIcon } from "../../../../shell/icons";
 import { useReviewCopy } from "../../../feedback/use-review-copy";
 import type { Voice } from "../../../voice";
-import { OptionRows } from "../choice";
-import { CatalogFold } from "./agent-catalog";
+import { SelectField, type SelectOption } from "../choice";
+import { WritingOptions } from "../writing-options";
+import { CatalogButton } from "./agent-catalog";
 import { AgentSettingFields } from "./agent-settings";
 
 export const AGENT_NAME = "Written by";
+export const AGENT_SELECT_NAME = "Agent";
 
-const KIND_HINTS: Record<ListedAgent["kind"], string> = {
-  command: "On this computer, read-only, with your account",
-  endpoint: "Sends what you say and the screenshots to its API",
-};
+const ENDPOINT_HINT = "Sends what you say and the screenshots to its API";
 
 const BUILT_IN_LIST = new Intl.ListFormat("en", {
   type: "disjunction",
@@ -24,12 +23,10 @@ interface AgentChoiceProps {
   voice: Voice;
 }
 
-function NoAgentHelp({ hasCatalog }: { hasCatalog: boolean }) {
+function NoAgentHelp() {
   return (
     <p className="dt-voice-hint">
-      Install {BUILT_IN_LIST}
-      {hasCatalog ? " or an agent from the list below" : ""}, or add one to{" "}
-      <code>voice.agents</code>.
+      Install {BUILT_IN_LIST}, or add one to <code>voice.agents</code>.
     </p>
   );
 }
@@ -37,26 +34,33 @@ function NoAgentHelp({ hasCatalog }: { hasCatalog: boolean }) {
 function NoAgent({ voice }: { voice: Voice }) {
   const id = useId();
   const copier = useReviewCopy(voice);
-  const hasCatalog = voice.catalog.length > 0;
+  const { catalog } = voice;
   return (
     <div aria-labelledby={id} className="dt-voice-choice" role="group">
       <span className="dt-voice-field">
         <span className="dt-voice-choice-label" id={id}>
-          {AGENT_NAME}
+          {AGENT_SELECT_NAME}
         </span>
-        <span>None found</span>
+        <span className="dt-voice-field-end">
+          {catalog.length > 0 && (
+            <CatalogButton copier={copier} entries={catalog} />
+          )}
+          <span>None found</span>
+        </span>
       </span>
-      <NoAgentHelp hasCatalog={hasCatalog} />
-      {hasCatalog && <CatalogFold copier={copier} entries={voice.catalog} />}
+      <NoAgentHelp />
     </div>
   );
 }
 
-function agentHint(agent: ListedAgent, isChosen: boolean): string | null {
+function agentOption(agent: ListedAgent): SelectOption {
+  const option = { label: agent.name, value: agent.id };
   if (agent.state === "signed-out") {
-    return "Not signed in";
+    return { ...option, hint: "Not signed in" };
   }
-  return isChosen || agent.kind === "endpoint" ? KIND_HINTS[agent.kind] : null;
+  return agent.kind === "endpoint"
+    ? { ...option, hint: ENDPOINT_HINT }
+    : option;
 }
 
 function AgentExtras({ chosen, voice }: { chosen: ListedAgent; voice: Voice }) {
@@ -82,22 +86,29 @@ export function AgentChoice({ agents, voice }: AgentChoiceProps) {
   }
   const { catalog } = voice;
   const chosen = agents.find(({ id }) => id === voice.preferences.agent);
+  const hasCommand = agents.some(({ kind }) => kind === "command");
   return (
     <div className="dt-voice-choice">
-      <OptionRows
-        name={AGENT_NAME}
+      <SelectField
+        about={
+          hasCommand
+            ? "Agents on this computer run read-only, with your account."
+            : null
+        }
+        aside={
+          catalog.length > 0 ? (
+            <CatalogButton copier={copier} entries={catalog} />
+          ) : undefined
+        }
+        name={AGENT_SELECT_NAME}
         onPick={(agent) => {
           voice.actions.setPreferences({ agent });
         }}
-        options={agents.map((agent) => ({
-          hint: agentHint(agent, agent === chosen),
-          label: agent.name,
-          value: agent.id,
-        }))}
+        options={agents.map(agentOption)}
         value={chosen?.id ?? null}
       />
       {chosen && <AgentExtras chosen={chosen} voice={voice} />}
-      {catalog.length > 0 && <CatalogFold copier={copier} entries={catalog} />}
+      <WritingOptions voice={voice} />
     </div>
   );
 }

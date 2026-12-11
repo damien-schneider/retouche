@@ -10,23 +10,20 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ListedAgent } from "../../../protocol";
-import { pickOption } from "../../testing/select-field";
+import { openOptions, pickOption } from "../../testing/select-field";
 import { CONVERSATION_NAME } from "../feedback/feedback-list";
 import type { Voice, VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
-import { SETTINGS_NAME } from "./composer/pickers/composer-tray";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,
   START_NAME,
   VoiceComposer,
 } from "./composer/voice-composer";
-import { AGENT_NAME } from "./settings/agent/agent-choice";
-import {
-  FEEDBACK_GROUP_NAME,
-  LANGUAGE_NAME,
-  LIVE_NAME,
-} from "./settings/voice-options";
+import { AGENT_NAME, AGENT_SELECT_NAME } from "./settings/agent/agent-choice";
+import { LISTENING_GROUP_NAME as LISTENING_NAME } from "./settings/hearing-choice";
+import { LANGUAGE_NAME } from "./settings/language-select";
+import { LIVE_NAME } from "./settings/writing-options";
 import { VoiceHarness } from "./testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
 import { PROBLEM_HINTS, RETRY_NAME } from "./voice-problem";
@@ -73,7 +70,7 @@ const written = voiceSession({
 });
 
 function hintOf(problem: VoiceProblem): string {
-  return z.string().parse(PROBLEM_HINTS[problem].text);
+  return z.string().parse(PROBLEM_HINTS[problem]);
 }
 
 function showPlace(voice: Voice) {
@@ -86,7 +83,11 @@ function showPlace(voice: Voice) {
 }
 
 function blockedStartFor(problem: VoiceProblem): string {
-  const { actions, voice } = fakeVoice({ agents: null, problem });
+  const { actions, voice } = fakeVoice({
+    agents: null,
+    isBlocked: true,
+    problem,
+  });
   const { container, unmount } = showPlace(voice);
   const shown = container.textContent;
   fireEvent.click(
@@ -115,15 +116,24 @@ describe("before recording", () => {
       screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
     );
     expect(
-      within(screen.getByRole("group", { name: AGENT_NAME })).queryAllByRole(
-        "button"
-      )
-    ).toHaveLength(0);
-
-    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
-    expect(
-      screen.queryByRole("group", { name: FEEDBACK_GROUP_NAME })
+      screen.queryByRole("combobox", { name: AGENT_SELECT_NAME })
     ).toBeNull();
+    expect(screen.queryByRole("switch", { name: LIVE_NAME })).toBeNull();
+  });
+
+  it("holds both pickers in place until the route answers", () => {
+    const { voice } = fakeVoice({ agents: null, isChecking: true });
+    render(<VoiceHarness voice={voice} />);
+
+    const listening = screen.getByRole("button", { name: LISTENING_NAME });
+    const writer = screen.getByRole("button", { name: AGENT_NAME });
+    expect([listening.ariaBusy, writer.ariaBusy]).toStrictEqual([
+      "true",
+      "true",
+    ]);
+    expect(
+      [listening, writer].every((picker) => picker.hasAttribute("disabled"))
+    ).toBeTruthy();
   });
 });
 
@@ -142,7 +152,10 @@ describe("what keeps a session from starting", () => {
   });
 
   it("says at the Start button why a browser without speech recognition cannot start", () => {
-    const { actions, voice } = fakeVoice({ problem: "unsupported" });
+    const { actions, voice } = fakeVoice({
+      isBlocked: true,
+      problem: "unsupported",
+    });
     showPlace(voice);
 
     fireEvent.click(
@@ -348,33 +361,40 @@ describe("while recording", () => {
   });
 });
 
+function writerPicker(): HTMLElement {
+  return screen.getByRole("button", {
+    name: new RegExp(`^${AGENT_NAME}`, "u"),
+  });
+}
+
+function listeningPicker(): HTMLElement {
+  return screen.getByRole("button", {
+    name: new RegExp(`^${LISTENING_NAME}:`, "u"),
+  });
+}
+
 describe("changing course while recording", () => {
-  it("keeps the settings folded until asked for", () => {
+  it("keeps the language folded until asked for", () => {
     const { voice } = fakeVoice({ phase: "recording" });
     render(<VoiceHarness voice={voice} />);
 
     const folded = screen.queryByRole("combobox", { name: LANGUAGE_NAME });
-    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
+    fireEvent.click(listeningPicker());
 
     expect(folded).toBeNull();
     expect(screen.getByRole("combobox", { name: LANGUAGE_NAME })).toBeTruthy();
   });
 });
 
-describe("the settings while recording", () => {
-  it("switches the agent, live mode and the language as you talk", async () => {
+describe("the pickers while recording", () => {
+  it("switch the agent, live mode and the language as you talk", async () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
     render(<VoiceHarness voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
-    fireEvent.click(
-      within(screen.getByRole("group", { name: AGENT_NAME })).getByRole(
-        "button",
-        { name: new RegExp(`^${CODEX.name}`, "u") }
-      )
-    );
-    const feedback = screen.getByRole("group", { name: FEEDBACK_GROUP_NAME });
-    fireEvent.click(within(feedback).getByRole("button", { name: LIVE_NAME }));
+    fireEvent.click(writerPicker());
+    await pickOption(AGENT_SELECT_NAME, CODEX.name);
+    fireEvent.click(screen.getByRole("switch", { name: LIVE_NAME }));
+    fireEvent.click(listeningPicker());
     await pickOption(LANGUAGE_NAME, "French (France)");
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
@@ -384,11 +404,12 @@ describe("the settings while recording", () => {
     ]);
   });
 
-  it("offers each agent once, in the choice that applies to what comes next", () => {
+  it("offer each agent once, in the choice that applies to what comes next", () => {
     const { voice } = fakeVoice({ phase: "recording", session: written });
     render(<VoiceHarness voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
+    fireEvent.click(writerPicker());
+    openOptions(AGENT_SELECT_NAME);
     const offers = [
       ...screen.queryAllByRole("option"),
       ...screen.queryAllByRole("button"),

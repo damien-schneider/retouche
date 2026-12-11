@@ -9,6 +9,7 @@ import type {
   RunFeed,
   RunTool,
 } from "../../session/sync/analysis-run";
+import { ModelTag } from "../settings/agent/model/model-tag";
 import { draftPresence } from "./card-landing";
 import { draftTitles } from "./run-drafts";
 import { ThinkingTail } from "./run-thinking";
@@ -109,7 +110,7 @@ export function RunActivityView({
         <span className="dt-voice-run-facts">
           <span>{agent.name}</span>
           {activity !== null && activity.model !== null && (
-            <span>{activity.model}</span>
+            <ModelTag agentId={agent.id} id={activity.model} />
           )}
           {activity && <Elapsed since={activity.startedAt} />}
         </span>

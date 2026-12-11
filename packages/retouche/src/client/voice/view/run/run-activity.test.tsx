@@ -46,11 +46,11 @@ describe("a run that is writing feedback", () => {
     const update = showRun(activity());
 
     expect(screen.getByText(CLAUDE.name)).toBeTruthy();
-    expect(screen.queryByText("claude-sonnet-5-5")).toBeNull();
+    expect(screen.queryByText("Claude Sonnet 5.5")).toBeNull();
 
     update(activity({ model: "claude-sonnet-5-5" }));
 
-    expect(screen.getByText("claude-sonnet-5-5")).toBeTruthy();
+    expect(screen.getByText("Claude Sonnet 5.5")).toBeTruthy();
   });
 
   it("counts the time the run has taken", () => {

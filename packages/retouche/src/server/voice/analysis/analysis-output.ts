@@ -97,7 +97,7 @@ function revisedIds(
   });
 }
 
-function passageOrder(
+export function passageOrder(
   session: VoiceSession
 ): (a: string | undefined, b: string | undefined) => number {
   const startOf = new Map(

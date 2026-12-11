@@ -230,6 +230,9 @@ export class VoiceController {
         this.#pause();
       },
       preview: async (images) => await this.#sync.preview(images),
+      restore: (feedbackId) => {
+        void this.#sync.restore(feedbackId);
+      },
       resume: () => {
         this.#resume();
       },

@@ -19,7 +19,7 @@ import {
   Text,
 } from "../../../testing/layer-page";
 import { SESSION_NAME } from "../../voice-toggle";
-import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
+import { LISTENING_GROUP_NAME } from "../settings/hearing-choice";
 import { SESSIONS_NAME } from "./voice-head";
 
 afterEach(() => {
@@ -94,21 +94,23 @@ describe("the session's places in the panel", () => {
   });
 });
 
-async function openSettings(): Promise<HTMLElement> {
+async function openListening(): Promise<HTMLElement> {
   const panel = await openSession();
   const recorder = await within(panel).findByRole("group", {
     name: "Recorder",
   });
   fireEvent.click(
-    within(recorder).getByRole("button", { name: SETTINGS_NAME })
+    within(recorder).getByRole("button", {
+      name: new RegExp(`^${LISTENING_GROUP_NAME}`, "u"),
+    })
   );
-  await within(panel).findByRole("dialog", { name: SETTINGS_NAME });
+  await within(panel).findByRole("dialog", { name: LISTENING_GROUP_NAME });
   return panel;
 }
 
-describe("the recorder's settings", () => {
+describe("the recorder's trays", () => {
   it("fold away when the panel is pressed elsewhere", async () => {
-    const panel = await openSettings();
+    const panel = await openListening();
 
     fireEvent.pointerDown(panel.querySelector(".dt-panel") ?? panel);
     await waitFor(() => {
@@ -117,11 +119,11 @@ describe("the recorder's settings", () => {
   });
 
   it("fold away on Escape, keeping the session open", async () => {
-    const panel = await openSettings();
-    const settings = within(panel).getByRole("dialog", {
-      name: SETTINGS_NAME,
+    const panel = await openListening();
+    const tray = within(panel).getByRole("dialog", {
+      name: LISTENING_GROUP_NAME,
     });
-    fireEvent.keyDown(settings, { key: "Escape" });
+    fireEvent.keyDown(tray, { key: "Escape" });
     await waitFor(() => {
       expect(within(panel).queryByRole("dialog")).toBeNull();
     });

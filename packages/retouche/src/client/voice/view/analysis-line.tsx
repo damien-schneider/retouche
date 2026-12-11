@@ -8,9 +8,9 @@ import { PHASE_TRAITS, type Voice } from "../voice";
 import { timeAgo, useNow } from "./history/time-ago";
 import { RunActivityView } from "./run/run-activity";
 import { RunUsage } from "./sent/run-usage";
+import { ModelTag } from "./settings/agent/model/model-tag";
 import { RETRY_NAME } from "./voice-problem";
 
-export const RERUN_WITH_NAME = "Re-run with";
 export const WRITE_NAME = "Write feedback";
 
 function othersThan(agent: VoiceAgent, voice: Voice) {
@@ -63,29 +63,6 @@ function FailedLine({
   );
 }
 
-function RerunGroup({ agent, voice }: { agent: VoiceAgent; voice: Voice }) {
-  const labelId = useId();
-  return (
-    <div aria-labelledby={labelId} className="dt-voice-rerun" role="group">
-      <span id={labelId}>{RERUN_WITH_NAME}</span>
-      {[agent, ...othersThan(agent, voice)].map((each) => (
-        <button
-          className="dt-btn"
-          key={each.id}
-          onClick={() => {
-            voice.actions.setPreferences({ agent: each.id });
-            voice.actions.analyze();
-          }}
-          type="button"
-        >
-          <RetryIcon />
-          <span>{each.name}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function RunFacts({ agent, at }: { agent: VoiceAgent; at: number }) {
   const now = useNow();
   return (
@@ -109,11 +86,12 @@ function RunDetails({
   const model = runs.at(-1)?.model ?? null;
   return (
     <div className="dt-voice-fold-body dt-voice-run-details" id={id}>
-      <RerunGroup agent={agent} voice={voice} />
       {runs.length > 0 && (
         <p className="dt-voice-usage">
           {model !== null && (
-            <span className="dt-voice-usage-line">{model}</span>
+            <span className="dt-voice-usage-line">
+              <ModelTag agentId={agent.id} id={model} />
+            </span>
           )}
           <RunUsage runs={runs} />
         </p>

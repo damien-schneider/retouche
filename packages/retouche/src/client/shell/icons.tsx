@@ -226,6 +226,14 @@ export function PlusIcon() {
   );
 }
 
+export function MinusIcon() {
+  return (
+    <Svg>
+      <path d="M5.5 12h13" />
+    </Svg>
+  );
+}
+
 export function TrashIcon() {
   return (
     <Svg>
@@ -248,15 +256,6 @@ export function EyeIcon() {
     <Svg>
       <path d="M3 12s3.25-6 9-6 9 6 9 6-3.25 6-9 6-9-6-9-6Z" />
       <circle cx="12" cy="12" r="2.75" />
-    </Svg>
-  );
-}
-
-export function LinkIcon() {
-  return (
-    <Svg>
-      <path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l3-3a3.54 3.54 0 0 0-5-5l-1 1" />
-      <path d="M13.5 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.54 3.54 0 0 0 5 5l1-1" />
     </Svg>
   );
 }
@@ -287,6 +286,14 @@ export function SparkIcon() {
   );
 }
 
+export function BoltIcon() {
+  return (
+    <Svg>
+      <path d="M13.5 3 5.5 13h6l-1 8 8-10h-6l1-8Z" />
+    </Svg>
+  );
+}
+
 export function ArrowUpIcon() {
   return (
     <Svg>
@@ -300,6 +307,21 @@ export function MicIcon() {
     <Svg>
       <rect height="11" rx="3" width="6" x="9" y="3.5" />
       <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
+    </Svg>
+  );
+}
+
+// The orb's mic: a solid capsule with a grille, on a stand.
+export function OrbMicIcon() {
+  return (
+    <Svg>
+      <path
+        clipRule="evenodd"
+        d="M12 2.75a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-7 0v-5a3.5 3.5 0 0 1 3.5-3.5Zm-1.4 4.1a.6.6 0 0 0 0 1.2h2.8a.6.6 0 0 0 0-1.2Zm0 2.4a.6.6 0 0 0 0 1.2h2.8a.6.6 0 0 0 0-1.2Z"
+        fillRule="evenodd"
+        {...SOLID}
+      />
+      <path d="M5.75 11.25a6.25 6.25 0 0 0 12.5 0M12 17.5v3M9.5 20.5h5" />
     </Svg>
   );
 }
@@ -352,6 +374,14 @@ export function InfoIcon() {
       <circle cx={12} cy={12} r={8.25} />
       <path d="M12 11v5" />
       <Dot cx={12} cy={8} r={1.25} />
+    </Svg>
+  );
+}
+
+export function UndoIcon() {
+  return (
+    <Svg>
+      <path d="M5 12a7 7 0 1 0 2.05-4.95M5 4.5V8h3.5" />
     </Svg>
   );
 }

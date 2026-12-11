@@ -1,8 +1,7 @@
 import { useId } from "react";
 
-import { FollowSection } from "../../follow/follow-tray";
+import { InfoTip } from "../../../shell/info-tip";
 import { PHASE_TRAITS, type Voice } from "../../voice";
-import { InfoTip } from "../settings/info-tip";
 import { StartPicture } from "./start-picture";
 
 export const KEEPS_NAME = "What the session keeps";
@@ -31,16 +30,13 @@ function SessionKeeps() {
   );
 }
 
-export function VoiceStart({ voice }: { voice: Voice }) {
+export function VoiceStart() {
   return (
     <div className="dt-voice-start">
       <div className="dt-voice-empty">
         <StartPicture />
         <SessionKeeps />
       </div>
-      {voice.follow !== null && (
-        <FollowSection setup={voice.follow} voice={voice} />
-      )}
     </div>
   );
 }

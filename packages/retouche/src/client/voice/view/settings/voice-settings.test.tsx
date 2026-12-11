@@ -12,18 +12,13 @@ import {
   type ListedAgent,
   VOICE_MAX_IMAGES,
 } from "../../../../protocol";
-import {
-  optionLabels,
-  pickedLabel,
-  pickOption,
-} from "../../../testing/select-field";
+import { openOptions, pickOption } from "../../../testing/select-field";
 import type { VoicePreferences } from "../../voice";
-import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import { COPY_ALL_NAME } from "../session-actions";
 import { VoiceHarness } from "../testing/voice-harness";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
-import { AGENT_NAME } from "./agent/agent-choice";
-import { SCREENSHOTS_NAME } from "./voice-options";
+import { AGENT_NAME, AGENT_SELECT_NAME } from "./agent/agent-choice";
+import { SCREENSHOTS_NAME } from "./writing-options";
 
 afterEach(cleanup);
 
@@ -128,15 +123,10 @@ function openWriter(): HTMLElement {
   );
 }
 
-function agentRows(): HTMLElement[] {
-  return within(screen.getByRole("group", { name: AGENT_NAME })).getAllByRole(
-    "button"
+function isHinted(list: HTMLElement, name: string): boolean {
+  return (
+    within(list).queryByRole("option", { description: /./u, name }) !== null
   );
-}
-
-function hintOf(name: string): string {
-  const row = agentRows().find((each) => each.textContent.startsWith(name));
-  return row?.textContent.slice(name.length) ?? "";
 }
 
 describe("the agent that writes feedback", () => {
@@ -145,55 +135,70 @@ describe("the agent that writes feedback", () => {
     render(<VoiceHarness voice={voice} />);
     openWriter();
 
-    expect(
-      agentRows().map(
-        (row) =>
-          MANY_AGENTS.find(({ name }) => row.textContent.startsWith(name))?.id
-      )
-    ).toStrictEqual(MANY_AGENTS.map(({ id }) => id));
+    const list = openOptions(AGENT_SELECT_NAME);
+    expect(within(list).getAllByRole("option")).toStrictEqual(
+      MANY_AGENTS.map(({ name }) => within(list).getByRole("option", { name }))
+    );
   });
 
-  it("saves the agent picked far down the list", () => {
+  it("saves the agent picked far down the list", async () => {
     const { actions, voice } = fakeVoice({ agents: MANY_AGENTS });
     render(<VoiceHarness voice={voice} />);
 
     openWriter();
-    fireEvent.click(agentRows().at(-1) ?? document.body);
+    await pickOption(
+      AGENT_SELECT_NAME,
+      "Ollama on this machine · qwen3-coder:30b"
+    );
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "ollama" });
   });
 
-  it("says where each agent runs", () => {
+  it("says once how agents on this computer run, and where an API agent sends what you say", () => {
     const { voice } = fakeVoice({ agents: MANY_AGENTS });
     render(<VoiceHarness voice={voice} />);
     openWriter();
+    const select = screen.getByRole("combobox", { name: AGENT_SELECT_NAME });
+    const tipId = select.getAttribute("aria-describedby") ?? "";
 
-    expect(hintOf("Claude Code")).not.toBe("");
-    expect(hintOf("Ollama on this machine")).not.toBe(hintOf("Claude Code"));
+    const tip = screen
+      .getAllByRole("tooltip", { hidden: true })
+      .find(({ id }) => id === tipId);
+    expect(tip?.textContent).toMatch(/read-only/u);
+    const list = openOptions(AGENT_SELECT_NAME);
+    expect(isHinted(list, "Claude Code")).toBeFalsy();
+    expect(
+      isHinted(list, "Ollama on this machine · qwen3-coder:30b")
+    ).toBeTruthy();
   });
 });
 
-function openSettings(): void {
-  fireEvent.click(screen.getByRole("button", { name: SETTINGS_NAME }));
-}
-
 describe("the screenshots each analysis run attaches", () => {
   it("offers none up to the most a run can attach, starting from the saved count", () => {
-    const { voice } = fakeVoice({ preferences: chosen({ images: 3 }) });
+    const { actions, voice } = fakeVoice({
+      preferences: chosen({ images: 3 }),
+    });
     render(<VoiceHarness voice={voice} />);
-    openSettings();
+    openWriter();
 
-    expect(pickedLabel(SCREENSHOTS_NAME)).toBe("Up to 3");
-    expect(optionLabels(SCREENSHOTS_NAME)).toHaveLength(VOICE_MAX_IMAGES + 1);
+    const count = screen.getByRole("textbox", { name: SCREENSHOTS_NAME });
+    expect(count).toHaveProperty("value", "3");
+    fireEvent.keyDown(count, { key: "Home" });
+    fireEvent.keyDown(count, { key: "End" });
+    expect(actions.setPreferences.mock.calls).toStrictEqual([
+      [{ images: 0 }],
+      [{ images: VOICE_MAX_IMAGES }],
+    ]);
   });
 
-  it("saves the count picked, none included", async () => {
+  it("saves the count picked, none included", () => {
     const { actions, voice } = fakeVoice();
     render(<VoiceHarness voice={voice} />);
-    openSettings();
+    openWriter();
 
-    await pickOption(SCREENSHOTS_NAME, "None");
-    await pickOption(SCREENSHOTS_NAME, "Up to 5");
+    const count = screen.getByRole("textbox", { name: SCREENSHOTS_NAME });
+    fireEvent.change(count, { target: { value: "0" } });
+    fireEvent.change(count, { target: { value: "5" } });
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ images: 0 }],
@@ -204,10 +209,10 @@ describe("the screenshots each analysis run attaches", () => {
   it("is not offered without an agent to send screenshots to", () => {
     const { voice } = fakeVoice({ agents: [] });
     render(<VoiceHarness voice={voice} />);
-    openSettings();
+    openWriter();
 
     expect(
-      screen.queryByRole("combobox", { name: SCREENSHOTS_NAME })
+      screen.queryByRole("textbox", { name: SCREENSHOTS_NAME })
     ).toBeNull();
   });
 });
@@ -218,18 +223,9 @@ describe("whether an agent can write feedback", () => {
     render(<VoiceHarness voice={voice} />);
     openWriter();
 
-    expect(hintOf("Codex")).not.toBe("");
-    expect(hintOf("Mastra Code")).toBe("");
-  });
-
-  it("says once how the chosen agent writes, on its own row", () => {
-    const { voice } = fakeVoice({ agents: EVERY_STATE });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
-
-    expect(hintOf("Claude Code")).not.toBe("");
-    expect(hintOf("Claude Code")).not.toBe(hintOf("Codex"));
-    expect(hintOf("Mastra Code")).toBe("");
+    const list = openOptions(AGENT_SELECT_NAME);
+    expect(isHinted(list, "Codex")).toBeTruthy();
+    expect(isHinted(list, "Mastra Code")).toBeFalsy();
   });
 
   it("names the command that signs the chosen agent in when it is signed out", () => {
@@ -250,7 +246,7 @@ describe("with no agent to write feedback", () => {
     render(<VoiceHarness voice={voice} />);
     openWriter();
 
-    expect(screen.getByRole("group", { name: AGENT_NAME })).toBeTruthy();
+    expect(screen.getByRole("group", { name: AGENT_SELECT_NAME })).toBeTruthy();
     namesEachBuiltInAgentOnce();
   });
 

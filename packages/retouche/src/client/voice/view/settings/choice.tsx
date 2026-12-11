@@ -1,10 +1,19 @@
 import { Select } from "@base-ui/react/select";
-import { type ReactNode, type RefCallback, use, useId } from "react";
+import { Switch } from "@base-ui/react/switch";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type RefCallback,
+  type SyntheticEvent,
+  use,
+  useId,
+  useState,
+} from "react";
 
 import { CheckIcon, ChevronDownIcon } from "../../../shell/icons";
+import { InfoTip } from "../../../shell/info-tip";
 import { PopupContainer } from "../../../shell/portal/overlay-root";
 import { TabGlide } from "../../../tabs/tab-glide";
-import { InfoTip } from "./info-tip";
 
 const SELECT_GAP = 4;
 const SELECT_EDGE_MARGIN = 8;
@@ -12,6 +21,16 @@ const SELECT_EDGE_MARGIN = 8;
 export interface ChoiceOption<T> {
   label: string;
   value: T;
+}
+
+// An option of a select: its hint shows under its label in the list, never on the trigger.
+export interface SelectOption extends ChoiceOption<string> {
+  // A control on the option itself, like deleting it, that never picks it.
+  action?: ReactNode;
+  hint?: ReactNode;
+  // A mark before the label, in the list and on the trigger.
+  icon?: ReactNode;
+  isDisabled?: boolean;
 }
 
 interface ChoiceProps<T> {
@@ -25,15 +44,18 @@ interface ChoiceProps<T> {
 
 interface SelectFieldProps {
   about: ReactNode;
-  describedBy?: string | undefined;
+  aside?: ReactNode;
+  footer?: ReactNode;
   isDisabled?: boolean;
   name: string;
   onPick: (value: string) => void;
-  options: ChoiceOption<string>[];
-  value: string;
+  options: SelectOption[];
+  trail?: ReactNode;
+  triggerRef?: RefCallback<HTMLElement>;
+  value: string | null;
 }
 
-function ChoiceName({
+export function ChoiceName({
   about,
   labelId,
   name,
@@ -58,7 +80,71 @@ function ChoiceName({
   );
 }
 
-function SelectOptions({ options }: { options: ChoiceOption<string>[] }) {
+// The option around an action takes a press on it as picking the option; Escape and arrows still reach the list.
+function keepFromOption(event: SyntheticEvent): void {
+  event.stopPropagation();
+}
+
+function keepPressFromOption(event: KeyboardEvent): void {
+  if (event.key === "Enter" || event.key === " ") {
+    event.stopPropagation();
+  }
+}
+
+function OptionAction({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="dt-voice-select-action"
+      // A wrapper only: the button inside is what assistive tech meets.
+      role="presentation"
+      onClick={keepFromOption}
+      onKeyDown={keepPressFromOption}
+      onMouseUp={keepFromOption}
+      onPointerDown={keepFromOption}
+    >
+      {children}
+    </span>
+  );
+}
+
+function SelectItem({ option }: { option: SelectOption }) {
+  const labelId = useId();
+  const hintId = useId();
+  const hasHint = option.hint !== undefined;
+  return (
+    <Select.Item
+      aria-describedby={hasHint ? hintId : undefined}
+      aria-labelledby={labelId}
+      className="dt-voice-select-item"
+      disabled={option.isDisabled === true}
+      value={option.value}
+    >
+      {option.icon}
+      <span className="dt-voice-select-text">
+        <Select.ItemText id={labelId}>{option.label}</Select.ItemText>
+        {hasHint && (
+          <span className="dt-voice-select-hint" id={hintId}>
+            {option.hint}
+          </span>
+        )}
+      </span>
+      {option.action !== undefined && (
+        <OptionAction>{option.action}</OptionAction>
+      )}
+      <Select.ItemIndicator className="dt-voice-select-check">
+        <CheckIcon />
+      </Select.ItemIndicator>
+    </Select.Item>
+  );
+}
+
+function SelectOptions({
+  footer,
+  options,
+}: {
+  footer: ReactNode;
+  options: SelectOption[];
+}) {
   const container = use(PopupContainer);
   return (
     <Select.Portal container={container}>
@@ -71,37 +157,82 @@ function SelectOptions({ options }: { options: ChoiceOption<string>[] }) {
         <Select.Popup className="dt-popover dt-voice-select-popup">
           <Select.List className="dt-voice-select-list">
             {options.map((option) => (
-              <Select.Item
-                className="dt-voice-select-item"
-                key={option.value}
-                value={option.value}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-                <Select.ItemIndicator className="dt-voice-select-check">
-                  <CheckIcon />
-                </Select.ItemIndicator>
-              </Select.Item>
+              <SelectItem key={option.value} option={option} />
             ))}
           </Select.List>
+          {footer !== undefined && (
+            <div className="dt-voice-select-footer">{footer}</div>
+          )}
         </Select.Popup>
       </Select.Positioner>
     </Select.Portal>
   );
 }
 
+function PickedValue({ option }: { option: SelectOption | undefined }) {
+  return option === undefined ? null : (
+    <>
+      {option.icon}
+      <span className="dt-voice-select-label">{option.label}</span>
+    </>
+  );
+}
+
+function SelectTrigger({
+  aside,
+  describedBy,
+  options,
+  trail,
+  triggerRef,
+}: {
+  aside: ReactNode;
+  describedBy: string | undefined;
+  options: SelectOption[];
+  trail: ReactNode;
+  triggerRef: RefCallback<HTMLElement> | undefined;
+}) {
+  const trigger = (
+    <Select.Trigger
+      aria-describedby={describedBy}
+      className="dt-voice-select"
+      ref={triggerRef}
+    >
+      <Select.Value className="dt-voice-select-value">
+        {(picked: string | null) => (
+          <PickedValue
+            option={options.find((option) => option.value === picked)}
+          />
+        )}
+      </Select.Value>
+      {trail}
+      <Select.Icon className="dt-voice-select-icon">
+        <ChevronDownIcon />
+      </Select.Icon>
+    </Select.Trigger>
+  );
+  return aside === undefined ? (
+    trigger
+  ) : (
+    <span className="dt-voice-field-end">
+      {aside}
+      {trigger}
+    </span>
+  );
+}
+
 export function SelectField({
   about,
-  describedBy,
+  aside,
+  footer,
   isDisabled = false,
   name,
   onPick,
   options,
+  trail,
+  triggerRef,
   value,
 }: SelectFieldProps) {
   const tipId = useId();
-  const description = [about === null ? null : tipId, describedBy]
-    .filter((each) => each !== null && each !== undefined)
-    .join(" ");
   return (
     <Select.Root
       disabled={isDisabled}
@@ -123,18 +254,45 @@ export function SelectField({
             </InfoTip>
           )}
         </span>
-        <Select.Trigger
-          aria-describedby={description === "" ? undefined : description}
-          className="dt-voice-select"
-        >
-          <Select.Value className="dt-voice-select-value" />
-          <Select.Icon className="dt-voice-select-icon">
-            <ChevronDownIcon />
-          </Select.Icon>
-        </Select.Trigger>
+        <SelectTrigger
+          aside={aside}
+          describedBy={about === null ? undefined : tipId}
+          options={options}
+          trail={trail}
+          triggerRef={triggerRef}
+        />
       </span>
-      <SelectOptions options={options} />
+      <SelectOptions footer={footer} options={options} />
     </Select.Root>
+  );
+}
+
+export function SwitchField({
+  about,
+  isOn,
+  name,
+  onToggle,
+}: {
+  about: ReactNode;
+  isOn: boolean;
+  name: string;
+  onToggle: (isOn: boolean) => void;
+}) {
+  const labelId = useId();
+  const tipId = useId();
+  return (
+    <span className="dt-voice-field dt-voice-switch-field">
+      <ChoiceName about={about} labelId={labelId} name={name} tipId={tipId} />
+      <Switch.Root
+        aria-describedby={about === null ? undefined : tipId}
+        aria-labelledby={labelId}
+        checked={isOn}
+        className="dt-voice-switch"
+        onCheckedChange={onToggle}
+      >
+        <Switch.Thumb className="dt-voice-switch-thumb" />
+      </Switch.Root>
+    </span>
   );
 }
 
@@ -217,111 +375,40 @@ export function Choice<T extends boolean | string>({
   );
 }
 
-export function ChoiceLink({
-  name,
-  onPress,
+export function ArmedButton({
+  children,
+  className,
+  confirmName,
+  label,
+  onConfirm,
 }: {
-  name: string;
-  onPress: () => void;
+  children: ReactNode;
+  className: string;
+  confirmName: string;
+  // Names the button while its children are an icon; armed, the confirm text names it.
+  label?: string;
+  onConfirm: () => void;
 }) {
+  const [isArmed, setIsArmed] = useState(false);
+  const name = isArmed ? undefined : label;
   return (
     <button
-      className="dt-voice-link dt-voice-add-key"
-      onClick={onPress}
-      type="button"
-    >
-      {name}
-    </button>
-  );
-}
-
-export interface OptionRow {
-  action?: ReactNode;
-  hint: ReactNode;
-  isDisabled?: boolean;
-  label: string;
-  value: string;
-}
-
-function RowButton({
-  chosenRef,
-  isChosen,
-  onPick,
-  option,
-}: {
-  chosenRef: RefCallback<HTMLElement> | undefined;
-  isChosen: boolean;
-  onPick: (value: string) => void;
-  option: OptionRow;
-}) {
-  return (
-    <button
-      aria-pressed={isChosen}
-      className="dt-voice-row"
-      disabled={option.isDisabled === true}
-      onClick={() => {
-        onPick(option.value);
+      aria-label={name}
+      className={className}
+      data-armed={isArmed}
+      onBlur={() => {
+        setIsArmed(false);
       }}
-      ref={isChosen ? chosenRef : undefined}
+      onClick={() => {
+        if (isArmed) {
+          onConfirm();
+        }
+        setIsArmed(!isArmed);
+      }}
+      title={name}
       type="button"
     >
-      <span className="dt-voice-row-text">
-        <span className="dt-voice-row-label">{option.label}</span>
-        {option.hint !== null && (
-          <span className="dt-voice-row-hint">{option.hint}</span>
-        )}
-      </span>
-      <CheckIcon />
+      {isArmed ? confirmName : children}
     </button>
-  );
-}
-
-export function OptionRows({
-  chosenRef,
-  labelId,
-  name,
-  onPick,
-  options,
-  value,
-}: {
-  chosenRef?: RefCallback<HTMLElement>;
-  labelId?: string;
-  name: string;
-  onPick: (value: string) => void;
-  options: OptionRow[];
-  value: string | null;
-}) {
-  return (
-    <div
-      aria-label={labelId === undefined ? name : undefined}
-      aria-labelledby={labelId}
-      className="dt-voice-rows"
-      role="group"
-    >
-      {options.map((option) => {
-        const button = (
-          <RowButton
-            chosenRef={chosenRef}
-            isChosen={option.value === value}
-            key={option.value}
-            onPick={onPick}
-            option={option}
-          />
-        );
-        return option.action === undefined ? (
-          button
-        ) : (
-          <div
-            aria-label={option.label}
-            className="dt-voice-row-line"
-            key={option.value}
-            role="group"
-          >
-            {button}
-            {option.action}
-          </div>
-        );
-      })}
-    </div>
   );
 }

@@ -1,21 +1,29 @@
 import { useState } from "react";
 
-import { clock } from "../../../../clock";
 import type { VoiceSessionSummary } from "../../../../protocol";
 import { AlertIcon, TrashIcon } from "../../../shell/icons";
+import { counted } from "../counted";
 import { dayAndTime } from "./time-ago";
 
 export const DELETE_SESSION_NAME = "Delete session";
-export const DISCARD_NAME = "Discard this session";
+export const CONFIRM_DELETE_NAME = "Delete this session";
 export const KEEP_NAME = "Keep";
 
 type DeleteStep = "confirming" | "deleting" | "failed" | "idle";
 
-function factsOf(entry: VoiceSessionSummary, now: number): string {
-  const { itemCount, page, recordedMs, startedAt } = entry;
-  const items = `${itemCount} ${itemCount === 1 ? "item" : "items"}`;
-  const facts = [dayAndTime(startedAt, now), clock(recordedMs), items];
-  return [...facts, ...(page === null ? [] : [page])].join(" · ");
+function factsOf(
+  entry: VoiceSessionSummary,
+  now: number,
+  showsPage: boolean
+): string {
+  const { itemCount, page, startedAt } = entry;
+  return [
+    showsPage ? page : null,
+    itemCount > 0 ? counted(itemCount, "item") : null,
+    dayAndTime(startedAt, now),
+  ]
+    .filter((fact) => fact !== null)
+    .join(" · ");
 }
 
 function DeleteControl({ onDelete }: { onDelete: () => Promise<boolean> }) {
@@ -42,7 +50,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<boolean> }) {
         title={isAsking ? undefined : DELETE_SESSION_NAME}
         type="button"
       >
-        {isAsking ? <span>{DISCARD_NAME}</span> : <TrashIcon />}
+        {isAsking ? <span>{CONFIRM_DELETE_NAME}</span> : <TrashIcon />}
       </button>
       {isAsking && (
         <button
@@ -71,19 +79,23 @@ export function HistoryRow({
   now,
   onDelete,
   onOpen,
+  showsPage,
 }: {
   entry: VoiceSessionSummary;
   isCurrent: boolean;
   now: number;
   onDelete: () => Promise<boolean>;
   onOpen: () => void;
+  showsPage: boolean;
 }) {
   const body = (
     <>
       <span className="dt-voice-past-label">
         {entry.label === "" ? "Nothing said" : entry.label}
       </span>
-      <span className="dt-voice-past-facts">{factsOf(entry, now)}</span>
+      <span className="dt-voice-past-facts">
+        {factsOf(entry, now, showsPage)}
+      </span>
     </>
   );
   return (

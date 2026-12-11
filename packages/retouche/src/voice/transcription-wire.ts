@@ -8,11 +8,8 @@ import {
   listedTranscriberSchema,
 } from "../protocol";
 
-export const languageCodeSchema = z.string().regex(/^[a-z]{2,3}$/);
-
 export const voiceTranscriptRequestSchema = z.object({
   audio: z.string().startsWith("data:audio/"),
-  language: languageCodeSchema.optional(),
   transcriber: voiceIdSchema,
 });
 
@@ -35,7 +32,6 @@ export const voiceStreamRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("open"),
     audio: pcmSchema,
-    language: z.string().max(35),
     phrases: z.array(z.string().max(PHRASE_MAX_LENGTH)).max(100),
     sampleRate: z.number().int().min(8000).max(96_000),
     transcriber: voiceIdSchema,

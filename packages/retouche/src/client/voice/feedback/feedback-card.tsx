@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, Ref } from "react";
 
 import { clock } from "../../../clock";
 import { locationText } from "../../../element-markdown";
@@ -13,7 +13,7 @@ import {
   CheckIcon,
   CloseIcon,
   CopyIcon,
-  RetryIcon,
+  UndoIcon,
 } from "../../shell/icons";
 import { type FollowCard, FollowStatus } from "../follow/follow-status";
 import { landFromDraft } from "../view/run/card-landing";
@@ -27,7 +27,7 @@ export const UNDO_NAME = "Ask the agent to undo";
 
 const ITEM_TOOLS = {
   dismiss: { icon: <CloseIcon />, label: DISMISS_NAME },
-  undo: { icon: <RetryIcon />, label: UNDO_NAME },
+  undo: { icon: <UndoIcon />, label: UNDO_NAME },
 } as const;
 
 const COPY_FACES = { copied: "Copied", failed: "Copy failed" } as const;
@@ -41,7 +41,7 @@ export function CopyButton({
   copier: ReviewCopy;
   label: string;
   request: Omit<CopyRequest, "anchor">;
-  variant?: "icon";
+  variant?: "icon" | "primary";
 }) {
   const state = copier.stateOf(request.key);
   const face = state === "working" ? null : state;
@@ -129,6 +129,8 @@ export interface CardProps {
   isUnderstanding: boolean;
   item: ReviewItem;
   number: number;
+  onDismiss: () => void;
+  ref?: Ref<HTMLElement>;
   showsPage: boolean;
   voice: Voice;
 }
@@ -137,8 +139,12 @@ function ItemTool({
   followCard,
   isUndoAsked,
   item,
+  onDismiss,
   voice,
-}: Pick<CardProps, "followCard" | "isUndoAsked" | "item" | "voice">) {
+}: Pick<
+  CardProps,
+  "followCard" | "isUndoAsked" | "item" | "onDismiss" | "voice"
+>) {
   if (item.kind !== "feedback" || isUndoAsked) {
     return null;
   }
@@ -149,7 +155,11 @@ function ItemTool({
       aria-label={label}
       className="icon-btn"
       onClick={() => {
-        voice.actions[tool](item.id);
+        if (tool === "dismiss") {
+          onDismiss();
+        } else {
+          voice.actions.undo(item.id);
+        }
       }}
       title={label}
       type="button"
@@ -159,7 +169,9 @@ function ItemTool({
   );
 }
 
-function CardTools(props: Omit<CardProps, "isUnderstanding" | "showsPage">) {
+function CardTools(
+  props: Omit<CardProps, "isUnderstanding" | "ref" | "showsPage">
+) {
   const { copier, editor, item, number } = props;
   const element = item.moment?.element ?? null;
   const site = element?.callSite ?? element?.componentSite ?? null;
@@ -182,14 +194,22 @@ function CardTools(props: Omit<CardProps, "isUnderstanding" | "showsPage">) {
 }
 
 export function FeedbackCard(props: CardProps) {
-  const { followCard, isUndoAsked, isUnderstanding, item, showsPage, voice } =
-    props;
+  const {
+    followCard,
+    isUndoAsked,
+    isUnderstanding,
+    item,
+    ref,
+    showsPage,
+    voice,
+  } = props;
   const isFeedback = item.kind === "feedback";
   return (
     <article
       className="dt-voice-card"
       data-kind={item.kind}
       data-understanding={isUnderstanding}
+      ref={ref}
     >
       {isFeedback && item.moment && (
         <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />

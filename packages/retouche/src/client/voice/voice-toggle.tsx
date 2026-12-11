@@ -5,9 +5,9 @@ import { presence } from "../motion/presence";
 import { claimLostFocus } from "../shell/focused-element";
 import { MicIcon, ResumeIcon, StopIcon } from "../shell/icons";
 import { RESUME_NAME, STOP_NAME } from "./view/composer/voice-composer";
+import { counted } from "./view/counted";
 import { BarCaption } from "./view/live/live-caption";
 import { LevelMeter, Timer } from "./view/live/live-values";
-import { isBlocker } from "./view/voice-problem";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "./voice";
 
 export const SESSION_NAME = "Voice session";
@@ -39,7 +39,7 @@ interface FaceProps {
 }
 
 function IdleFace({ count, place, voice }: FaceProps) {
-  const needsAttention = voice.problem !== null && !isBlocker(voice.problem);
+  const needsAttention = voice.problem !== null && !voice.isBlocked;
   return (
     <>
       {place === "bar" ? (
@@ -80,14 +80,16 @@ function LiveFace({ place, voice }: Omit<FaceProps, "count">) {
 }
 
 function mainLabel(voice: Voice, count: number): string {
-  const { phase, problem } = voice;
+  const { isBlocked, phase, problem } = voice;
   if (PHASE_TRAITS[phase].isUnderway) {
     return `${SESSION_NAME}: ${phase}`;
   }
-  if (problem !== null && !isBlocker(problem)) {
+  if (problem !== null && !isBlocked) {
     return `${SESSION_NAME}: needs attention`;
   }
-  return count > 0 ? `${SESSION_NAME}: ${count}` : SESSION_NAME;
+  return count > 0
+    ? `${SESSION_NAME}: ${counted(count, "item")}`
+    : SESSION_NAME;
 }
 
 function Face({ count, isTab, place, voice }: FaceProps & { isTab: boolean }) {
@@ -145,6 +147,7 @@ function LiveButtons({
         <button
           aria-label={RESUME_NAME}
           className="icon-btn"
+          disabled={voice.isBlocked}
           onClick={actions.resume}
           ref={presence}
           title={RESUME_NAME}
@@ -195,7 +198,9 @@ export function VoiceToggle(props: ToggleProps) {
       data-place={place}
     >
       <MainButton buttonRef={buttonRef} {...props} />
-      {canStop && !isTab && <LiveButtons onOpen={onOpen} voice={voice} />}
+      {canStop && place === "bar" && (
+        <LiveButtons onOpen={onOpen} voice={voice} />
+      )}
     </div>
   );
 }

@@ -10,7 +10,6 @@ export interface TranscriberCall {
   audio: AudioClip;
   config: EndpointConfig;
   key: EndpointKey | null;
-  language: string | undefined;
   signal: AbortSignal;
   timesWords: boolean;
 }
@@ -56,7 +55,7 @@ function alignedOffsets(text: string, timed: readonly TimedWord[]): number[] {
 }
 
 function transcriptForm(call: TranscriberCall): FormData {
-  const { audio, config, language, timesWords } = call;
+  const { audio, config, timesWords } = call;
   const form = new FormData();
   form.append(
     "file",
@@ -64,9 +63,6 @@ function transcriptForm(call: TranscriberCall): FormData {
     `recording.${audio.extension}`
   );
   form.append("model", config.model);
-  if (language !== undefined) {
-    form.append("language", language);
-  }
   if (timesWords) {
     form.append("response_format", "verbose_json");
     form.append("timestamp_granularities[]", "word");

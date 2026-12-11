@@ -18,7 +18,11 @@ import {
 } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
 import { voiceFeedback, voicePassage, voiceSession } from "../voice-fixture";
-import { DELETE_SESSION_NAME, DISCARD_NAME, KEEP_NAME } from "./history-row";
+import {
+  DELETE_SESSION_NAME,
+  CONFIRM_DELETE_NAME,
+  KEEP_NAME,
+} from "./history-row";
 import { SAVED_SESSIONS_NAME, TRY_AGAIN_NAME } from "./session-history";
 
 const route = setUpVoicePage();
@@ -165,7 +169,9 @@ describe("deleting from the history", () => {
     fireEvent.click(
       within(row).getByRole("button", { name: DELETE_SESSION_NAME })
     );
-    fireEvent.click(within(row).getByRole("button", { name: DISCARD_NAME }));
+    fireEvent.click(
+      within(row).getByRole("button", { name: CONFIRM_DELETE_NAME })
+    );
     await wait(50);
 
     expect([...route.server().sessions.keys()]).toStrictEqual([BUTTON.id]);
@@ -181,7 +187,9 @@ describe("deleting from the history", () => {
     fireEvent.click(
       within(row).getByRole("button", { name: DELETE_SESSION_NAME })
     );
-    fireEvent.click(within(row).getByRole("button", { name: DISCARD_NAME }));
+    fireEvent.click(
+      within(row).getByRole("button", { name: CONFIRM_DELETE_NAME })
+    );
     await wait(50);
 
     expect(route.server().sessions.size).toBe(0);

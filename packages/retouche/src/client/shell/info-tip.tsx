@@ -1,8 +1,8 @@
 import { Tooltip } from "@base-ui/react/tooltip";
 import { type ReactNode, type RefCallback, use, useId, useState } from "react";
 
-import { InfoIcon } from "../../../shell/icons";
-import { PopupContainer } from "../../../shell/portal/overlay-root";
+import { InfoIcon } from "./icons";
+import { PopupContainer } from "./portal/overlay-root";
 
 const TIP_GAP = 4;
 const TIP_OUTDENT = -6;

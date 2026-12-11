@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { VoicePageLayer } from "../../page/voice-page-layer";
 import { RECORDER_PHASES, type RecorderPhase } from "../../voice";
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
-import { SETTINGS_NAME } from "../composer/pickers/composer-tray";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,
@@ -60,56 +59,40 @@ function buttonsIn(scope: HTMLElement) {
 
 const PANEL: Record<
   RecorderPhase,
-  {
-    canCopy: boolean;
-    hasHistory: boolean;
-    hasSettings: boolean;
-    isLive: boolean;
-  }
+  { canCopy: boolean; hasHistory: boolean; isLive: boolean }
 > = {
-  idle: { canCopy: true, hasHistory: true, hasSettings: true, isLive: false },
-  paused: {
-    canCopy: false,
-    hasHistory: false,
-    hasSettings: true,
-    isLive: true,
-  },
-  recording: {
-    canCopy: false,
-    hasHistory: false,
-    hasSettings: true,
-    isLive: true,
-  },
-  starting: {
-    canCopy: false,
-    hasHistory: false,
-    hasSettings: true,
-    isLive: true,
-  },
+  idle: { canCopy: true, hasHistory: true, isLive: false },
+  paused: { canCopy: false, hasHistory: false, isLive: true },
+  recording: { canCopy: false, hasHistory: false, isLive: true },
+  starting: { canCopy: false, hasHistory: false, isLive: true },
 };
+
+const WRITER = { isDisabled: false, name: `${AGENT_NAME}: Claude Code` };
 
 const RECORDER: Record<RecorderPhase, { isDisabled: boolean; name: string }[]> =
   {
     idle: [
-      { isDisabled: false, name: SETTINGS_NAME },
       { isDisabled: false, name: `${LISTENING_GROUP_NAME}: ${BROWSER_NAME}` },
       { isDisabled: false, name: RECORD_MORE_NAME },
-      { isDisabled: false, name: `${AGENT_NAME}: Claude Code` },
+      WRITER,
     ],
     paused: [
-      { isDisabled: false, name: SETTINGS_NAME },
-      { isDisabled: false, name: STOP_NAME },
       { isDisabled: false, name: RESUME_NAME },
+      { isDisabled: false, name: `${LISTENING_GROUP_NAME}: ${BROWSER_NAME}` },
+      { isDisabled: false, name: STOP_NAME },
+      WRITER,
     ],
     recording: [
-      { isDisabled: false, name: SETTINGS_NAME },
-      { isDisabled: false, name: STOP_NAME },
       { isDisabled: false, name: PAUSE_NAME },
+      { isDisabled: false, name: `${LISTENING_GROUP_NAME}: ${BROWSER_NAME}` },
+      { isDisabled: false, name: STOP_NAME },
+      WRITER,
     ],
     starting: [
-      { isDisabled: false, name: SETTINGS_NAME },
-      { isDisabled: false, name: STOP_NAME },
       { isDisabled: true, name: PAUSE_NAME },
+      { isDisabled: false, name: `${LISTENING_GROUP_NAME}: ${BROWSER_NAME}` },
+      { isDisabled: false, name: STOP_NAME },
+      WRITER,
     ],
   };
 
@@ -170,7 +153,6 @@ describe("the panel's voice place in every phase", () => {
     expect({
       canCopy: isNamed(COPY_ALL_NAME),
       hasHistory: isNamed(SESSIONS_NAME),
-      hasSettings: isNamed(SETTINGS_NAME),
       isLive: screen.queryByRole("region", { name: "Recording" }) !== null,
     }).toStrictEqual(PANEL[phase]);
   });
@@ -223,11 +205,11 @@ describe("the voice toggle in every phase", () => {
   });
 
   it.each(RECORDER_PHASES)(
-    "the panel's Session tab leaves recording to the place while %s",
+    "the panel's Session leaves recording to the place while %s",
     (phase) => {
       const { container } = render(
         <VoiceToggle
-          isPlaceShown
+          isPlaceShown={false}
           onOpen={vi.fn<() => void>()}
           place="panel"
           voice={voiceIn(phase).voice}

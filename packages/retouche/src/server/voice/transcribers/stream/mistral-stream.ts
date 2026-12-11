@@ -5,7 +5,6 @@ import type { EndpointKey } from "../../endpoint/endpoint-call";
 import type { EndpointConfig } from "../../voice-options";
 
 export interface StreamSettings {
-  language: string;
   phrases: readonly string[];
   sampleRate: number;
 }
@@ -34,12 +33,10 @@ export type StreamSocketClass = new (
 interface StreamSession {
   audio_format: { encoding: "pcm_s16le"; sample_rate: number };
   context_bias: readonly string[];
-  language?: string;
   target_streaming_delay_ms: number;
 }
 
 const DELAY_MS = 480;
-const TWO_LETTERS = /^[a-z]{2}$/;
 const CHUNK_SECONDS = 0.1;
 const BYTES_PER_SAMPLE = 2;
 const DONE_TIMEOUT_MS = 10_000;
@@ -93,12 +90,11 @@ function streamUrl(config: EndpointConfig): string {
   return `${base}/audio/transcriptions/realtime?model=${encodeURIComponent(config.model)}`;
 }
 
+// Mistral detects the spoken language itself.
 function sessionOf(settings: StreamSettings): StreamSession {
-  const [language = ""] = settings.language.toLowerCase().split("-");
   return {
     audio_format: { encoding: "pcm_s16le", sample_rate: settings.sampleRate },
     context_bias: settings.phrases,
-    ...(TWO_LETTERS.test(language) && { language }),
     target_streaming_delay_ms: DELAY_MS,
   };
 }

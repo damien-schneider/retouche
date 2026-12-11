@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
-function openOptions(name: string): HTMLElement {
+export function openOptions(name: string): HTMLElement {
   const trigger = screen.getByRole("combobox", { name });
   trigger.focus();
   fireEvent.click(trigger);

@@ -61,10 +61,17 @@ export function changed(
   if (request.kind === "end") {
     return { ...session, endedAt: request.endedAt };
   }
-  const isDismissed = ({ id }: { id: string }) => id === request.feedbackId;
+  const isNamed = ({ id }: { id: string }) => id === request.feedbackId;
+  if (request.kind === "restore") {
+    return {
+      ...session,
+      dismissed: session.dismissed.filter((item) => !isNamed(item)),
+      feedback: [...session.feedback, ...session.dismissed.filter(isNamed)],
+    };
+  }
   return {
     ...session,
-    dismissed: [...session.dismissed, ...session.feedback.filter(isDismissed)],
-    feedback: session.feedback.filter((item) => !isDismissed(item)),
+    dismissed: [...session.dismissed, ...session.feedback.filter(isNamed)],
+    feedback: session.feedback.filter((item) => !isNamed(item)),
   };
 }

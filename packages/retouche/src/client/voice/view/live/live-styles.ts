@@ -17,13 +17,15 @@ export const LIVE_STYLES = `
   animation: rt-swap 200ms var(--rt-ease);
 }
 .dt-voice-toggle[data-place="panel"] .dt-count { position: static; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; color: var(--rt-text-faint); font-size: 12px; }
-.dt-voice-toggle[data-live="true"] .dt-voice-main {
-  gap: 8px; width: auto; padding: 0 12px 0 11px;
+/* On the bar, Session becomes a red pill beside Stop. In the panel it stays a tab: the dot and the meter tell it is live, and the dock holds the controls. */
+.dt-voice-toggle[data-live="true"] .dt-voice-main { gap: 8px; }
+.dt-voice-toggle[data-place="bar"][data-live="true"] .dt-voice-main {
+  width: auto; padding: 0 12px 0 11px;
   background: color-mix(in srgb, var(--rt-error) 10%, transparent); color: var(--rt-text);
   font-size: 12px; font-weight: 550;
 }
 .dt-voice-stop { color: var(--rt-error-ink); }
-.dt-voice-toggle[data-live="true"][data-phase="recording"] .dt-voice-main {
+.dt-voice-toggle[data-place="bar"][data-live="true"][data-phase="recording"] .dt-voice-main {
   background: color-mix(in srgb, var(--rt-error) 15%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rt-error) 40%, transparent);
 }
@@ -34,7 +36,20 @@ export const LIVE_STYLES = `
   to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--rt-error) 0%, transparent); }
 }
 [data-phase="paused"] .dt-voice-rec { background: var(--rt-text-faint); }
-.dt-voice-clock { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.dt-voice-clock { display: inline-flex; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+/* A changed figure rises in from a blur while the one it replaces, drawn from data-was, rises out into one. */
+.dt-voice-figure { position: relative; display: inline-block; }
+.dt-voice-figure[data-was] > span { display: inline-block; animation: dt-voice-figure-in 280ms var(--rt-ease) both; }
+.dt-voice-figure[data-was]::after {
+  content: attr(data-was); position: absolute; inset: 0; pointer-events: none;
+  animation: dt-voice-figure-out 280ms var(--rt-ease) both;
+}
+@keyframes dt-voice-figure-in { from { opacity: 0; translate: 0 45%; filter: blur(3px); } }
+@keyframes dt-voice-figure-out { to { opacity: 0; translate: 0 -45%; filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .dt-voice-figure[data-was] > span { animation-name: dt-voice-aim-still; }
+  .dt-voice-figure[data-was]::after { content: none; }
+}
 .dt-voice-paused { color: var(--rt-text-muted); }
 .dt-voice-meter { display: inline-flex; align-items: center; gap: 2px; height: 14px; color: var(--rt-error-ink); }
 .dt-voice-meter i {
@@ -83,8 +98,8 @@ export const LIVE_STYLES = `
 .dt-voice-hold { flex: none; margin-inline-start: auto; }
 .dt-voice-hold[data-held="true"] { color: var(--rt-text-muted); }
 ${HOVER_CAPABLE} {
-  .dt-voice-toggle[data-live="true"] .dt-voice-main:hover { background: color-mix(in srgb, var(--rt-error) 16%, transparent); }
-  .dt-voice-toggle[data-live="true"][data-phase="recording"] .dt-voice-main:hover { background: color-mix(in srgb, var(--rt-error) 22%, transparent); }
+  .dt-voice-toggle[data-place="bar"][data-live="true"] .dt-voice-main:hover { background: color-mix(in srgb, var(--rt-error) 16%, transparent); }
+  .dt-voice-toggle[data-place="bar"][data-live="true"][data-phase="recording"] .dt-voice-main:hover { background: color-mix(in srgb, var(--rt-error) 22%, transparent); }
 }
 @media (max-width: 720px) {
   .dt-voice-ticker { display: none; }

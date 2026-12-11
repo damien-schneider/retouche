@@ -60,7 +60,8 @@ export class SessionSync {
   #unsentShots = new Map<string, UnsentShot>();
   #unsentEnd: { endedAt: number | null } | null = null;
   #failed = new Set<string>();
-  #dismissing = new Set<string>();
+  #dismissing = new Map<string, Promise<unknown>>();
+  #restoring = new Set<string>();
   #flushing: Promise<void> | null = null;
   #requests = 0;
   #pending = new Set<Promise<unknown>>();
@@ -89,6 +90,7 @@ export class SessionSync {
         dismissing: this.#dismissing,
         moments: this.#events.moments().all,
         passages: this.#queue.all,
+        restoring: this.#restoring,
       })
     );
   }
@@ -109,7 +111,8 @@ export class SessionSync {
     this.#unsentShots = new Map();
     this.#unsentEnd = null;
     this.#failed = new Set();
-    this.#dismissing = new Set();
+    this.#dismissing = new Map();
+    this.#restoring = new Set();
     this.#flushing = null;
     this.#pending = new Set();
   }
@@ -260,10 +263,21 @@ export class SessionSync {
   }
 
   async dismiss(feedbackId: string): Promise<void> {
-    this.#dismissing.add(feedbackId);
+    const posted = this.post({ feedbackId, kind: "dismiss" });
+    this.#dismissing.set(feedbackId, posted);
     this.#events.onChange();
-    await this.post({ feedbackId, kind: "dismiss" });
+    await posted;
     this.#dismissing.delete(feedbackId);
+    this.#events.onChange();
+  }
+
+  async restore(feedbackId: string): Promise<void> {
+    this.#restoring.add(feedbackId);
+    this.#events.onChange();
+    // A restore that overtook its dismiss would be undone by it.
+    await this.#dismissing.get(feedbackId);
+    await this.post({ feedbackId, kind: "restore" });
+    this.#restoring.delete(feedbackId);
     this.#events.onChange();
   }
 

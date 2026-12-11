@@ -16,12 +16,10 @@ export function HeadTool({
   children,
   icon,
   name,
-  status,
 }: {
   children: ReactNode;
   icon: ReactNode;
   name: string;
-  status: string | null;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -35,9 +33,8 @@ export function HeadTool({
     <Popover.Root onOpenChange={setIsOpen} open={isOpen}>
       <span className="dt-head-tool" ref={closesOnEscape(tray)}>
         <Popover.Trigger
-          aria-label={status === null ? name : `${name}: ${status}`}
+          aria-label={name}
           className="icon-btn"
-          data-marked={status !== null}
           ref={anchor}
           title={name}
           type="button"

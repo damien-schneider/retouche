@@ -57,6 +57,7 @@ function HistoryList({
   if (state.sessions.length === 0) {
     return <p className="dt-voice-note">No saved sessions yet.</p>;
   }
+  const showsPage = new Set(state.sessions.map(({ page }) => page)).size > 1;
   return (
     <ul aria-label={SAVED_SESSIONS_NAME} className="dt-voice-past-list">
       {state.sessions.map((entry) => (
@@ -69,6 +70,7 @@ function HistoryList({
           onOpen={() => {
             onOpen(entry.id);
           }}
+          showsPage={showsPage}
         />
       ))}
     </ul>
