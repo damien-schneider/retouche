@@ -27,7 +27,11 @@ import { codexCli } from "./cli/codex-cli";
 import { mastracodeCli } from "./cli/mastracode-cli";
 import { cliSettings } from "./cli/settings/cli-settings";
 import { signInState } from "./cli/sign-in-state";
-import type { DetectedLaunch } from "./registry/registry-detection";
+import { speaksAcp } from "./registry/acp-handshake";
+import {
+  type DetectedLaunch,
+  SELF_ADAPTERS,
+} from "./registry/registry-detection";
 import { freeAgents, scanRegistry } from "./registry/registry-scan";
 import type { RegistryEntry, RegistrySource } from "./registry/registry-source";
 
@@ -100,6 +104,30 @@ function acpAgent(
   };
 }
 
+interface AcpRoute {
+  adapter: DetectedLaunch | undefined;
+  command: string | null;
+  env: RouteEnv;
+  name: string;
+}
+
+// A separate adapter wins unless the agent is pinned to a path; an agent that
+// speaks ACP itself counts only once it answers the handshake.
+async function builtInLaunch(
+  id: BuiltInAgentId,
+  { adapter, command, env, name }: AcpRoute
+): Promise<AcpLaunch | null> {
+  if (adapter !== undefined && agentOverride(id, env) === "") {
+    return { ...adapter, kind: "acp", name, signInCommand: id };
+  }
+  const self = SELF_ADAPTERS.get(id);
+  if (self === undefined || command === null) {
+    return null;
+  }
+  const launch: AcpLaunch = { ...self, command, kind: "acp", name };
+  return (await speaksAcp(launch, env)) ? launch : null;
+}
+
 async function builtInAgent(
   { id, name }: (typeof BUILT_IN_AGENTS)[number],
   { adapter, reach }: { adapter: DetectedLaunch | undefined; reach: Reach }
@@ -112,15 +140,14 @@ async function builtInAgent(
     command === null
       ? null
       : async () => await signInState(command, cli.signIn, env);
-  if (adapter !== undefined && agentOverride(id, env) === "") {
-    const launch = {
-      ...adapter,
-      defaults: cli.defaults,
-      kind: "acp" as const,
-      name,
-      signInCommand: id,
-    };
-    return { ...acpAgent(agent, launch, reach), checkSignIn };
+  const launch = await builtInLaunch(id, { adapter, command, env, name });
+  if (launch !== null) {
+    const launched = acpAgent(
+      agent,
+      { ...launch, defaults: cli.defaults },
+      reach
+    );
+    return { ...launched, checkSignIn };
   }
   if (command === null) {
     return null;

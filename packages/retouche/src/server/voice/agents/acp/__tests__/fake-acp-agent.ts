@@ -108,7 +108,7 @@ async function prompt() {
 const state = { mode: "code", model: "fake-small", effort: "medium" };
 const select = (id, name, category, options) => ({ id, name, category, type: "select", currentValue: state[id], options });
 const configOptions = () => [
-  select("mode", "Mode", "mode", [{ value: "code", name: "Code" }, { value: "read-only", name: "Read only" }]),
+  select("mode", "Mode", "mode", [{ value: "code", name: "Code" }, { value: "read-only", name: "Read only" }, { value: "fast", name: "Fast" }]),
   select("model", "Model", "model", [
     { group: "fast", name: "Fast", options: [{ value: "fake-small", name: "Fake Small", description: "Quick answers" }] },
     { group: "smart", name: "Smart", options: [{ value: "fake-large", name: "Fake Large" }] },

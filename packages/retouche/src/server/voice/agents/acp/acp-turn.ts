@@ -113,10 +113,13 @@ function turnUsage(
   };
 }
 
-export async function openSession(
-  agent: ClientContext,
-  workdir: string
-): Promise<OpenedSession> {
+export interface InitializedAgent {
+  imagesInline: boolean;
+}
+
+export async function initializeAgent(
+  agent: ClientContext
+): Promise<InitializedAgent> {
   const initialized = await agent.request(methods.agent.initialize, {
     clientCapabilities: {
       fs: { readTextFile: false, writeTextFile: false },
@@ -124,13 +127,18 @@ export async function openSession(
     },
     protocolVersion: PROTOCOL_VERSION,
   });
+  return { imagesInline: imagePromptsSchema.safeParse(initialized).success };
+}
+
+export async function openSession(
+  agent: ClientContext,
+  workdir: string
+): Promise<OpenedSession> {
+  const { imagesInline } = await initializeAgent(agent);
   const session = await agent
     .buildSession({ cwd: workdir, mcpServers: [] })
     .start();
-  return {
-    imagesInline: imagePromptsSchema.safeParse(initialized).success,
-    session,
-  };
+  return { imagesInline, session };
 }
 
 export async function takeTurn(request: TurnRequest): Promise<TurnOutcome> {

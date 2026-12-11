@@ -179,7 +179,7 @@ function installPackage(
 
 const configSetSchema = z.object({ configId: z.string(), value: z.string() });
 
-function effortsSetBeforePrompt(agent: FakeAcpAgent): string[] {
+function chosenBeforePrompt(agent: FakeAcpAgent, configId: string): string[] {
   const messages = agent.received();
   const prompt = messages.findIndex(
     ({ method }) => method === "session/prompt"
@@ -188,7 +188,7 @@ function effortsSetBeforePrompt(agent: FakeAcpAgent): string[] {
     .slice(0, prompt)
     .filter(({ method }) => method === "session/set_config_option")
     .map(({ params }) => configSetSchema.parse(params))
-    .filter(({ configId }) => configId === "effort")
+    .filter((chosen) => chosen.configId === configId)
     .map(({ value }) => value);
 }
 
@@ -323,7 +323,7 @@ describe("Claude Code through its ACP adapter, left on its defaults", () => {
     );
     const settings = await settingsOf(handler, "claude");
 
-    expect(effortsSetBeforePrompt(claude)).toStrictEqual(["low"]);
+    expect(chosenBeforePrompt(claude, "effort")).toStrictEqual(["low"]);
     expect(settings).toMatchObject({
       kind: "ready",
       settings: [
@@ -331,6 +331,45 @@ describe("Claude Code through its ACP adapter, left on its defaults", () => {
         { category: "thought_level", value: "low" },
       ],
     });
+  });
+});
+
+function mastracodeOn(here: Machine, agent: FakeAcpAgent): void {
+  const path = join(here.bin, "mastracode");
+  writeAgentScript(path, agent);
+  here.env.RETOUCHE_MASTRACODE_PATH = path;
+}
+
+describe("Mastra Code through its own ACP", () => {
+  it("writes the cards over ACP in fast mode once `mastracode --acp` answers", async () => {
+    const mastra = fakeAcpAgent(sandbox, ["--config-options"]);
+    const here = machine();
+    here.env.FAKE_ACP_REPLY = JSON.stringify({ items: [], removed: [] });
+    mastracodeOn(here, mastra);
+    const handler = handlerOn(here);
+    const { id } = await recordedSession(handler);
+
+    await analyzedSession(
+      await handler(
+        routeRequest("/voice/analysis", {
+          agent: "mastracode",
+          images: VOICE_MAX_IMAGES,
+          session: id,
+        })
+      )
+    );
+
+    expect(chosenBeforePrompt(mastra, "mode")).toStrictEqual(["fast"]);
+  });
+
+  it("says to run `mastracode login` when no provider is signed in", async () => {
+    const here = machine();
+    mastracodeOn(here, fakeAcpAgent(sandbox, ["--auth"]));
+
+    const settings = await settingsOf(handlerOn(here), "mastracode");
+
+    expect(settings).toMatchObject({ kind: "signed-out" });
+    expect(JSON.stringify(settings)).toContain("`mastracode login`");
   });
 });
 

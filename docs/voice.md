@@ -172,7 +172,7 @@ There is one folder per project (its folder name and a short hash of its path) a
 The dev route runs the agent itself, in the background, on your existing login and subscription. None is asked to edit a file:
 
 - Claude Code and Codex through their ACP adapter when it is installed, switched to their read-only or plan mode; otherwise `claude -p` with no tools, and `codex exec` in a read-only sandbox;
-- `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off;
+- Mastra Code through `mastracode --acp` in fast mode when that answers; otherwise `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off. Over ACP, Mastra Code starts the MCP servers of its own config;
 - any other ACP agent in its read-only, plan or ask mode when it has one.
 
 Of the permissions an ACP agent asks for, only reading and searching files inside its temporary folder are granted; what it does without asking is up to the agent. Each run uses the model and effort shown under Written by: the model first, then an effort that model offers. Left alone, Claude Code runs Sonnet at low effort, and Codex and Mastra Code their default model at low effort, whether through their CLI or their ACP adapter; an agent that can't list its models runs on these too.

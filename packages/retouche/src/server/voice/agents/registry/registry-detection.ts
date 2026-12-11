@@ -4,12 +4,23 @@ import { basename, join, sep } from "node:path";
 import type { BuiltInAgentId, CatalogAgent } from "../../../../protocol";
 import type { RouteEnv } from "../../../options";
 import { findCommand } from "../agent-detection";
+import {
+  MASTRACODE_ACP_ARGS,
+  MASTRACODE_MODE,
+} from "../cli/settings/mastracode-settings";
 import type { RegistryEntry } from "./registry-source";
 
 export interface DetectedLaunch {
   args: string[];
   command: string;
   env: Record<string, string>;
+}
+
+/** An agent that speaks ACP itself: its own binary, plus these arguments. */
+export interface SelfAdapter {
+  args: string[];
+  mode: string;
+  signInCommand: string;
 }
 
 const PLATFORM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
@@ -35,6 +46,16 @@ export const ADAPTERS = [
   bin: string;
   registryId: string;
 }[];
+
+export const SELF_ADAPTERS: ReadonlyMap<string, SelfAdapter> = new Map(
+  Object.entries({
+    mastracode: {
+      args: MASTRACODE_ACP_ARGS,
+      mode: MASTRACODE_MODE,
+      signInCommand: "mastracode login",
+    },
+  } satisfies Partial<Record<BuiltInAgentId, SelfAdapter>>)
+);
 
 function packageNameOf(spec: string): string {
   return spec.replace(PACKAGE_VERSION, "");
