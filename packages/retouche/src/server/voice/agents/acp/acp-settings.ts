@@ -9,9 +9,13 @@ import type { AgentSettings } from "../../../../voice/analysis-wire";
 import { deferred } from "../../../deferred";
 import type { RouteEnv } from "../../../options";
 import { acpFailure } from "./acp-backend";
-import { connectAgent } from "./acp-permission";
+import { cardSetup } from "./acp-permission";
 import { type AcpLaunch, exitMessage, startAgentProcess } from "./acp-process";
-import { prepareSession, unknownMode } from "./acp-session-config";
+import {
+  prepareSession,
+  type SessionSetup,
+  unknownMode,
+} from "./acp-session-config";
 import { openSession } from "./acp-turn";
 
 const PROBE_TIMEOUT_MS = 30_000;
@@ -20,7 +24,7 @@ interface SettingsRead {
   agent: ClientContext;
   launch: AcpLaunch;
   model: string | undefined;
-  workdir: string;
+  setup: SessionSetup<"cards">;
 }
 
 function probeChoices(
@@ -37,10 +41,11 @@ function probeChoices(
 async function readSettings(read: SettingsRead): Promise<AgentSettings> {
   const { agent, launch, model } = read;
   try {
-    const { session } = await openSession(agent, read.workdir);
+    const { session } = await openSession(agent, read.setup);
     const prepared = await prepareSession({
       agent,
       choices: probeChoices(launch, model),
+      job: read.setup.job,
       mode: launch.mode,
       session,
     });
@@ -65,7 +70,8 @@ export async function probeSettings(
 ): Promise<AgentSettings> {
   const workdir = await mkdtemp(join(tmpdir(), "retouche-settings-"));
   const agentProcess = startAgentProcess(launch, { env, workdir });
-  const connection = connectAgent(agentProcess.stream, workdir);
+  const setup = cardSetup(workdir);
+  const connection = setup.connect(agentProcess.stream);
   const late = deferred<AgentSettings>();
   const timer = setTimeout(() => {
     late.resolve({
@@ -75,7 +81,7 @@ export async function probeSettings(
   }, PROBE_TIMEOUT_MS);
   try {
     return await Promise.race([
-      readSettings({ agent: connection.agent, launch, model, workdir }),
+      readSettings({ agent: connection.agent, launch, model, setup }),
       agentProcess.exit.then((exit) => ({
         error: exitMessage(launch.name, exit),
         kind: "failed" as const,

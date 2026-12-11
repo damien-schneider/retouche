@@ -43,6 +43,7 @@ import {
   createAnalyzer,
   previewAnalysis,
 } from "./analysis/voice-analysis";
+import { applyRoutes } from "./apply/apply-route";
 import { followSetup, getFollow, postFollowMode } from "./follow/follow-route";
 import { getHistory, postHistory } from "./history/history-route";
 import {
@@ -75,6 +76,7 @@ import type { ResolvedVoiceOptions } from "./voice-options";
 export type VoiceEndpoint = (typeof ENDPOINTS)[
   | "voiceAgent"
   | "voiceAnalysis"
+  | "voiceApply"
   | "voiceFigure"
   | "voiceFollow"
   | "voiceHistory"
@@ -290,6 +292,21 @@ function followRoutes(
     },
   };
 }
+function editRoutes(
+  context: VoiceContext,
+  agents: AgentRegistry
+): Record<(typeof ENDPOINTS)["voiceApply"], EndpointRoutes> {
+  const { env, spawnEnv, voice } = context;
+  return {
+    [ENDPOINTS.voiceApply]: applyRoutes(() => ({
+      agents,
+      env,
+      isEnabled: voice.apply,
+      root: context.root(),
+      spawnEnv,
+    })),
+  };
+}
 
 function transcriptionRoutes(
   transcription: TranscriberSetting
@@ -348,6 +365,7 @@ export function createVoiceRoutes(context: VoiceContext): VoiceRoutes {
     ...transcriptionRoutes(transcription),
     ...agentRoutes(agents, { analyze, store }),
     ...followRoutes(context, store),
+    ...editRoutes(context, agents),
     [ENDPOINTS.voiceFigure]: {
       POST: async (request) =>
         outcomeResponse(await postFigure(store, request)),

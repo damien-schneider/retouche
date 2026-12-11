@@ -7,6 +7,7 @@ import type {
   VoiceSession,
 } from "../protocol";
 import type { AgentSettings } from "../voice/analysis-wire";
+import type { ApplyStatus } from "../voice/apply/apply-wire";
 import type { FollowMode, VoiceFollow } from "../voice/follow-cards";
 import type {
   VoiceTranscribers,
@@ -25,6 +26,7 @@ const SAFE_HEADERS = {
 
 type RouteBody =
   | AgentSettings
+  | ApplyStatus
   | ErrorBody
   | FollowMode
   | RouteStatus

@@ -11,6 +11,7 @@ export const ENDPOINTS = {
   status: "/status",
   voiceAgent: "/voice/agent",
   voiceAnalysis: "/voice/analysis",
+  voiceApply: "/voice/apply",
   voiceFigure: "/voice/figure",
   voiceFollow: "/voice/follow",
   voiceHistory: "/voice/history",

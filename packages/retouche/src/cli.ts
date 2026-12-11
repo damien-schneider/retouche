@@ -6,6 +6,11 @@ import { z } from "zod";
 
 import { WATCHED_GROUPS } from "./rules/class-groups";
 import {
+  APPLY_USAGE,
+  runApply,
+  runReport,
+} from "./server/voice/apply/apply-cli";
+import {
   FOLLOW_USAGE,
   runMcp,
   runNext,
@@ -74,13 +79,17 @@ const HELP_FLAGS = new Set(["--help", "-h"]);
 const [command = "", ...args] = process.argv.slice(2);
 const asksHelp = args.some((arg) => HELP_FLAGS.has(arg));
 const isFollowCommand = command === "next" || command === "mcp";
+const isApplyCommand = command === "apply" || command === "report";
+const COMMANDS_USAGE = `${USAGE}\n${FOLLOW_USAGE}\n${APPLY_USAGE}`;
 
 if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
-  process.stdout.write(`${USAGE}\n${FOLLOW_USAGE}`);
+  process.stdout.write(COMMANDS_USAGE);
 } else if (command === "prompt" && asksHelp) {
   process.stdout.write(USAGE);
 } else if (isFollowCommand && asksHelp) {
   process.stdout.write(FOLLOW_USAGE);
+} else if (isApplyCommand && asksHelp) {
+  process.stdout.write(APPLY_USAGE);
 } else if (command === "prompt") {
   const source = installSource(args[0]);
   if (source === null) {
@@ -92,9 +101,11 @@ if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
   process.exitCode = await runNext(args, process.argv[1] ?? "retouche");
 } else if (command === "mcp") {
   process.exitCode = await runMcp(args);
+} else if (command === "apply") {
+  process.exitCode = await runApply(args, process.argv[1] ?? "retouche");
+} else if (command === "report") {
+  process.exitCode = await runReport(args);
 } else {
-  process.stderr.write(
-    `Unknown command: ${command}\n\n${USAGE}\n${FOLLOW_USAGE}`
-  );
+  process.stderr.write(`Unknown command: ${command}\n\n${COMMANDS_USAGE}`);
   process.exitCode = 1;
 }

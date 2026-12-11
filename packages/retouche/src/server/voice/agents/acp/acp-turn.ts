@@ -1,6 +1,7 @@
 import {
   type ActiveSession,
   type ClientContext,
+  type ContentBlock,
   methods,
   PROTOCOL_VERSION,
 } from "@agentclientprotocol/sdk";
@@ -11,7 +12,11 @@ import type { VoiceRunStep } from "../../../../voice/analysis-wire";
 import type { AgentPrompt } from "../agent-backend";
 import { lenient, tokenCount, usdAmount } from "../usage";
 import { promptBlocks } from "./acp-prompt";
-import { prepareSession } from "./acp-session-config";
+import {
+  prepareSession,
+  type SessionJob,
+  type SessionSetup,
+} from "./acp-session-config";
 import { acpStepReader } from "./acp-steps";
 
 export const STOP_REASONS = [
@@ -25,12 +30,7 @@ export const STOP_REASONS = [
 export type StopReason = (typeof STOP_REASONS)[number];
 
 export type TurnOutcome =
-  | {
-      kind: "answered";
-      stopReason: StopReason;
-      text: string;
-      usage: VoiceUsage | null;
-    }
+  | ({ kind: "answered" } & PromptedTurn)
   | { available: string[]; kind: "unknown-mode" };
 
 export interface TurnRequest {
@@ -40,7 +40,7 @@ export interface TurnRequest {
   onStep: (step: VoiceRunStep) => void;
   prompt: AgentPrompt;
   settings: AgentChoices;
-  workdir: string;
+  setup: SessionSetup<"cards">;
 }
 
 export interface OpenedSession {
@@ -132,24 +132,47 @@ export async function initializeAgent(
 
 export async function openSession(
   agent: ClientContext,
-  workdir: string
+  setup: SessionSetup<SessionJob>
 ): Promise<OpenedSession> {
   const { imagesInline } = await initializeAgent(agent);
   const session = await agent
-    .buildSession({ cwd: workdir, mcpServers: [] })
+    .buildSession({ cwd: setup.cwd, mcpServers: setup.mcpServers })
     .start();
   return { imagesInline, session };
 }
 
+export interface PromptedTurn {
+  stopReason: StopReason;
+  text: string;
+  usage: VoiceUsage | null;
+}
+
+/** Sends one prompt and streams its steps until the agent ends the turn. */
+export async function promptTurn(
+  session: ActiveSession,
+  blocks: ContentBlock[],
+  onStep: (step: VoiceRunStep) => void
+): Promise<PromptedTurn> {
+  const [response, streamed] = await Promise.all([
+    session.prompt(blocks),
+    readTurn(session, onStep),
+  ]);
+  const { stopReason, usage } = promptResponseSchema.parse(response);
+  return {
+    stopReason,
+    text: streamed.text,
+    usage: turnUsage(usage, streamed.costUsd),
+  };
+}
+
 export async function takeTurn(request: TurnRequest): Promise<TurnOutcome> {
-  const { imagesInline, session } = await openSession(
-    request.agent,
-    request.workdir
-  );
+  const { setup } = request;
+  const { imagesInline, session } = await openSession(request.agent, setup);
   request.onSession(session.sessionId);
   const prepared = await prepareSession({
     agent: request.agent,
     choices: request.settings,
+    job: setup.job,
     mode: request.mode,
     session,
   });
@@ -162,17 +185,8 @@ export async function takeTurn(request: TurnRequest): Promise<TurnOutcome> {
   const blocks = await promptBlocks({
     imagesInline,
     prompt: request.prompt,
-    workdir: request.workdir,
+    workdir: setup.cwd,
   });
-  const [response, streamed] = await Promise.all([
-    session.prompt(blocks),
-    readTurn(session, request.onStep),
-  ]);
-  const { stopReason, usage } = promptResponseSchema.parse(response);
-  return {
-    kind: "answered",
-    stopReason,
-    text: streamed.text,
-    usage: turnUsage(usage, streamed.costUsd),
-  };
+  const turn = await promptTurn(session, blocks, request.onStep);
+  return { kind: "answered", ...turn };
 }

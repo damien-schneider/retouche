@@ -133,6 +133,7 @@ On Next.js, pass the same options to the route: `export const { GET, POST } = cr
 | `kind: "endpoint"` | Any OpenAI-compatible Chat Completions API: Mastra Gateway, OpenRouter, OpenAI, Ollama or LM Studio. `baseUrl` is the part before `/chat/completions`; the model needs image input and structured output |
 | `apiKeyEnv` | The environment variable holding the key, sent as a Bearer token. An agent or transcriber whose variable is empty is not offered. Leave it out for a local server |
 | `voice.transcriber` | An OpenAI-compatible `/audio/transcriptions` API. Each sentence is sent as one short clip; the audio is never written to disk |
+| `voice.apply` | Off by default. On, the page can start edit mode: `retouche apply` runs the ACP agent you pick in the repo, hands it each card as a prompt, and passes each permission it asks for to the page to answer. Only the dev server's options turn it on, never the page. Once it is on, any script running in the page, the app's or an extension's, can start that agent and answer its permissions, so it can drive edits to the repo |
 
 Invalid voice options stop the dev server at startup with every issue listed under Vite. Under Next.js and Bun, the route builds on its first request, which answers with them, and the overlay shows them.
 

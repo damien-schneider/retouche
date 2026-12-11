@@ -12,7 +12,7 @@ import {
   tookTooLong,
 } from "../agent-backend";
 import { jsonAnswer } from "../text-answer";
-import { connectAgent } from "./acp-permission";
+import { cardSetup } from "./acp-permission";
 import {
   type AcpLaunch,
   type AgentExit,
@@ -152,7 +152,8 @@ async function runAcp(
   call: BackendCall
 ): Promise<BackendReply> {
   const agentProcess = startAgentProcess(config, call);
-  const connection = connectAgent(agentProcess.stream, call.workdir);
+  const setup = cardSetup(call.workdir);
+  const connection = setup.connect(agentProcess.stream);
   const limit = deadline(call.signal);
   const running: Running = {
     config,
@@ -168,7 +169,7 @@ async function runAcp(
       onStep: call.onStep,
       prompt: call.prompt,
       settings: { ...config.defaults, ...call.settings },
-      workdir: call.workdir,
+      setup,
     }),
   };
   try {

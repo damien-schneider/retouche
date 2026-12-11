@@ -1,11 +1,17 @@
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import type { VoiceSession } from "../../../protocol";
 import { failure, type RouteOutcome } from "../../json-response";
 import type { RouteEnv } from "../../options";
 import { NO_FOLDER, readSessionFile } from "../session-store";
 import { projectFolder } from "../user-folders";
-import { applyReport, type FollowReport, nextDelivery } from "./follow-feed";
+import {
+  applyReport,
+  type FollowEvent,
+  type FollowReport,
+  nextDelivery,
+} from "./follow-feed";
 import {
   BEAT_MS,
   EMPTY_FOLLOW,
@@ -34,11 +40,21 @@ export interface FollowCall {
   workspace: string;
 }
 
-interface Turn {
+/** One wait for the next event of the followed session, shared by `next`, `mcp` and `apply`. */
+export interface EventWait {
   deadline: number;
   folder: string;
   heardAt: number;
+  now: () => number;
+  /** Ends the wait early, as Stop in edit mode does. */
+  stop?: AbortSignal;
+  workspace: string;
 }
+
+/** `session` is the one the event came from, with its shots copied into the workspace. */
+export type Waited =
+  | { event: FollowEvent; kind: "event"; session: VoiceSession }
+  | { isRecording: boolean; kind: "idle" };
 
 function idleSince(
   follower: Follower | null,
@@ -52,7 +68,7 @@ function idleSince(
   return isBack ? now : (follower.idleSince ?? now);
 }
 
-async function beat(folder: string, now: number): Promise<Follower> {
+export async function beat(folder: string, now: number): Promise<Follower> {
   const [follower, session] = await Promise.all([
     readFollower(folder),
     followedSession(folder),
@@ -68,7 +84,13 @@ async function beat(folder: string, now: number): Promise<Follower> {
   return next;
 }
 
-async function recordReport(
+export function isRested(follower: Follower, now: number): boolean {
+  return (
+    follower.idleSince !== null && now - follower.idleSince >= IDLE_LIMIT_MS
+  );
+}
+
+export async function recordReport(
   folder: string,
   report: FollowReport,
   now: number
@@ -92,22 +114,18 @@ async function recordReport(
   return { ok: true, value: `Recorded ${report.id} as ${report.outcome}.` };
 }
 
-interface Look {
-  isRecording: boolean;
-  text: string | null;
-}
-
-async function deliver(call: FollowCall, folder: string): Promise<Look> {
+async function deliver(wait: EventWait): Promise<Waited> {
+  const { folder } = wait;
   const session = await followedSession(folder);
   if (session === null) {
-    return { isRecording: false, text: null };
+    return { isRecording: false, kind: "idle" };
   }
   const stored = await readFollow(session.folder);
   const reopened =
     stored === null || (session.endedAt === null && stored.closedAt !== null)
       ? { ...(stored ?? EMPTY_FOLLOW), closedAt: null }
       : stored;
-  const now = call.now();
+  const now = wait.now();
   const isFast = await readFollowMode(folder);
   const delivery = nextDelivery({ follow: reopened, isFast, now, session });
   const follow = delivery?.follow ?? reopened;
@@ -115,7 +133,7 @@ async function deliver(call: FollowCall, folder: string): Promise<Look> {
     await writeFollow(session.folder, follow);
   }
   if (delivery === null) {
-    return { isRecording: true, text: null };
+    return { isRecording: true, kind: "idle" };
   }
   await writeFollower(folder, {
     handedAt: now,
@@ -124,36 +142,48 @@ async function deliver(call: FollowCall, folder: string): Promise<Look> {
     seenAt: now,
     session: session.id,
   });
-  const shown = await withWorkspaceShots(session, call.workspace);
-  const text = eventText(delivery.event, shown, call.reply);
-  return { isRecording: true, text };
+  const shown = await withWorkspaceShots(session, wait.workspace);
+  return { event: delivery.event, kind: "event", session: shown };
 }
 
-async function waitForEvent(call: FollowCall, turn: Turn): Promise<string> {
-  const now = call.now();
-  const isDue = now - turn.heardAt >= BEAT_MS;
+export async function waitForEvent(wait: EventWait): Promise<Waited> {
+  const now = wait.now();
+  const isDue = now - wait.heardAt >= BEAT_MS;
   if (isDue) {
-    await beat(turn.folder, now);
+    await beat(wait.folder, now);
   }
-  const look = await deliver(call, turn.folder);
-  if (look.text !== null) {
-    return look.text;
-  }
-  if (call.now() >= turn.deadline) {
-    return idleText(look.isRecording, call.reply);
+  const look = await deliver(wait);
+  const isOver = wait.now() >= wait.deadline || wait.stop?.aborted === true;
+  if (look.kind === "event" || isOver) {
+    return look;
   }
   await sleep(POLL_MS);
-  return await waitForEvent(call, {
-    ...turn,
-    heardAt: isDue ? now : turn.heardAt,
-  });
+  return await waitForEvent({ ...wait, heardAt: isDue ? now : wait.heardAt });
 }
 
-async function endCall(folder: string, now: number): Promise<void> {
+export async function endCall(folder: string, now: number): Promise<void> {
   const follower = await readFollower(folder);
   if (follower !== null) {
     await writeFollower(folder, { ...follower, isInCall: false, seenAt: now });
   }
+}
+
+async function nextText(call: FollowCall, folder: string): Promise<string> {
+  const now = call.now();
+  const follower = await beat(folder, now);
+  if (isRested(follower, now)) {
+    return restText(IDLE_LIMIT_MS / 60_000);
+  }
+  const waited = await waitForEvent({
+    deadline: now + call.waitMs,
+    folder,
+    heardAt: now,
+    now: call.now,
+    workspace: call.workspace,
+  });
+  return waited.kind === "event"
+    ? eventText(waited.event, waited.session, call.reply)
+    : idleText(waited.isRecording, call.reply);
 }
 
 export async function followNext(
@@ -170,16 +200,7 @@ export async function followNext(
   if (recorded?.ok === false) {
     return recorded;
   }
-  const now = call.now();
-  const { idleSince: idleFrom } = await beat(folder, now);
-  const text =
-    idleFrom !== null && now - idleFrom >= IDLE_LIMIT_MS
-      ? restText(IDLE_LIMIT_MS / 60_000)
-      : await waitForEvent(call, {
-          deadline: now + call.waitMs,
-          folder,
-          heardAt: now,
-        });
+  const text = await nextText(call, folder);
   await endCall(folder, call.now());
   const value = recorded === null ? text : `${recorded.value}\n\n${text}`;
   return { ok: true, value };

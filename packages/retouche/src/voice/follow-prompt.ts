@@ -2,6 +2,9 @@ import type { FollowSetup } from "../protocol";
 
 export const FOLLOW_TOOL = "next_feedback";
 
+/** The one tool `retouche apply` gives its agent, to say how each card went. */
+export const REPORT_TOOL = "report_feedback";
+
 export const FOLLOW_PROMPT = "follow";
 
 const GOAL =

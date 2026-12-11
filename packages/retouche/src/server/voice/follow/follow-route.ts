@@ -27,18 +27,24 @@ interface FollowContext {
   store: SessionStore;
 }
 
-export function followSetup(root: string): FollowSetup | null {
+/** The installed `retouche` CLI the agent and edit mode run, or null when it is missing. */
+export function retoucheCli(root: string): string | null {
   try {
     const manifest = createRequire(join(root, "package.json")).resolve(
       "retouche-dev/package.json"
     );
     const cli = join(dirname(manifest), "dist", "cli.js");
-    return existsSync(cli)
-      ? { command: `node ${JSON.stringify(cli)}`, project: projectId(root) }
-      : null;
+    return existsSync(cli) ? cli : null;
   } catch {
     return null;
   }
+}
+
+export function followSetup(root: string): FollowSetup | null {
+  const cli = retoucheCli(root);
+  return cli === null
+    ? null
+    : { command: `node ${JSON.stringify(cli)}`, project: projectId(root) };
 }
 
 export async function getFollow(

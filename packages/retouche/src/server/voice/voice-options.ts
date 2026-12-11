@@ -61,6 +61,12 @@ export const voiceOptionsSchema = z.object({
         seen.add(id);
       }
     }),
+  /**
+   * Lets the page start `retouche apply`, which hands each feedback card to a
+   * coding agent that edits this repo. Off by default: once on, a script
+   * running in the page can drive edits to the repo.
+   */
+  apply: z.boolean().default(false),
   transcriber: endpointSchema.nullable().default(null),
 });
 

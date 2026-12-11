@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 
 import { workspaceRelativePath } from "../../../source/workspace-path";
+import type { SessionSetup } from "./acp-session-config";
 
 const READ_ONLY_KINDS: ReadonlySet<ToolKind> = new Set(["read", "search"]);
 
@@ -111,10 +112,7 @@ function choose(
     : { optionId: option.optionId, outcome: "selected" };
 }
 
-export function connectAgent(
-  stream: Stream,
-  workdir: string
-): ClientConnection {
+function connectAgent(stream: Stream, workdir: string): ClientConnection {
   const toolCalls = new Map<string, ToolCallSeen>();
   return client({ name: "retouche" })
     .onNotification(methods.client.session.update, ({ params }) => {
@@ -127,4 +125,14 @@ export function connectAgent(
       return { outcome: choose(params, allowed ? ALLOW : REFUSE) };
     })
     .connect(stream);
+}
+
+/** Today's card session: a temp folder, reads inside it allowed, every other request refused, no MCP servers. */
+export function cardSetup(workdir: string): SessionSetup<"cards"> {
+  return {
+    connect: (stream) => connectAgent(stream, workdir),
+    cwd: workdir,
+    job: "cards",
+    mcpServers: [],
+  };
 }

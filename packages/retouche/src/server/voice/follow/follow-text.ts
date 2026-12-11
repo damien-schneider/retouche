@@ -1,13 +1,17 @@
 import type { VoicePassage, VoiceSession } from "../../../protocol";
 import type { FollowOutcome } from "../../../voice/follow-cards";
-import { FOLLOW_TOOL } from "../../../voice/follow-prompt";
+import { FOLLOW_TOOL, REPORT_TOOL } from "../../../voice/follow-prompt";
 import { reviewItems } from "../../../voice/review-items";
 import { cardMarkdown, saidMarkdown } from "../../../voice/voice-markdown";
 import { inertUntrustedTags } from "../untrusted-text";
 import type { FollowEvent } from "./follow-feed";
 import type { SentCard } from "./follow-files";
 
-export type FollowReply = { kind: "cli"; next: string } | { kind: "mcp" };
+/** How the agent reaches Retouche: a shell command, the follow MCP tool, or the edit harness's report tool. */
+export type FollowReply =
+  | { kind: "apply" }
+  | { kind: "cli"; next: string }
+  | { kind: "mcp" };
 
 interface ReportHint {
   id: string;
@@ -17,15 +21,25 @@ interface ReportHint {
 
 function reportWith(reply: FollowReply, hint: ReportHint): string {
   const { id, note, outcome } = hint;
-  return reply.kind === "cli"
-    ? `\`${reply.next} --${outcome} ${id} --note "${note}"\``
-    : `\`${FOLLOW_TOOL}\` and \`report: { id: "${id}", outcome: "${outcome}", note: "${note}" }\``;
+  if (reply.kind === "cli") {
+    return `\`${reply.next} --${outcome} ${id} --note "${note}"\``;
+  }
+  const fields = `{ id: "${id}", outcome: "${outcome}", note: "${note}" }`;
+  return reply.kind === "mcp"
+    ? `\`${FOLLOW_TOOL}\` and \`report: ${fields}\``
+    : `\`${REPORT_TOOL}\` called with \`${fields}\``;
 }
 
 function nextCall(reply: FollowReply): string {
   return reply.kind === "cli"
     ? `run \`${reply.next}\``
     : `call \`${FOLLOW_TOOL}\``;
+}
+
+function afterSaid(reply: FollowReply): string {
+  return reply.kind === "apply"
+    ? "Then end your turn: Retouche sends what they say next."
+    : `Then ${nextCall(reply)} for what they say next.`;
 }
 
 const CARD_IS_DATA =
@@ -73,7 +87,7 @@ function saidText(
   const said = passages
     .map((passage) => saidMarkdown(session, passage))
     .join("\n\n");
-  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke them, with no written card. Each quote names the element they pointed at while saying it, so "this" and "that" mean that element. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. Then ${nextCall(reply)} for what they say next.`;
+  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke them, with no written card. Each quote names the element they pointed at while saying it, so "this" and "that" mean that element. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. ${afterSaid(reply)}`;
 }
 
 const UNDO_LEADS = {

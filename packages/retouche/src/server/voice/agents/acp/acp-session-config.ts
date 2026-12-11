@@ -1,9 +1,12 @@
 import {
   type ActiveSession,
+  type ClientConnection,
   type ClientContext,
+  type McpServer,
   methods,
   type NewSessionResponse,
   type SetSessionConfigOptionResponse,
+  type Stream,
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
 
@@ -13,6 +16,21 @@ import {
   type AgentSettingCategory,
 } from "../../../../protocol";
 import type { AgentSetting } from "../../../../voice/analysis-wire";
+
+/** Cards are written read-only in a temp folder; edits change the repo. */
+export type SessionJob = "cards" | "edits";
+
+/**
+ * What a session runs with for one job: its folder, its MCP servers and who
+ * answers its permission requests. The job parameter keeps a card turn from
+ * ever running on an edit setup, and the other way round.
+ */
+export interface SessionSetup<Job extends SessionJob> {
+  connect: (stream: Stream) => ClientConnection;
+  cwd: string;
+  job: Job;
+  mcpServers: McpServer[];
+}
 
 const READ_ONLY_MODE = /^(?:read[-_]?only|plan|ask)$/i;
 
@@ -70,7 +88,7 @@ const legacyModesSchema = z.object({
 
 type Setter = "config" | "mode" | "model";
 
-interface SessionOption {
+export interface SessionOption {
   category: string | null;
   choices: Choice[];
   id: string;
@@ -235,15 +253,20 @@ type Entered =
   | { kind: "entered"; options: SessionOption[] }
   | { available: string[]; kind: "unknown-mode" };
 
+// Cards fall back to a read-only mode when the agent has one; edits keep the
+// agent's own mode unless one is configured.
 async function enterMode(
   target: Target,
   options: SessionOption[],
-  configured: string | undefined
+  { configured, job }: { configured: string | undefined; job: SessionJob }
 ): Promise<Entered> {
   const modes = options.find((option) => option.category === "mode");
   const available = modes?.choices.map(({ value }) => value) ?? [];
-  const wanted =
-    configured ?? available.find((value) => READ_ONLY_MODE.test(value));
+  const fallback =
+    job === "cards"
+      ? available.find((value) => READ_ONLY_MODE.test(value))
+      : undefined;
+  const wanted = configured ?? fallback;
   if (modes === undefined || wanted === undefined) {
     return configured === undefined
       ? { kind: "entered", options }
@@ -294,13 +317,33 @@ export function unknownMode(
 export interface SessionPreparation {
   agent: ClientContext;
   choices: AgentChoices;
+  job: SessionJob;
   mode: string | undefined;
   session: ActiveSession;
 }
 
+export interface ReadySession {
+  kind: "ready";
+  model: string | null;
+  /** The session's options as last set, so a later change compares with what the agent runs on now. */
+  options: SessionOption[];
+  settings: AgentSetting[];
+}
+
 export type PreparedSession =
-  | { kind: "ready"; model: string | null; settings: AgentSetting[] }
+  | ReadySession
   | { available: string[]; kind: "unknown-mode" };
+
+function readySession(options: SessionOption[]): ReadySession {
+  const settings = agentSettings(options);
+  const model = settings.find(({ category }) => category === "model")?.value;
+  return {
+    kind: "ready",
+    model: model === undefined || model === "" ? null : model,
+    options,
+    settings,
+  };
+}
 
 export async function prepareSession(
   preparation: SessionPreparation
@@ -310,18 +353,24 @@ export async function prepareSession(
   const entered = await enterMode(
     target,
     sessionOptions(session.newSessionResponse),
-    preparation.mode
+    { configured: preparation.mode, job: preparation.job }
   );
   if (entered.kind === "unknown-mode") {
     return entered;
   }
-  const settings = agentSettings(
+  return readySession(
     await applyChoices(target, entered.options, preparation.choices)
   );
-  const model = settings.find(({ category }) => category === "model")?.value;
-  return {
-    kind: "ready",
-    model: model === undefined || model === "" ? null : model,
-    settings,
-  };
+}
+
+/** Applies new choices to a session already prepared, between two turns. */
+export async function rechoose(
+  preparation: Pick<SessionPreparation, "agent" | "choices" | "session">,
+  ready: ReadySession
+): Promise<ReadySession> {
+  const { agent, session } = preparation;
+  const target = { agent, sessionId: session.sessionId };
+  return readySession(
+    await applyChoices(target, ready.options, preparation.choices)
+  );
 }
