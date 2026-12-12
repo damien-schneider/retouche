@@ -58,7 +58,7 @@ The dev route reads its settings from the options of `retouche()`, `createRoute(
 | `allowedHosts` | `RETOUCHE_HOSTS` | Dev hostnames the route answers on besides `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; the variable takes a comma-separated list, and both lists apply. An entry may keep its scheme and port (`https://app.test:3000`); `.example.com` takes a domain and its subdomains, `*.example.com` its subdomains only |
 | `root` |  | The project the route reads source files from; Vite's root, or the working directory under Next.js and Bun |
 | `voice` |  | Voice writers and transcription, in [Voice sessions](voice.md#setting-up-writers-and-speech-to-text) |
-|  | `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH`, `RETOUCHE_MASTRACODE_PATH` | The CLI to run when it is installed somewhere Retouche does not look |
+|  | `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH`, `RETOUCHE_MASTRACODE_PATH`, `RETOUCHE_OMP_PATH` | The CLI to run when it is installed somewhere Retouche does not look |
 
 An editor or a host entry the route can't read stops the dev server at startup under Vite, and fails the route's first request under Next.js and Bun; the overlay then shows the reason. So does a page the route turns away: opened on a hostname it doesn't list, or from another machine. A page opened through this machine's own network address is let through under Vite and Bun, once that hostname is listed.
 

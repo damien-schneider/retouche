@@ -83,7 +83,8 @@ const CACHE_MS = 30_000;
 
 const SETTINGS_CACHE_MS = 5 * 60_000;
 
-const BUILT_IN_CLIS: Record<BuiltInAgentId, AgentCli> = {
+// Oh My Pi has no CLI here: Retouche runs it over ACP only.
+const BUILT_IN_CLIS: Partial<Record<BuiltInAgentId, AgentCli>> = {
   claude: claudeCli,
   codex: codexCli,
   mastracode: mastracodeCli,
@@ -140,19 +141,19 @@ async function builtInAgent(
   const agent = { id, name };
   const cli = BUILT_IN_CLIS[id];
   const checkSignIn =
-    command === null
+    command === null || cli === undefined
       ? null
       : async () => await signInState(command, cli.signIn, env);
   const launch = await builtInLaunch(id, { adapter, command, env, name });
   if (launch !== null) {
     const launched = acpAgent(
       agent,
-      { ...launch, defaults: cli.defaults },
+      { ...launch, defaults: cli?.defaults ?? {} },
       reach
     );
     return { ...launched, checkSignIn };
   }
-  if (command === null) {
+  if (command === null || cli === undefined) {
     return null;
   }
   const settings = remember(id, cliSettings(cli, { command, env, name }));

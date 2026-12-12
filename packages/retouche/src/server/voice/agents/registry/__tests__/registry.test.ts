@@ -149,6 +149,7 @@ function machine(registry?: string): Machine {
       RETOUCHE_ACP_REGISTRY: registry ?? registryUrl,
       RETOUCHE_CODEX_PATH: missing,
       RETOUCHE_MASTRACODE_PATH: missing,
+      RETOUCHE_OMP_PATH: missing,
       XDG_DATA_HOME: data,
     },
   };
@@ -334,10 +335,11 @@ describe("Claude Code through its ACP adapter, left on its defaults", () => {
   });
 });
 
-function mastracodeOn(here: Machine, agent: FakeAcpAgent): void {
-  const path = join(here.bin, "mastracode");
+/** Installs `agent` as the built-in agent run by `command`, at its path override. */
+function builtInOn(here: Machine, command: string, agent: FakeAcpAgent): void {
+  const path = join(here.bin, command);
   writeAgentScript(path, agent);
-  here.env.RETOUCHE_MASTRACODE_PATH = path;
+  here.env[`RETOUCHE_${command.toUpperCase()}_PATH`] = path;
 }
 
 describe("Mastra Code through its own ACP", () => {
@@ -345,7 +347,7 @@ describe("Mastra Code through its own ACP", () => {
     const mastra = fakeAcpAgent(sandbox, ["--config-options"]);
     const here = machine();
     here.env.FAKE_ACP_REPLY = JSON.stringify({ items: [], removed: [] });
-    mastracodeOn(here, mastra);
+    builtInOn(here, "mastracode", mastra);
     const handler = handlerOn(here);
     const { id } = await recordedSession(handler);
 
@@ -364,12 +366,35 @@ describe("Mastra Code through its own ACP", () => {
 
   it("says to run `mastracode login` when no provider is signed in", async () => {
     const here = machine();
-    mastracodeOn(here, fakeAcpAgent(sandbox, ["--auth"]));
+    builtInOn(here, "mastracode", fakeAcpAgent(sandbox, ["--auth"]));
 
     const settings = await settingsOf(handlerOn(here), "mastracode");
 
     expect(settings).toMatchObject({ kind: "signed-out" });
     expect(JSON.stringify(settings)).toContain("`mastracode login`");
+  });
+});
+
+describe("Oh My Pi through its own ACP", () => {
+  it("lists Oh My Pi as an agent that edits once `omp acp` answers", async () => {
+    const here = machine();
+    builtInOn(here, "omp", fakeAcpAgent(sandbox, ["--config-options"]));
+
+    const { agents } = await statusOf(handlerOn(here));
+
+    expect(agents).toContainEqual(
+      expect.objectContaining({ id: "omp", kind: "acp", name: "Oh My Pi" })
+    );
+  });
+
+  it("says to run `omp login` when no provider is signed in", async () => {
+    const here = machine();
+    builtInOn(here, "omp", fakeAcpAgent(sandbox, ["--auth"]));
+
+    const settings = await settingsOf(handlerOn(here), "omp");
+
+    expect(settings).toMatchObject({ kind: "signed-out" });
+    expect(JSON.stringify(settings)).toContain("`omp login`");
   });
 });
 

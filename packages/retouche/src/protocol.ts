@@ -46,6 +46,7 @@ export const BUILT_IN_AGENTS = [
   { id: "claude", name: "Claude Code" },
   { id: "codex", name: "Codex" },
   { id: "mastracode", name: "Mastra Code" },
+  { id: "omp", name: "Oh My Pi" },
 ] as const;
 
 export type BuiltInAgentId = (typeof BUILT_IN_AGENTS)[number]["id"];

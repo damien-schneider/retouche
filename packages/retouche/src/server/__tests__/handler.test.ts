@@ -201,6 +201,7 @@ describe("route endpoints", () => {
         RETOUCHE_CLAUDE_PATH: missing,
         RETOUCHE_CODEX_PATH: missing,
         RETOUCHE_MASTRACODE_PATH: missing,
+        RETOUCHE_OMP_PATH: missing,
         RETOUCHE_EDITOR: "cursor",
       }
     );
@@ -373,6 +374,7 @@ describe("Next route environment", () => {
     vi.stubEnv("RETOUCHE_CLAUDE_PATH", fake.path);
     vi.stubEnv("RETOUCHE_CODEX_PATH", missing);
     vi.stubEnv("RETOUCHE_MASTRACODE_PATH", missing);
+    vi.stubEnv("RETOUCHE_OMP_PATH", missing);
     vi.stubEnv("DATABASE_URL", "postgres://secret");
     vi.stubEnv("RETOUCHE_EDITOR", "zed");
 

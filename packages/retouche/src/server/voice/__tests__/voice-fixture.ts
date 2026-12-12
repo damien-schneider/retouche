@@ -68,6 +68,7 @@ type SandboxVariable =
   | "RETOUCHE_CLAUDE_PATH"
   | "RETOUCHE_CODEX_PATH"
   | "RETOUCHE_MASTRACODE_PATH"
+  | "RETOUCHE_OMP_PATH"
   | "XDG_DATA_HOME";
 
 export function sandboxEnv(folder: string): Record<SandboxVariable, string> {
@@ -77,6 +78,7 @@ export function sandboxEnv(folder: string): Record<SandboxVariable, string> {
     RETOUCHE_CLAUDE_PATH: missing,
     RETOUCHE_CODEX_PATH: missing,
     RETOUCHE_MASTRACODE_PATH: missing,
+    RETOUCHE_OMP_PATH: missing,
     XDG_DATA_HOME: join(folder, "data"),
   };
 }
@@ -287,6 +289,7 @@ const AGENT_PATHS: Record<BuiltInAgentId, string> = {
   claude: "RETOUCHE_CLAUDE_PATH",
   codex: "RETOUCHE_CODEX_PATH",
   mastracode: "RETOUCHE_MASTRACODE_PATH",
+  omp: "RETOUCHE_OMP_PATH",
 };
 
 let agentCount = 0;

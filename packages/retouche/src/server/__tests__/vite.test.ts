@@ -21,11 +21,12 @@ import { machineAddresses } from "../guard/request-guard";
 import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
 
-// A real Claude Code, Codex or Mastra Code on this machine stays out of the tests.
+// A real Claude Code, Codex, Mastra Code or Oh My Pi on this machine stays out of the tests.
 const AGENT_PATH_ENVS = [
   "RETOUCHE_CLAUDE_PATH",
   "RETOUCHE_CODEX_PATH",
   "RETOUCHE_MASTRACODE_PATH",
+  "RETOUCHE_OMP_PATH",
 ];
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-vite-"));

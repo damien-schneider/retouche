@@ -4,7 +4,7 @@ Talk while pointing at the page, and an agent turns what you said into feedback 
 
 Each card says what to change, quotes you, names the component and its call site, and shows the screenshot with the element outlined and an arrow on it. Copy all hands the session to any coding agent as markdown, with what to do with it and each screenshot saved as a file it can open. Every session is saved on your computer, outside the project.
 
-The writer is your own Claude Code, Codex or Mastra Code, any agent from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) installed on your computer, or any ACP agent or OpenAI-compatible model you add. Retouche runs it in the background, so there is nothing to launch or keep open.
+The writer is your own Claude Code, Codex, Mastra Code or Oh My Pi, any agent from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) installed on your computer, or any ACP agent or OpenAI-compatible model you add. Retouche runs it in the background, so there is nothing to launch or keep open.
 
 Voice sessions are experimental and off by default. Turn them on with the `voice` prop: `<Retouche config={config} voice />`.
 
@@ -65,7 +65,7 @@ Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq,
 | To | Set up |
 | --- | --- |
 | Record, then copy what you said and the screenshots for any agent | Nothing beyond the dev route |
-| Have Claude Code, Codex or Mastra Code write the feedback | Install it and sign in once from a terminal; Retouche finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
+| Have Claude Code, Codex, Mastra Code or Oh My Pi write the feedback | Install it and sign in once from a terminal; Retouche finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
 | Have another agent write it | Install one from the + beside Agent; Retouche finds it. Or an `acp` entry in `voice.agents` for one the registry doesn't list |
 | Have a model write it through its API, or a local one | An `endpoint` entry in `voice.agents` |
 | Listen on this device | Nothing: Chrome offers it per language and downloads it once |
@@ -173,12 +173,13 @@ There is one folder per project (its folder name and a short hash of its path) a
 The dev route runs the agent itself, in the background, on your existing login and subscription. None is asked to edit a file:
 
 - Claude Code and Codex through their ACP adapter when it is installed, switched to their read-only or plan mode; otherwise `claude -p` with no tools, and `codex exec` in a read-only sandbox;
-- Mastra Code through `mastracode --acp` in fast mode when that answers; otherwise `mastracode` headless in fast mode, with every tool that writes denied and its MCP servers off. Over ACP, Mastra Code starts the MCP servers of its own config;
+- Mastra Code through `mastracode --acp` in fast mode when that answers; otherwise `mastracode` headless in fast mode, with every tool that writes denied. Either way it starts the MCP servers of its global config: Mastra Code has no switch that turns them off;
+- Oh My Pi through `omp acp --approval-mode always-ask`, in plan mode;
 - any other ACP agent in its read-only, plan or ask mode when it has one.
 
 Of the permissions an ACP agent asks for, only reading and searching files inside its temporary folder are granted; what it does without asking is up to the agent. Each run uses the model and effort shown under Written by: the model first, then an effort that model offers. Left alone, Claude Code runs Sonnet at low effort, and Codex and Mastra Code their default model at low effort, whether through their CLI or their ACP adapter; an agent that can't list its models runs on these too.
 
-It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH` and `RETOUCHE_MASTRACODE_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
+It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH`, `RETOUCHE_MASTRACODE_PATH` and `RETOUCHE_OMP_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
 
 Retouche finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `RETOUCHE_ACP_REGISTRY` points it at another URL, read on the next start without waiting for the day to pass, or `off` turns it off.
 

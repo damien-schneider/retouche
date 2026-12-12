@@ -10,6 +10,7 @@ const OVERRIDES: Record<BuiltInAgentId, string> = {
   claude: "RETOUCHE_CLAUDE_PATH",
   codex: "RETOUCHE_CODEX_PATH",
   mastracode: "RETOUCHE_MASTRACODE_PATH",
+  omp: "RETOUCHE_OMP_PATH",
 };
 
 const HOME_DIRECTORIES = [
@@ -28,6 +29,7 @@ const APP_BINARIES: Record<BuiltInAgentId, string[]> = {
     "/Applications/Codex.app/Contents/Resources/codex",
   ],
   mastracode: [],
+  omp: [],
 };
 
 async function isExecutable(path: string): Promise<boolean> {

@@ -19,7 +19,7 @@ export interface DetectedLaunch {
 /** An agent that speaks ACP itself: its own binary, plus these arguments. */
 export interface SelfAdapter {
   args: string[];
-  mode: string;
+  mode?: string;
   signInCommand: string;
 }
 
@@ -53,6 +53,12 @@ export const SELF_ADAPTERS: ReadonlyMap<string, SelfAdapter> = new Map(
       args: MASTRACODE_ACP_ARGS,
       mode: MASTRACODE_MODE,
       signInCommand: "mastracode login",
+    },
+    // Over ACP, omp edits files without asking unless told `always-ask`: then
+    // every write and command asks through a form the page answers.
+    omp: {
+      args: ["acp", "--approval-mode", "always-ask"],
+      signInCommand: "omp login",
     },
   } satisfies Partial<Record<BuiltInAgentId, SelfAdapter>>)
 );
