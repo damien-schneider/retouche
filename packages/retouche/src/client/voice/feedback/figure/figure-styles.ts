@@ -8,14 +8,12 @@ export const FIGURE_STYLES = `
 .dt-voice-shot img { display: block; width: 100%; height: 100%; user-select: none; }
 .dt-voice-shot-wait { position: absolute; inset: 0; background: var(--rt-bg-hover); animation: rt-fade 200ms var(--rt-ease); }
 .dt-voice-shot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.dt-voice-mark {
-  fill: color-mix(in srgb, var(--rt-accent) 8%, transparent); stroke: var(--rt-accent);
-  stroke-width: 2px; vector-effect: non-scaling-stroke;
-}
-.dt-voice-arrow path { fill: none; stroke: var(--rt-accent); stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.dt-voice-arrow [data-halo="true"] { stroke: var(--rt-card); stroke-width: 6px; }
+.dt-voice-mark { fill: color-mix(in srgb, var(--rt-accent) 8%, transparent); stroke: var(--rt-accent); }
+.dt-voice-arrow path { fill: none; stroke: var(--rt-accent); stroke-linecap: round; stroke-linejoin: round; }
+.dt-voice-arrow [data-halo="true"] { stroke: var(--rt-card); }
 .dt-voice-develop { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--rt-accent); pointer-events: none; }
-.dt-voice-view[data-develop="developing"] .dt-voice-shot { visibility: hidden; }
+/* Until the card knows whether it lands, its picture waits, so a developing one never flashes in whole first. */
+.dt-voice-view:is([data-develop="deciding"], [data-develop="developing"]) .dt-voice-shot { visibility: hidden; }
 .dt-voice-view[data-develop="developing"]::before {
   content: ""; position: absolute; inset: 0;
   background:
@@ -26,13 +24,13 @@ export const FIGURE_STYLES = `
 }
 @keyframes dt-voice-brew { from { opacity: .28; scale: .82; rotate: -10deg; } to { opacity: .6; scale: 1.12; rotate: 10deg; } }
 .dt-voice-view[data-develop="fade"] .dt-voice-shot img { animation: rt-fade 240ms var(--rt-ease); }
-.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"]) :is(.dt-voice-mark, .dt-voice-arrow path) {
-  stroke-dasharray: 1; animation: dt-voice-trace 360ms var(--rt-ease) backwards;
+/* Once the picture shows, its outline draws itself around the element, then the arrow strokes in toward it. */
+.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"], [data-develop="plain"]) .dt-voice-mark {
+  stroke-dasharray: 1; animation: dt-voice-trace 420ms var(--rt-ease) backwards, dt-voice-tint 280ms var(--rt-ease) 280ms backwards;
 }
-.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"]) .dt-voice-mark {
-  animation: dt-voice-trace 360ms var(--rt-ease) backwards, dt-voice-tint 280ms var(--rt-ease) 240ms backwards;
+.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"], [data-develop="plain"]) .dt-voice-arrow path {
+  stroke-dasharray: 1; animation: dt-voice-trace 300ms var(--rt-ease) 200ms backwards;
 }
-.dt-voice-view:is([data-develop="drawn"], [data-develop="fade"]) .dt-voice-arrow path { animation-duration: 280ms; animation-delay: 140ms; }
 @keyframes dt-voice-trace { from { stroke-dashoffset: 1; } }
 @keyframes dt-voice-tint { from { fill-opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

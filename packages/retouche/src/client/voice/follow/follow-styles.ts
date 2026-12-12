@@ -27,7 +27,7 @@ ${HOVER_CAPABLE} { .dt-voice-follow-fast[aria-pressed="false"]:hover { backgroun
 .dt-voice-follow-text figcaption { color: var(--rt-text-faint); font-size: 12px; line-height: 16px; }
 .dt-voice-follow-text pre {
   max-height: 180px; margin: 0; padding: 8px 10px; overflow: auto; border-radius: var(--rt-radius-row);
-  background: var(--rt-bg-subtle); color: var(--rt-text); font: 11.5px/17px var(--rt-font-mono);
+  background: var(--rt-bg-subtle); color: var(--rt-text); font: 12px/17px var(--rt-font);
   white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--rt-border) transparent;
 }
 .dt-voice-follow:is([data-state="following"], [data-state="waiting"]) { flex-direction: row; align-items: center; gap: 8px; min-height: var(--hit); color: var(--rt-text-muted); }

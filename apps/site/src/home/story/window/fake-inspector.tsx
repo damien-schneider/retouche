@@ -311,7 +311,7 @@ function LineCode({ line }: { line: CodeLine }) {
 
 function CodeCard({ block }: { block: CodeBlock }) {
   return (
-    <div className="bg-rt-card shadow-rt-card font-rt-mono rounded-rt-card col-span-full overflow-hidden py-2 text-[11.5px]/[19px] tracking-normal whitespace-pre">
+    <div className="bg-rt-card shadow-rt-card font-rt rounded-rt-card col-span-full overflow-hidden py-2 text-[12px]/[19px] whitespace-pre">
       {block.lines.map((line) => {
         const isMarked = line.number === block.focus || line.gutter === "+";
         return (

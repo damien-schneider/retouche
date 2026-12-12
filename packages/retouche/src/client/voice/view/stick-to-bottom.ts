@@ -8,21 +8,12 @@ const GLIDE = {
   easing: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
 
-function liftLeft(view: HTMLElement): number {
-  const last = view.lastElementChild;
-  if (!last) {
-    return 0;
-  }
-  const [, y = "0"] = getComputedStyle(last).translate.split(" ");
-  return Math.max(0, Number.parseFloat(y) || 0);
+function bottomOf(scroller: HTMLElement): number {
+  return scroller.scrollHeight - scroller.clientHeight;
 }
 
-function bottomOf(scroller: HTMLElement, view: HTMLElement): number {
-  return scroller.scrollHeight - scroller.clientHeight - liftLeft(view);
-}
-
-function isAtBottom(scroller: HTMLElement, view: HTMLElement): boolean {
-  return bottomOf(scroller, view) - scroller.scrollTop <= PINNED_SLACK;
+function isAtBottom(scroller: HTMLElement): boolean {
+  return bottomOf(scroller) - scroller.scrollTop <= PINNED_SLACK;
 }
 
 function contentHeight(view: HTMLElement): number {
@@ -37,6 +28,16 @@ function isGlidable(shift: number): boolean {
     Math.abs(shift) <= GLIDE_MOST &&
     !matchMedia(REDUCED_MOTION).matches
   );
+}
+
+// Growth scrolls smoothly: a new scroll retargets the one under way, so lines arriving fast still read as one motion.
+function followBehavior(shift: number): ScrollBehavior {
+  return shift > 0 && isGlidable(shift) ? "smooth" : "instant";
+}
+
+// A shrink clamps the scroll at once, so only a glide of the content can soften it.
+function isLowering(shift: number): boolean {
+  return shift < 0 && isGlidable(shift);
 }
 
 function glide(view: HTMLElement, shift: number): void {
@@ -59,25 +60,27 @@ export function stickToBottom(
   }
   let isPinned = true;
   let height = contentHeight(view);
-  const follow = () => {
-    if (isPinned) {
-      scroller.scrollTop = bottomOf(scroller, view);
-    }
-  };
+  let lastTop = scroller.scrollTop;
   const settle = () => {
     const shift = contentHeight(view) - height;
     height += shift;
-    follow();
-    if (isPinned && isGlidable(shift)) {
+    if (shift === 0 || !isPinned) {
+      return;
+    }
+    scroller.scrollTo({
+      behavior: followBehavior(shift),
+      top: bottomOf(scroller),
+    });
+    if (isLowering(shift)) {
       glide(view, shift);
     }
   };
-  const resize = () => {
-    height = contentHeight(view);
-    follow();
-  };
+  // The follow only ever scrolls down, so only a move up is the reader leaving the bottom.
   const remember = () => {
-    isPinned = isAtBottom(scroller, view);
+    const top = scroller.scrollTop;
+    isPinned =
+      top < lastTop ? isAtBottom(scroller) : isPinned || isAtBottom(scroller);
+    lastTop = top;
   };
   const changes = new MutationObserver(settle);
   changes.observe(view, {
@@ -86,10 +89,11 @@ export function stickToBottom(
     subtree: true,
   });
   const sizes =
-    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(settle);
   sizes?.observe(view);
   scroller.addEventListener("scroll", remember, { passive: true });
-  follow();
+  scroller.scrollTop = bottomOf(scroller);
+  lastTop = scroller.scrollTop;
   return () => {
     changes.disconnect();
     sizes?.disconnect();

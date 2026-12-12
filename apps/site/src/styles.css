@@ -42,7 +42,6 @@
 
 @theme inline {
   --font-rt: var(--rt-font);
-  --font-rt-mono: var(--rt-font-mono);
   --color-rt-bg: var(--rt-bg);
   --color-rt-hover: var(--rt-bg-hover);
   --color-rt-card: var(--rt-card);

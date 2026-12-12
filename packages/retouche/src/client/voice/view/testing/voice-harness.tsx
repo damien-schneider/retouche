@@ -4,7 +4,6 @@ import type { EditorId } from "../../../../protocol";
 import { OverlayRoot } from "../../../shell/portal/overlay-root";
 import type { VoiceSpot } from "../../../use-layer-navigation";
 import type { Voice } from "../../voice";
-import { VoiceComposer } from "../composer/voice-composer";
 import { voiceCrumb } from "../spots/voice-head";
 import { VoiceSpotView } from "../spots/voice-spot-view";
 
@@ -37,7 +36,6 @@ export function VoiceHarness({
         spot={spot}
         voice={voice}
       />
-      <VoiceComposer voice={voice} />
     </OverlayRoot>
   );
 }

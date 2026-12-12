@@ -54,8 +54,10 @@ const reviewed = voiceSession({
   moments: [voiceMoment("m1", { shotId: "h1" })],
   passages: [
     voicePassage("p1", {
+      endMs: 77_500,
       startMs: 75_000,
       text: "Hmm, this button should be blue",
+      wordMs: [75_000, 76_000, 76_300, 76_600, 76_900, 77_200],
     }),
   ],
   shots: [voiceShot("h1")],
@@ -127,7 +129,7 @@ describe("a feedback card", () => {
     expect(screen.getAllByText("Hmm, this button should be blue")).toHaveLength(
       1
     );
-    expect(card.textContent).toContain("1:15");
+    expect(card.textContent).toContain("1:16");
     expect(card.textContent).toContain("SaveButton");
   });
 
@@ -183,7 +185,7 @@ describe("a card's tools", () => {
     ];
 
     for (const tool of tools) {
-      const row = rowHolding(tool, "1:15");
+      const row = rowHolding(tool, "1:16");
       expect(row).toBeTruthy();
       expect(row?.contains(within(card).getByRole("heading"))).toBeFalsy();
       expect(row?.textContent).not.toContain("Use the primary blue");

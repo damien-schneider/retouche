@@ -1,4 +1,5 @@
 import { HOVER_CAPABLE } from "../../../styles/tokens";
+import { SAID_TYPE } from "../../feedback/feedback-styles";
 
 export const RECORDING_MARKS = [
   '[data-phase="recording"] .dt-voice-live-stop',
@@ -16,8 +17,7 @@ export const LIVE_STYLES = `
   border-radius: 50%; background: var(--rt-error); box-shadow: 0 0 0 2px var(--rt-bg);
   animation: rt-swap 200ms var(--rt-ease);
 }
-.dt-voice-toggle[data-place="panel"] .dt-count { position: static; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; color: var(--rt-text-faint); font-size: 12px; }
-/* On the bar, Session becomes a red pill beside Stop. In the panel it stays a tab: the dot and the meter tell it is live, and the dock holds the controls. */
+/* On the bar, Session becomes a red pill beside Stop. In the panel it stays a tab: the dot tells it is live, and the dock holds the controls. */
 .dt-voice-toggle[data-live="true"] .dt-voice-main { gap: 8px; }
 .dt-voice-toggle[data-place="bar"][data-live="true"] .dt-voice-main {
   width: auto; padding: 0 12px 0 11px;
@@ -67,20 +67,19 @@ export const LIVE_STYLES = `
 .dt-voice-ticker > span { flex: none; }
 .dt-voice-ticker[data-idle="true"] { justify-content: flex-start; color: var(--rt-text-faint); mask-image: none; }
 .dt-voice-live { display: flex; flex-direction: column; gap: 4px; padding-block: 2px; }
-.dt-voice-caption {
-  margin: 0; color: var(--rt-text); font-size: 15px; font-weight: 500; line-height: 22px;
-  letter-spacing: -.01em; text-wrap: pretty;
-}
+/* Plain wrap while words stream in: pretty wrapping would pull earlier words down a line each time one arrives. */
+.dt-voice-caption { margin: 0; color: var(--rt-text); ${SAID_TYPE} }
 .dt-voice-caption[data-quiet="true"] { color: var(--rt-text-faint); }
 .dt-voice-word { animation: dt-voice-word 260ms var(--rt-ease) backwards; }
 @keyframes dt-voice-word { from { opacity: 0; filter: blur(6px); } }
 .dt-voice-caret {
-  display: inline-block; width: 2px; height: 18px; margin-inline: 1px 6px; vertical-align: -4px; border-radius: 1px;
+  display: inline-block; width: 2px; height: 17px; margin-inline: 1px 6px; vertical-align: -4px; border-radius: 1px;
   background: var(--rt-text);
   box-shadow: 0 0 calc(4px + var(--level, 0) * 14px) calc(.5px + var(--level, 0) * 2px) color-mix(in oklab, var(--rt-accent) 85%, #fff);
   transition: box-shadow 90ms linear;
 }
-.dt-voice-quiet { font-weight: 450; }
+/* Waits out a bubble leaving the caption, so the two never overlap. */
+.dt-voice-quiet { animation: rt-fade 200ms var(--rt-ease) 300ms backwards; }
 .dt-voice-live-meta {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 18px; margin: 0;
   color: var(--rt-text-faint); font-size: 12px; line-height: 18px;

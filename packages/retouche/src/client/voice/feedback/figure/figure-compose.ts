@@ -1,5 +1,10 @@
 import { blobDataUrl } from "../../record/screens/blob-data-url";
-import type { FigureArrow, FigurePlan, ShotSize } from "./figure-geometry";
+import {
+  ARROW_STROKES,
+  type FigureArrow,
+  type FigurePlan,
+  type ShotSize,
+} from "./figure-geometry";
 
 export type FigureContext = Pick<
   OffscreenCanvasRenderingContext2D,
@@ -28,8 +33,7 @@ export interface FigureDrawing {
   shot: ShotSize;
 }
 
-const HALO = { color: "#ffffff", width: 3 } as const;
-const ARROW_WIDTH = 1.4;
+const HALO_COLOR = "#ffffff";
 const OUTLINE_FILL_ALPHA = 0.08;
 
 function drawArrow(
@@ -43,8 +47,8 @@ function drawArrow(
   context.lineCap = "round";
   context.lineJoin = "round";
   const inks = [
-    { color: HALO.color, width: stroke * HALO.width },
-    { color: accent, width: stroke * ARROW_WIDTH },
+    { color: HALO_COLOR, width: stroke * ARROW_STROKES.halo },
+    { color: accent, width: stroke * ARROW_STROKES.ink },
   ];
   for (const ink of inks) {
     context.strokeStyle = ink.color;

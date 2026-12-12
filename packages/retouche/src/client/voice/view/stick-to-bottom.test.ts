@@ -27,8 +27,24 @@ function setUp(layout: Layout) {
     Object.defineProperty(child, "animate", { value: animate });
     return animate;
   });
+  const scrolls = vi.fn<HTMLElement["scrollTo"]>();
+  Object.defineProperty(scroller, "scrollTo", { value: scrolls });
   const stop = stickToBottom(view);
-  return { glides, list, params, scroller, stop };
+  return { glides, list, scroller, scrolls, stop };
+}
+
+function sizeOf(
+  scroller: HTMLElement,
+  scrollHeight: number,
+  clientHeight: number
+): void {
+  layoutOf(scroller, () => scrollHeight, "scrollHeight");
+  layoutOf(scroller, () => clientHeight, "clientHeight");
+}
+
+function scrollTo(scroller: HTMLElement, top: number): void {
+  scroller.scrollTop = top;
+  scroller.dispatchEvent(new Event("scroll"));
 }
 
 async function settled(): Promise<void> {
@@ -49,20 +65,33 @@ afterEach(() => {
 });
 
 describe("a conversation pinned to the bottom", () => {
-  it("lifts what was said smoothly when a line arrives below it", async () => {
+  it("scrolls smoothly to a line that arrives below it", async () => {
     const layout = { listTop: 400 };
-    const { glides, list } = setUp(layout);
+    const { glides, list, scroller, scrolls } = setUp(layout);
+    sizeOf(scroller, 1000, 400);
 
     layout.listTop = 340;
     list.append(document.createElement("li"));
     await settled();
 
-    for (const glide of glides) {
-      expect(glide).toHaveBeenCalledWith(
-        [{ translate: "0 60px" }, { translate: "0 0" }],
-        expect.objectContaining({ composite: "add" })
-      );
-    }
+    expect(scrolls).toHaveBeenCalledWith({ behavior: "smooth", top: 600 });
+    expect(glides[0]).not.toHaveBeenCalled();
+  });
+
+  it("keeps following while its own smooth scroll is still on the way down", async () => {
+    const layout = { listTop: 400 };
+    const { list, scroller, scrolls } = setUp(layout);
+    sizeOf(scroller, 1000, 400);
+    layout.listTop = 340;
+    list.append(document.createElement("li"));
+    await settled();
+    scrollTo(scroller, 500);
+
+    layout.listTop = 280;
+    list.append(document.createElement("li"));
+    await settled();
+
+    expect(scrolls).toHaveBeenCalledTimes(2);
   });
 
   it("lowers it smoothly when the recorder leaves", async () => {
@@ -79,62 +108,48 @@ describe("a conversation pinned to the bottom", () => {
       expect.anything()
     );
   });
-
-  it("keeps the newest line in view while a lift is still under way", async () => {
-    const layout = { listTop: 400 };
-    const { list, params, scroller } = setUp(layout);
-    layoutOf(scroller, () => 1000, "scrollHeight");
-    layoutOf(scroller, () => 400, "clientHeight");
-    vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
-      const { style } = document.createElement("div");
-      const translate = element === params ? "0px 40px" : "none";
-      Object.defineProperty(style, "translate", { value: translate });
-      return style;
-    });
-
-    list.append(document.createElement("li"));
-    await settled();
-
-    expect(scroller.scrollTop).toBe(560);
-  });
 });
 
 describe("a conversation that holds still", () => {
   it("leaves the page still while you read further up", async () => {
     const layout = { listTop: 400 };
-    const { glides, list, scroller } = setUp(layout);
-    layoutOf(scroller, () => 2000, "scrollHeight");
-    layoutOf(scroller, () => 500, "clientHeight");
-    scroller.scrollTop = 200;
-    scroller.dispatchEvent(new Event("scroll"));
+    const { glides, list, scroller, scrolls } = setUp(layout);
+    sizeOf(scroller, 2000, 500);
+    scrollTo(scroller, 1500);
+    scrollTo(scroller, 200);
 
     layout.listTop = 340;
     list.append(document.createElement("li"));
     await settled();
 
+    expect(scrolls).not.toHaveBeenCalled();
     expect(glides[0]).not.toHaveBeenCalled();
   });
 
   it("jumps when a whole other session takes its place", async () => {
     const layout = { listTop: 500 };
-    const { glides, list } = setUp(layout);
+    const { list, scrolls } = setUp(layout);
 
     layout.listTop = -900;
     list.append(document.createElement("li"));
     await settled();
 
-    expect(glides[0]).not.toHaveBeenCalled();
+    expect(scrolls).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "instant" })
+    );
   });
 
   it("jumps for people who ask for less motion", async () => {
     preferMotion(true);
     const layout = { listTop: 400 };
-    const { glides, list } = setUp(layout);
+    const { list, scrolls } = setUp(layout);
 
     layout.listTop = 340;
     list.append(document.createElement("li"));
     await settled();
 
-    expect(glides[0]).not.toHaveBeenCalled();
+    expect(scrolls).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "instant" })
+    );
   });
 });

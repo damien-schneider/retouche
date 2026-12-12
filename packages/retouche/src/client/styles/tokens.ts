@@ -54,7 +54,8 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 svg { flex-shrink: 0; }
 :focus-visible { outline: 2px solid var(--rt-accent); outline-offset: 2px; }
 h2:focus-visible { outline: none; }
-code { font-family: var(--rt-font-mono); letter-spacing: 0; }
+/* Retouche never sets type in a monospace font: code, keys and blocks read in the panel's own type. */
+:where(code, kbd, pre, samp) { font: inherit; }
 .dt-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [data-ghost], [data-ghost] *, [data-ghost] *::before, [data-ghost] *::after { animation: none !important; }
 [data-ghost] *, [data-ghost] *::before, [data-ghost] *::after { transition: none !important; }

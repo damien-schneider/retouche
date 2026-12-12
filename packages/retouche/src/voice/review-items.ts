@@ -1,5 +1,9 @@
 import type { VoiceMoment, VoicePassage, VoiceSession } from "../protocol";
 import { pendingPassages } from "./session-items";
+import { spokenWords, wordTimes } from "./spoken-timeline";
+
+const QUOTE_LEAD_WORDS = 4;
+const NOT_SPOKEN = /[^\p{L}\p{N}]/gu;
 
 interface ItemBase {
   id: string;
@@ -19,6 +23,8 @@ export interface FeedbackItem extends ItemBase {
 
 export interface PassageItem extends ItemBase {
   kind: "passage";
+  // Every distinct element pointed at while it was said, in the order they were met.
+  pointed: VoiceMoment[];
 }
 
 export type ReviewItem = FeedbackItem | PassageItem;
@@ -32,6 +38,32 @@ function pointedAt(
   return { moment, screenshot: shot?.path ?? null };
 }
 
+function comparableWords(text: string): string[] {
+  return spokenWords(text).map((word) =>
+    word.toLocaleLowerCase().replaceAll(NOT_SPOKEN, "")
+  );
+}
+
+// When the quote's opening words were said, read from the passage that holds them.
+function quoteSaidMs(passages: VoicePassage[], quote: string): number | null {
+  const lead = comparableWords(quote)
+    .filter(Boolean)
+    .slice(0, QUOTE_LEAD_WORDS);
+  if (lead.length === 0) {
+    return null;
+  }
+  for (const passage of passages) {
+    const words = comparableWords(passage.text);
+    const start = words.findIndex((_, at) =>
+      lead.every((word, offset) => words[at + offset] === word)
+    );
+    if (start !== -1) {
+      return wordTimes(passage)[start] ?? passage.startMs;
+    }
+  }
+  return null;
+}
+
 function feedbackItems(session: VoiceSession): FeedbackItem[] {
   return session.feedback.map((feedback) => {
     const passages = session.passages.filter((passage) =>
@@ -39,7 +71,7 @@ function feedbackItems(session: VoiceSession): FeedbackItem[] {
     );
     const pointed = pointedAt(session, feedback.momentId);
     const { moment } = pointed;
-    const starts = passages.map((passage) => passage.startMs);
+    const starts = passages.map(passageSaidMs);
     return {
       ...pointed,
       detail: feedback.detail,
@@ -48,7 +80,9 @@ function feedbackItems(session: VoiceSession): FeedbackItem[] {
       kind: "feedback",
       page: moment?.page ?? passages[0]?.page ?? "",
       quote: feedback.quote,
-      saidAtMs: starts.length > 0 ? Math.min(...starts) : (moment?.atMs ?? 0),
+      saidAtMs:
+        quoteSaidMs(passages, feedback.quote) ??
+        (starts.length > 0 ? Math.min(...starts) : (moment?.atMs ?? 0)),
       title: feedback.title,
     };
   });
@@ -63,9 +97,35 @@ function passageItems(
     id: passage.id,
     kind: "passage",
     page: passage.page,
+    pointed: distinctElements(session, passage.momentIds),
     quote: passage.text,
-    saidAtMs: passage.startMs,
+    saidAtMs: passageSaidMs(passage),
   }));
+}
+
+// A passage opens a little before its first word; it was said when that word was.
+function passageSaidMs(passage: VoicePassage): number {
+  return wordTimes(passage)[0] ?? passage.startMs;
+}
+
+function distinctElements(
+  session: VoiceSession,
+  momentIds: string[]
+): VoiceMoment[] {
+  const seen = new Set<string>();
+  return momentIds.flatMap((momentId) => {
+    const moment = session.moments.find(({ id }) => id === momentId);
+    if (!moment) {
+      return [];
+    }
+    const { callSite, component, tag, text } = moment.element;
+    const element = JSON.stringify([component, tag, callSite, text]);
+    if (seen.has(element)) {
+      return [];
+    }
+    seen.add(element);
+    return [moment];
+  });
 }
 
 export function reviewItems(session: VoiceSession): ReviewItem[] {
@@ -81,7 +141,7 @@ function lastSaidMs(session: VoiceSession, feedback: FeedbackItem): number {
   );
   const starts = session.passages
     .filter(({ id }) => covered.has(id))
-    .map(({ startMs }) => startMs);
+    .map(passageSaidMs);
   return starts.length > 0 ? Math.max(...starts) : feedback.saidAtMs;
 }
 

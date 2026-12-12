@@ -13,6 +13,7 @@ interface LeftDraft {
 
 const shown = new Set<HTMLElement>();
 const left = new Map<string, LeftDraft>();
+let leftCaption: LeftDraft | null = null;
 
 function forgetStale(now: number): void {
   for (const [title, { at }] of left) {
@@ -49,12 +50,13 @@ function takeLeftBox(title: string): DOMRect | null {
   return gone && Date.now() - gone.at < HANDOFF_MS ? gone.box : null;
 }
 
-function travel(heading: HTMLElement, from: DOMRect): void {
-  if (!("animate" in heading) || matchMedia(REDUCED_MOTION).matches) {
+// Moves `mover` so that `anchor`, inside it, starts at `from`.
+function travel(mover: HTMLElement, from: DOMRect, anchor = mover): void {
+  if (!("animate" in mover) || matchMedia(REDUCED_MOTION).matches) {
     return;
   }
-  const to = heading.getBoundingClientRect();
-  heading.animate(
+  const to = anchor.getBoundingClientRect();
+  mover.animate(
     [
       { translate: `${from.left - to.left}px ${from.top - to.top}px` },
       { translate: "0 0" },
@@ -84,6 +86,41 @@ export function landFromDraft(heading: HTMLElement | null): void {
     if (from !== null) {
       travel(heading, from);
     }
+  });
+}
+
+export function captionPresence(
+  node: HTMLElement | null
+): (() => void) | undefined {
+  if (!node) {
+    return;
+  }
+  return () => {
+    leftCaption = { at: Date.now(), box: node.getBoundingClientRect() };
+  };
+}
+
+function takeLeftCaption(): DOMRect | null {
+  const gone = leftCaption;
+  leftCaption = null;
+  return gone && Date.now() - gone.at < HANDOFF_MS ? gone.box : null;
+}
+
+// The recorder clears the caption in the same update that adds the passage, so the bubble finds the caption's last box.
+// Its text glides from where the caption wrote it while the fill rises behind.
+export function landFromCaption(heading: HTMLElement | null): void {
+  const card = heading?.closest("article");
+  const bubble = heading?.parentElement;
+  if (!(heading && card && bubble) || card.closest(HIDDEN_REGION)) {
+    return;
+  }
+  const from = takeLeftCaption();
+  if (from === null) {
+    return;
+  }
+  card.dataset.landing = "";
+  requestAnimationFrame(() => {
+    travel(bubble, from, heading);
   });
 }
 

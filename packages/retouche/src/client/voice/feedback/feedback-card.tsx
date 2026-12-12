@@ -17,9 +17,10 @@ import {
 } from "../../shell/icons";
 import { EditTurnView, liveTurn } from "../edits/edit-turn";
 import { type FollowCard, FollowStatus } from "../follow/follow-status";
-import { landFromDraft } from "../view/run/card-landing";
+import { landFromCaption, landFromDraft } from "../view/run/card-landing";
 import type { Voice } from "../voice";
 import { FeedbackFigure } from "./figure/feedback-figure";
+import { PointedAttachments } from "./pointed-attachments";
 import type { CopyRequest, ReviewCopy } from "./use-review-copy";
 
 export const COPY_NAME = "Copy";
@@ -105,7 +106,9 @@ function CardMeta({
   item: ReviewItem;
   showsPage: boolean;
 }) {
-  const element = item.moment?.element ?? null;
+  // A passage names what it pointed at in its attachments.
+  const element =
+    item.kind === "feedback" ? (item.moment?.element ?? null) : null;
   const site = locationText(
     element?.callSite ?? element?.componentSite ?? null
   );
@@ -194,6 +197,18 @@ function CardTools(
   );
 }
 
+// What a card shows above its bubble: the feedback's figure, or what the passage pointed at.
+function CardPicture({ item, voice }: Pick<CardProps, "item" | "voice">) {
+  if (item.kind === "passage") {
+    return <PointedAttachments moments={item.pointed} voice={voice} />;
+  }
+  return (
+    item.moment && (
+      <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
+    )
+  );
+}
+
 export function FeedbackCard(props: CardProps) {
   const {
     followCard,
@@ -213,13 +228,11 @@ export function FeedbackCard(props: CardProps) {
       data-understanding={isUnderstanding}
       ref={ref}
     >
-      {isFeedback && item.moment && (
-        <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
-      )}
-      <div className="dt-card dt-voice-bubble">
+      <CardPicture item={item} voice={voice} />
+      <div className="dt-voice-bubble">
         <h3
           className="dt-card-title"
-          ref={isFeedback ? landFromDraft : undefined}
+          ref={isFeedback ? landFromDraft : landFromCaption}
         >
           {isFeedback ? (
             item.title

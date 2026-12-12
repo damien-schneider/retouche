@@ -190,7 +190,7 @@ export function Conversation({
         )
       )}
       <StrayEdit cards={cards} edits={voice.edits} />
-      {tail && <li>{tail}</li>}
+      {tail && <li ref={presence}>{tail}</li>}
     </ol>
   );
 }

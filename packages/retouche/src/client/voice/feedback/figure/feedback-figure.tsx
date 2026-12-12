@@ -6,6 +6,7 @@ import type { Voice } from "../../voice";
 import { type DevelopEnd, developInto } from "./develop/develop-loop";
 import { type FigureFocus, focusOf, planFigure } from "./figure-geometry";
 import { type ShotFigure, ShotPicture, ShotViewer } from "./shot-viewer";
+import { useShot } from "./use-shot";
 
 export const FULL_SCREEN_NAME = "Show the screenshot full screen";
 const FIT_HEIGHT = "min(56vh, 400px)";
@@ -107,17 +108,7 @@ export function FeedbackFigure({
   seed: string;
   voice: Voice;
 }) {
-  const shot = voice.session?.shots.find(({ id }) => id === moment.shotId);
-  const url = shot && voice.shotUrls.get(shot.id);
-  const missingShot = shot && url === undefined ? shot.id : null;
-  const { loadShot } = voice.actions;
-
-  useEffect(() => {
-    if (missingShot !== null) {
-      void loadShot(missingShot);
-    }
-  }, [loadShot, missingShot]);
-
+  const { shot, url } = useShot(voice, moment.shotId);
   if (!shot) {
     return null;
   }

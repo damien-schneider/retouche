@@ -4,6 +4,7 @@ import { elementTag } from "../../../panel/element-names";
 import { useComponentName } from "../../../picker/notes/element-context";
 import { useHeldSpace } from "../../page/use-held-space";
 import type { VoiceFeed } from "../../voice";
+import { captionPresence } from "../run/card-landing";
 import { useLive } from "./live-values";
 
 const BAR_TAIL = 90;
@@ -45,41 +46,64 @@ export function BarCaption({ feed }: { feed: VoiceFeed }) {
   );
 }
 
-function sharedStart(words: string[], before: string[]): number {
-  let shared = 0;
-  while (shared < words.length && words[shared] === before[shared]) {
-    shared += 1;
-  }
-  return shared;
+interface ShownWord {
+  delay: number;
+  key: string;
+  text: string;
+}
+
+// A streamed word arrives in pieces and punctuation lands after it: a word that only grew or shrank stays the same word.
+function isSameWord(word: string, before: string): boolean {
+  return word.startsWith(before) || before.startsWith(word);
+}
+
+// Only a word new to the caption blurs in; one already shown keeps its key and delay, so its animation never restarts.
+function shownWords(words: string[], before: ShownWord[]): ShownWord[] {
+  const kept = words.map((word, index) => {
+    const old = before[index];
+    return old && isSameWord(word, old.text) ? { ...old, text: word } : null;
+  });
+  const fresh = kept.filter((word) => word === null).length;
+  const stagger = Math.min(STAGGER.most, STAGGER.span / Math.max(1, fresh));
+  let rank = 0;
+  return words.map(
+    (word, index) =>
+      kept[index] ?? {
+        delay: stagger * rank++,
+        key: `${index}:${word}`,
+        text: word,
+      }
+  );
 }
 
 export function LiveCaption({ feed }: { feed: VoiceFeed }) {
   const interim = useLive(feed, heardWords);
   const isInstalling = useLive(feed, (live) => live.isInstalling);
   const quiet = isInstalling ? INSTALLING : "Listening…";
-  const words = interim.split(WORD_GAPS).filter(Boolean);
-  const [reveal, setReveal] = useState({ from: 0, text: "", words });
+  const [reveal, setReveal] = useState<{ text: string; words: ShownWord[] }>({
+    text: "",
+    words: [],
+  });
   if (interim !== reveal.text) {
-    setReveal({ from: sharedStart(words, reveal.words), text: interim, words });
+    const words = interim.split(WORD_GAPS).filter(Boolean);
+    setReveal({ text: interim, words: shownWords(words, reveal.words) });
   }
-  const stagger = Math.min(
-    STAGGER.most,
-    STAGGER.span / Math.max(1, words.length - reveal.from)
-  );
-  const isQuiet = words.length === 0;
+  const isQuiet = interim === "";
   return (
     <p className="dt-voice-caption">
-      {words.map((word, index) => (
-        <span
-          className="dt-voice-word"
-          key={`${index}:${word}`}
-          style={{
-            animationDelay: `${Math.max(0, index - reveal.from) * stagger}ms`,
-          }}
-        >
-          {word}{" "}
+      {!isQuiet && (
+        <span className="dt-voice-said" ref={captionPresence}>
+          {reveal.words.map(({ delay, key, text }) => (
+            <span
+              className="dt-voice-word"
+              key={key}
+              style={{ animationDelay: `${delay}ms` }}
+            >
+              {text}{" "}
+            </span>
+          ))}
         </span>
-      ))}
+      )}
       <span aria-hidden="true" className="dt-voice-caret" />
       {isQuiet && (
         <span className="dt-voice-shimmer dt-voice-quiet">{quiet}</span>

@@ -240,7 +240,7 @@ ${CASCADE_ORDER}
 }
 
 .dt-issues { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.dt-issues code { color: var(--rt-error-ink); font-size: 11.5px; }
+.dt-issues code { color: var(--rt-error-ink); }
 ${HOVER_CAPABLE} {
   .dt-tab:not([aria-pressed="true"]):hover { color: var(--rt-text); }
   .dt-lens:not([aria-pressed="true"]):hover { background: var(--rt-bg-hover); color: var(--rt-text); }

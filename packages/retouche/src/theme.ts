@@ -60,7 +60,6 @@ const LIGHT_TOKENS = `
   --rt-ease-exit: cubic-bezier(0.4, 0, 0.7, 1);
   --rt-ease-spring: linear(0, 0.067 5%, 0.206 10%, 0.36 15%, 0.502 20%, 0.622 25%, 0.718 30%, 0.793 35%, 0.85 40%, 0.893 45%, 0.924 50%, 0.947 55%, 0.963 60%, 0.975 65%, 0.983 70%, 0.989 75%, 0.993 80%, 0.996 85%, 0.998 90%, 0.999 95%, 1);
   --rt-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --rt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
 `;
 
 const DARK_TOKENS = `

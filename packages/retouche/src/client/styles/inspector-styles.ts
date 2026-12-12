@@ -77,7 +77,7 @@ export const INSPECTOR_STYLES = `
     linear-gradient(to right, var(--edge-shade), #0000) var(--gutter) 0 / 12px 100% no-repeat scroll,
     linear-gradient(to left, var(--edge-shade), #0000) 100% 0 / 12px 100% no-repeat scroll,
     linear-gradient(var(--rt-card), var(--rt-card)) var(--rt-bg);
-  font: 11.5px/19px var(--rt-font-mono); scrollbar-width: thin; scrollbar-color: var(--rt-border) transparent;
+  font: 12px/19px var(--rt-font); scrollbar-width: thin; scrollbar-color: var(--rt-border) transparent;
   animation: rt-fade 180ms var(--rt-ease); transition: height 200ms var(--rt-ease);
 }
 .dt-code-lines { display: flex; flex-direction: column; min-width: max-content; padding: 8px 0; }

@@ -146,7 +146,7 @@ ${HOVER_CAPABLE} {${chipUnfurled(":hover")}
 .dt-flash-label {
   position: absolute; top: var(--label-y, 0px); left: -${HALO}px; max-width: ${FLASH_LABEL.maxWidth + 2 * HALO}px; padding: 0 ${HALO}px;
   overflow: hidden; color: var(--rt-flash-ink);
-  font: 500 ${FLASH_LABEL.size}px/${FLASH_LABEL.height}px var(--rt-font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0;
+  font: 500 ${FLASH_LABEL.size}px/${FLASH_LABEL.height}px var(--rt-font); font-variant-numeric: tabular-nums;
   white-space: nowrap; text-overflow: ellipsis;
   text-shadow: 0 0 1px var(--rt-bg), 0 0 2px var(--rt-bg), 0 0 3px var(--rt-bg), 0 0 4px var(--rt-bg);
 }

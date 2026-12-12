@@ -27,6 +27,10 @@ export interface FigurePlan {
 const OUTLINE_SHARE = { pad: 0.012, radius: 0.016 } as const;
 const ARROW_SHARE = { gap: 0.012, least: 0.05, most: 0.12 } as const;
 const STROKE = { least: 2, share: 0.005 } as const;
+// The arrow and its halo, as multiples of the plan's stroke.
+export const ARROW_STROKES = { halo: 3, ink: 1.4 } as const;
+// A thumbnail shows its element with room around it, and never zooms past a twelfth of the page.
+const THUMB = { leastShare: 1 / 12, room: 1.3 } as const;
 
 function outlineOf(rect: VoiceRect, shot: ShotSize): FigureOutline {
   const pad = shot.width * OUTLINE_SHARE.pad;
@@ -83,6 +87,30 @@ export function planFigure(options: {
     arrow: arrowOf(outline, shot, seed),
     outline,
     stroke: Math.max(STROKE.least, shot.width * STROKE.share),
+  };
+}
+
+export interface ThumbCrop {
+  image: { left: string; top: string; width: string };
+  mark: { height: string; left: string; top: string; width: string };
+}
+
+// Places the shot inside a square tile so the element sits centred in it, as shares of the tile.
+export function thumbCrop(rect: VoiceRect, shot: ShotSize): ThumbCrop {
+  const side =
+    Math.max(rect.width, rect.height, shot.width * THUMB.leastShare) *
+    THUMB.room;
+  const left = side / 2 - (rect.x + rect.width / 2);
+  const top = side / 2 - (rect.y + rect.height / 2);
+  const share = (length: number) => `${(length / side) * 100}%`;
+  return {
+    image: { left: share(left), top: share(top), width: share(shot.width) },
+    mark: {
+      height: share(rect.height),
+      left: share(left + rect.x),
+      top: share(top + rect.y),
+      width: share(rect.width),
+    },
   };
 }
 

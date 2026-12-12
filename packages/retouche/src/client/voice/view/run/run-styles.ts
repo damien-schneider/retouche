@@ -12,7 +12,7 @@ export const RUN_STYLES = `
 .dt-voice-run-thinking p { flex: none; margin: 0; color: var(--rt-text-faint); font-size: 12.5px; line-height: 18px; text-wrap: pretty; }
 .dt-voice-run :is(ol) { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .dt-voice-run-tools li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--rt-text-faint); transition: color 200ms var(--rt-ease); }
-.dt-voice-run-tools li > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--rt-font-mono); }
+.dt-voice-run-tools li > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dt-voice-run-tools [data-state="running"] { color: var(--rt-text-muted); }
 .dt-body .dt-voice-run-tools > [data-ghost="leaving"] {
   opacity: 0; scale: 1; translate: 0 calc(-100% - 4px);

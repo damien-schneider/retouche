@@ -23,7 +23,26 @@ function besideBar(side: "left" | "right"): string {
 const NOTCH_DEPTH = "36px";
 
 export const COMPOSER_STYLES = `
-.dt-voice-composer { display: flex; flex: none; flex-direction: column; gap: 8px; padding: 38px 16px 14px; }
+/* The dock rides the bottom of the conversation's scroll area: the conversation passes under it, and a wheel over it scrolls the conversation.
+   Its own top padding replaces the body's bottom fade, so no blank band opens between the two. */
+.dt-body:has(> .dt-voice-composer) { --pad-bottom: 0px; }
+.dt-voice-composer {
+  position: sticky; bottom: 0; z-index: 2; display: flex; flex: none; flex-direction: column; gap: 8px;
+  margin: auto -12px 0; padding: 38px 16px 14px; pointer-events: none;
+}
+.dt-voice-composer > * { pointer-events: auto; }
+.dt-voice-composer::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); mask-image: linear-gradient(transparent, #000 38px);
+}
+.dt-panel [data-ghost] .dt-voice-composer { visibility: hidden; }
+.dt-surface[data-state="panel"] .dt-panel .dt-body > .dt-voice-composer { animation: none; }
+/* No fade mask on this body: Chrome leaves part of a masked scroller out of the dock's backdrop, so some text passed sharp under the blur.
+   Its top edge keeps the sticky blur alone, matching the dock. */
+@supports (animation-timeline: scroll()) {
+  .dt-body:has(> .dt-voice-composer) { mask: none; }
+  .dt-body:has(> .dt-voice-composer)::after { display: none; }
+}
 .dt-voice-composer-controls > .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
 /* The dock: a bar with the orb set in a notch cut into its top edge. Closed, it hugs the controls; an open tray widens it and raises the edge, notch and orb together.
    Its sides keep the pickers' top and bottom inset, so their pills sit concentric with its rounded ends. */

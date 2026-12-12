@@ -3,7 +3,11 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { morphFrom, morphTo } from "../../../motion/morph";
 import { CloseIcon } from "../../../shell/icons";
 import { dismissOnEscape } from "../../../shell/info-tip";
-import type { FigurePlan, ShotSize } from "./figure-geometry";
+import {
+  ARROW_STROKES,
+  type FigurePlan,
+  type ShotSize,
+} from "./figure-geometry";
 
 export const SHOT_NAME = "Screenshot";
 export const CLOSE_SHOT_NAME = "Close the screenshot";
@@ -14,9 +18,13 @@ export interface ShotFigure {
   url: string | undefined;
 }
 
+// Strokes in the shot's own units: the marks scale with the picture, as in the copied figure,
+// and their dashes measure the drawn path, which a non-scaling stroke breaks.
 function FigureMarks({ figure }: { figure: ShotFigure }) {
   const { plan, shot } = figure;
-  const { arrow, outline } = plan;
+  const { arrow, outline, stroke } = plan;
+  const halo = stroke * ARROW_STROKES.halo;
+  const ink = stroke * ARROW_STROKES.ink;
   return (
     <svg
       aria-hidden="true"
@@ -28,6 +36,7 @@ function FigureMarks({ figure }: { figure: ShotFigure }) {
         height={outline.height}
         pathLength={1}
         rx={outline.radius}
+        strokeWidth={stroke}
         width={outline.width}
         x={outline.x}
         y={outline.y}
@@ -37,10 +46,20 @@ function FigureMarks({ figure }: { figure: ShotFigure }) {
           className="dt-voice-arrow"
           transform={`translate(${arrow.x} ${arrow.y}) scale(${arrow.aimX} ${arrow.aimY})`}
         >
-          <path d={arrow.shaft} data-halo="true" pathLength={1} />
-          <path d={arrow.head} data-halo="true" pathLength={1} />
-          <path d={arrow.shaft} pathLength={1} />
-          <path d={arrow.head} pathLength={1} />
+          <path
+            d={arrow.shaft}
+            data-halo="true"
+            pathLength={1}
+            strokeWidth={halo}
+          />
+          <path
+            d={arrow.head}
+            data-halo="true"
+            pathLength={1}
+            strokeWidth={halo}
+          />
+          <path d={arrow.shaft} pathLength={1} strokeWidth={ink} />
+          <path d={arrow.head} pathLength={1} strokeWidth={ink} />
         </g>
       )}
     </svg>
