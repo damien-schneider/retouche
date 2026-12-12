@@ -307,7 +307,7 @@ function useRouteFollow(
     session: session?.id ?? "",
   });
   const fields: Pick<Voice, "edits" | "follow" | "followed"> = {
-    edits: useEdits(isOffered),
+    edits: useEdits(isOffered, session?.id ?? null),
     follow,
     followed,
   };

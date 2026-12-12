@@ -29,14 +29,15 @@ async function handshake(
 ): Promise<boolean | null> {
   const workdir = await mkdtemp(join(tmpdir(), "retouche-handshake-"));
   const agentProcess = startAgentProcess(launch, { env, workdir });
-  const connection = cardSetup(workdir).connect(agentProcess.stream);
+  const setup = cardSetup(workdir);
+  const connection = setup.connect(agentProcess.stream);
   const late = deferred<null>();
   const timer = setTimeout(() => {
     late.resolve(null);
   }, HANDSHAKE_TIMEOUT_MS);
   try {
     return await Promise.race([
-      initializeAgent(connection.agent)
+      initializeAgent(connection.agent, setup.forms)
         .then(() => true)
         .catch(() => false),
       agentProcess.exit.then(() => false),

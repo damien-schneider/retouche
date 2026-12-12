@@ -185,7 +185,10 @@ function sender(setState: SetEditState) {
   };
 }
 
-function editActions(setState: SetEditState): Omit<Edits, "refusal" | "run"> {
+function editActions(
+  setState: SetEditState,
+  session: string | null
+): Omit<Edits, "refusal" | "run"> {
   const send = sender(setState);
   const ask = (asked: Asked) => {
     setState((current) => ({ ...current, asked }));
@@ -195,7 +198,7 @@ function editActions(setState: SetEditState): Omit<Edits, "refusal" | "run"> {
       await send({ id, kind: "answer", optionId }, null),
     start: (agent, settings) => {
       ask({ kind: "starting" });
-      void send({ agent, kind: "start", settings }, null);
+      void send({ agent, kind: "start", session, settings }, null);
     },
     steer: (settings) => {
       void send({ kind: "settings", settings }, null);
@@ -212,8 +215,8 @@ function refusalOf({ asked, status }: EditState): string | null {
   return asked?.kind === "refused" && asked.run === run ? asked.message : null;
 }
 
-/** Edit mode for this project: whether it runs, what its agent does, and the controls the page has over it. */
-export function useEdits(isOffered: boolean): Edits {
+/** Edit mode for this project: whether it runs, what its agent does, and the controls the page has over it. `session` is the one the page shows. */
+export function useEdits(isOffered: boolean, session: string | null): Edits {
   const [state, setState] = useState<EditState>({
     asked: null,
     log: null,
@@ -228,7 +231,7 @@ export function useEdits(isOffered: boolean): Edits {
   usePolledStatus(isOffered, setState);
   useFollowedLog(isOffered ? attachedAt : null, setState);
   return {
-    ...editActions(setState),
+    ...editActions(setState, session),
     refusal: refusalOf(state),
     run: editRun(state),
   };

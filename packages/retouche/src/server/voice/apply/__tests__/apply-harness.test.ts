@@ -1,31 +1,19 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
 
 import {
-  agent,
-  type AgentApp,
-  type AgentContext,
-  type AnyMessage,
-  type McpServerStdio,
+  type CreateElicitationResponse,
   methods,
-  PROTOCOL_VERSION,
   type PermissionOption,
   type RequestPermissionOutcome,
-  type SessionConfigOption,
 } from "@agentclientprotocol/sdk";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
-import type { ApplyLine } from "../../../../voice/apply/apply-wire";
 import { REPORT_TOOL } from "../../../../voice/follow-prompt";
-import { deferred } from "../../../deferred";
-import type { AgentExit, AgentProcess } from "../../agents/acp/acp-process";
 import {
-  card,
-  passage,
   SESSION_ID,
   writeSession,
 } from "../../follow/__tests__/follow-fixture";
@@ -36,182 +24,34 @@ import {
   askStop,
   readLock,
   readLog,
-  type RunFile,
   writeAnswer,
   writeRun,
 } from "../apply-files";
-import { type HarnessRun, runHarness } from "../apply-harness";
-
-const sandbox = mkdtempSync(join(tmpdir(), "retouche-apply-"));
-const dataHome = join(sandbox, "data");
-const env = { XDG_DATA_HOME: dataHome };
+import { runHarness } from "../apply-harness";
+import {
+  CORNERS,
+  dataHome,
+  fakeAgent,
+  type FakeTurn,
+  harness,
+  harnessRun,
+  logged,
+  PRICE,
+  project,
+  QUIET,
+  REPORT,
+  RUN,
+  sandbox,
+} from "./apply-fixture";
 
 afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
 });
 
-const PRICE = card("f-1", "Make the price bigger", "p-1");
-const CORNERS = card("f-2", "Round the corners", "p-1");
-const QUIET = {
-  analysis: { agent: null, at: 0, error: null, passageCount: 1, runs: [] },
-  passages: [passage("p-1", 0)],
-};
-
-const REPORT: McpServerStdio = {
-  args: ["cli.js", "report", "--project", "app"],
-  command: "node",
-  env: [],
-  name: "retouche",
-};
-
-const RUN: RunFile = {
-  agent: {
-    args: [],
-    command: "fake-agent",
-    env: {},
-    name: "Fake Agent",
-    signInCommand: null,
-  },
-  choices: {},
-  defaults: {},
-  workspace: sandbox,
-};
-
 const PERMISSION_OPTIONS: PermissionOption[] = [
   { kind: "allow_once", name: "Allow", optionId: "yes" },
   { kind: "reject_once", name: "Reject", optionId: "no" },
 ];
-
-interface TurnCall {
-  cancelled: Promise<null>;
-  client: AgentContext;
-  folder: string;
-}
-
-type FakeTurn = (call: TurnCall) => Promise<"cancelled" | "end_turn">;
-
-interface FakeAgent {
-  app: AgentApp;
-  /** Everything the agent was asked, in order: prompts and setting changes. */
-  calls: string[];
-  sessions: object[];
-}
-
-function modelOption(value: string): SessionConfigOption {
-  return {
-    category: "model",
-    currentValue: value,
-    id: "model",
-    name: "Model",
-    options: [
-      { name: "Small", value: "small" },
-      { name: "Large", value: "large" },
-    ],
-    type: "select",
-  };
-}
-
-function promptText(prompt: { text?: string; type: string }[]): string {
-  return prompt.map(({ text }) => text ?? "").join("");
-}
-
-function fakeAgent(folder: string, turn: FakeTurn): FakeAgent {
-  const calls: string[] = [];
-  const sessions: object[] = [];
-  let cancel = deferred<null>();
-  const app = agent({ name: "fake" })
-    .onRequest(methods.agent.initialize, () => ({
-      agentCapabilities: {},
-      protocolVersion: PROTOCOL_VERSION,
-    }))
-    .onRequest(methods.agent.session.new, ({ params }) => {
-      sessions.push(params);
-      return { configOptions: [modelOption("small")], sessionId: "s1" };
-    })
-    .onRequest(methods.agent.session.setConfigOption, ({ params }) => {
-      calls.push(`set ${params.configId} ${String(params.value)}`);
-      return { configOptions: [modelOption(String(params.value))] };
-    })
-    .onRequest(methods.agent.session.prompt, async ({ client, params }) => {
-      calls.push(`prompt ${promptText(params.prompt)}`);
-      cancel = deferred<null>();
-      return {
-        stopReason: await turn({ cancelled: cancel.promise, client, folder }),
-      };
-    })
-    .onNotification(methods.agent.session.cancel, () => {
-      cancel.resolve(null);
-    });
-  return { app, calls, sessions };
-}
-
-/** Runs the fake agent in-process, over a pair of in-memory streams. */
-function inProcess(app: AgentApp): AgentProcess {
-  const toAgent = new TransformStream<AnyMessage, AnyMessage>();
-  const toClient = new TransformStream<AnyMessage, AnyMessage>();
-  const connection = app.connect({
-    readable: toAgent.readable,
-    writable: toClient.writable,
-  });
-  const exit = deferred<AgentExit>();
-  return {
-    exit: exit.promise,
-    stop: async () => {
-      connection.close();
-      exit.resolve({ kind: "exited", lastLine: "" });
-    },
-    stream: { readable: toClient.readable, writable: toAgent.writable },
-  };
-}
-
-function project(name: string, feedback = [PRICE]) {
-  writeSession(dataHome, name, { ...QUIET, feedback });
-  return join(dataHome, "retouche", name);
-}
-
-function harnessRun(
-  folder: string,
-  fake: FakeAgent,
-  signal: AbortSignal
-): HarnessRun {
-  return {
-    env,
-    folder,
-    now: Date.now,
-    pid: process.pid,
-    report: REPORT,
-    run: RUN,
-    signal,
-    start: () => inProcess(fake.app),
-  };
-}
-
-function harness(folder: string, fake: FakeAgent) {
-  const stop = new AbortController();
-  const ended = runHarness(harnessRun(folder, fake, stop.signal));
-  return {
-    ended,
-    stop: () => {
-      stop.abort();
-    },
-  };
-}
-
-async function logged(
-  folder: string,
-  kind: ApplyLine["kind"],
-  count = 1
-): Promise<ApplyLine[]> {
-  return await vi.waitFor(
-    async () => {
-      const all = await readLog(folder);
-      const lines = all.filter((line) => line.kind === kind);
-      expect(lines.length).toBeGreaterThanOrEqual(count);
-      return lines;
-    },
-    { interval: 50, timeout: 8000 }
-  );
-}
 
 async function cardOf(folder: string, id: string) {
   const follow = await readFollow(join(folder, SESSION_ID));
@@ -307,6 +147,29 @@ describe("edit mode handing cards to a coding agent", () => {
   });
 });
 
+describe("edit mode started after the recording ended", () => {
+  it("applies the cards of the session on the page", async () => {
+    const folder = join(dataHome, "retouche", "ended");
+    writeSession(dataHome, "ended", {
+      ...QUIET,
+      endedAt: 1,
+      feedback: [PRICE],
+    });
+    const fake = fakeAgent(folder, async () => "end_turn");
+    const stop = new AbortController();
+    const ended = runHarness({
+      ...harnessRun(folder, fake, stop.signal),
+      run: { ...RUN, session: SESSION_ID },
+    });
+    await logged(folder, "turn-end");
+    stop.abort();
+    await ended;
+
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toContain(PRICE.title);
+  });
+});
+
 describe("edit mode taking new settings", () => {
   it("applies a model picked mid-run before the next card, never during a turn", async () => {
     const folder = project("settings", [PRICE, CORNERS]);
@@ -380,5 +243,69 @@ describe("edit mode asking the page before the agent acts", () => {
     await expect(cardOf(folder, "f-1")).resolves.toMatchObject({
       state: "skipped",
     });
+  });
+});
+
+/**
+ * Asks through forms the way Oh My Pi does, and only when the client says it
+ * answers them: a free-text field, a pick from a list, then a yes/no left open.
+ */
+function askByForms(answers: CreateElicitationResponse[]): FakeTurn {
+  return async ({ cancelled, capabilities, client }) => {
+    if ((capabilities.elicitation?.form ?? null) === null) {
+      return "end_turn";
+    }
+    const fields = [
+      { type: "string" as const },
+      { enum: ["Approve", "Deny"], type: "string" as const },
+      { type: "boolean" as const },
+    ];
+    for (const field of fields) {
+      const answer = await client.request(methods.client.elicitation.create, {
+        message: "Allow tool: edit\nPath: src/price.tsx",
+        mode: "form",
+        requestedSchema: { properties: { value: field }, type: "object" },
+        sessionId: "s1",
+      });
+      answers.push(answer);
+    }
+    await cancelled;
+    return "cancelled";
+  };
+}
+
+describe("edit mode asking the page through the agent's forms", () => {
+  it("shows a pick or a yes/no as buttons, dismisses any other form, and dismisses what is open on Stop", async () => {
+    const folder = project("forms");
+    const answers: CreateElicitationResponse[] = [];
+    const run = harness(folder, fakeAgent(folder, askByForms(answers)));
+
+    const [pick] = await logged(folder, "approval");
+    expect(pick).toMatchObject({
+      options: [
+        { id: "Approve", kind: null, name: "Approve" },
+        { id: "Deny", kind: null, name: "Deny" },
+      ],
+      title: "Allow tool: edit\nPath: src/price.tsx",
+    });
+    await writeAnswer(folder, {
+      id: pick?.kind === "approval" ? pick.id : "missing",
+      optionId: "Approve",
+    });
+    const [, yesNo] = await logged(folder, "approval", 2);
+    expect(yesNo).toMatchObject({
+      options: [
+        { id: "true", kind: null, name: "Yes" },
+        { id: "false", kind: null, name: "No" },
+      ],
+    });
+    await askStop(folder, Date.now());
+
+    await expect(run.ended).resolves.toMatchObject({ end: "stopped" });
+    expect(answers).toStrictEqual([
+      { action: "cancel" },
+      { action: "accept", content: { value: "Approve" } },
+      { action: "cancel" },
+    ]);
   });
 });

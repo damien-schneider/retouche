@@ -27,7 +27,7 @@ import {
 } from "../agents/acp/acp-session-config";
 import { openSession } from "../agents/acp/acp-turn";
 import type { FollowEvent } from "../follow/follow-feed";
-import { BEAT_MS, removeFollower } from "../follow/follow-files";
+import { BEAT_MS, openEndedFeed, removeFollower } from "../follow/follow-files";
 import {
   beat,
   IDLE_LIMIT_MS,
@@ -349,6 +349,9 @@ async function runLocked(
 ): Promise<ApplyEnding> {
   const { folder, run } = harness;
   await clearControls(folder);
+  if (run.session !== null) {
+    await openEndedFeed(folder, run.session);
+  }
   const log = await openLog(folder, {
     agent: run.agent.name,
     at: lock.startedAt,

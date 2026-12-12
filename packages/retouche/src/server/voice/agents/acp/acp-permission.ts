@@ -127,11 +127,12 @@ function connectAgent(stream: Stream, workdir: string): ClientConnection {
     .connect(stream);
 }
 
-/** Today's card session: a temp folder, reads inside it allowed, every other request refused, no MCP servers. */
+/** Today's card session: a temp folder, reads inside it allowed, every other request refused, no forms, no MCP servers. */
 export function cardSetup(workdir: string): SessionSetup<"cards"> {
   return {
     connect: (stream) => connectAgent(stream, workdir),
     cwd: workdir,
+    forms: null,
     job: "cards",
     mcpServers: [],
   };

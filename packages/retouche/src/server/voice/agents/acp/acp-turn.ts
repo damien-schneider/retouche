@@ -1,7 +1,9 @@
 import {
   type ActiveSession,
+  type ClientCapabilities,
   type ClientContext,
   type ContentBlock,
+  type ElicitationCapabilities,
   methods,
   PROTOCOL_VERSION,
 } from "@agentclientprotocol/sdk";
@@ -117,14 +119,25 @@ export interface InitializedAgent {
   imagesInline: boolean;
 }
 
+/** No file or terminal access through Retouche; forms only when the session answers them. */
+function clientCapabilities(
+  forms: ElicitationCapabilities | null
+): ClientCapabilities {
+  const capabilities: ClientCapabilities = {
+    fs: { readTextFile: false, writeTextFile: false },
+    terminal: false,
+  };
+  return forms === null
+    ? capabilities
+    : { ...capabilities, elicitation: forms };
+}
+
 export async function initializeAgent(
-  agent: ClientContext
+  agent: ClientContext,
+  forms: ElicitationCapabilities | null
 ): Promise<InitializedAgent> {
   const initialized = await agent.request(methods.agent.initialize, {
-    clientCapabilities: {
-      fs: { readTextFile: false, writeTextFile: false },
-      terminal: false,
-    },
+    clientCapabilities: clientCapabilities(forms),
     protocolVersion: PROTOCOL_VERSION,
   });
   return { imagesInline: imagePromptsSchema.safeParse(initialized).success };
@@ -134,7 +147,7 @@ export async function openSession(
   agent: ClientContext,
   setup: SessionSetup<SessionJob>
 ): Promise<OpenedSession> {
-  const { imagesInline } = await initializeAgent(agent);
+  const { imagesInline } = await initializeAgent(agent, setup.forms);
   const session = await agent
     .buildSession({ cwd: setup.cwd, mcpServers: setup.mcpServers })
     .start();

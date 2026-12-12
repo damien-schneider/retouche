@@ -2,6 +2,7 @@ import {
   type ActiveSession,
   type ClientConnection,
   type ClientContext,
+  type ElicitationCapabilities,
   type McpServer,
   methods,
   type NewSessionResponse,
@@ -22,12 +23,14 @@ export type SessionJob = "cards" | "edits";
 
 /**
  * What a session runs with for one job: its folder, its MCP servers and who
- * answers its permission requests. The job parameter keeps a card turn from
- * ever running on an edit setup, and the other way round.
+ * answers its permission requests and forms. The job parameter keeps a card
+ * turn from ever running on an edit setup, and the other way round.
  */
 export interface SessionSetup<Job extends SessionJob> {
   connect: (stream: Stream) => ClientConnection;
   cwd: string;
+  /** The forms `connect` answers, told to the agent; null when it answers none. */
+  forms: ElicitationCapabilities | null;
   job: Job;
   mcpServers: McpServer[];
 }

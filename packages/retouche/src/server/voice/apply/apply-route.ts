@@ -148,6 +148,7 @@ async function startApply(
     },
     choices: start.settings,
     defaults: defaults ?? {},
+    session: start.session,
     workspace: context.root,
   });
   const askedAt = Date.now();

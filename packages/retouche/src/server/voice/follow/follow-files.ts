@@ -163,3 +163,21 @@ export async function followedSession(
   const follow = await readFollow(newest.folder);
   return follow?.closedAt === null ? newest : null;
 }
+
+/**
+ * Opens the feed of session `id` when it is the newest and ended before anyone
+ * followed it, so a follower started on it still gets its cards. An older
+ * session never reopens: a follower only takes the newest.
+ */
+export async function openEndedFeed(
+  projectFolder: string,
+  id: string
+): Promise<void> {
+  const newest = await newestSession(projectFolder);
+  if (newest?.id !== id || newest.endedAt === null) {
+    return;
+  }
+  if ((await readFollow(newest.folder)) === null) {
+    await writeFollow(newest.folder, EMPTY_FOLLOW);
+  }
+}

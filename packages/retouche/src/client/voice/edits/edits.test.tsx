@@ -164,7 +164,12 @@ describe("running the edit agent from the page", () => {
     await startEditing();
 
     expect(applyAsks()).toStrictEqual([
-      { agent: "mastracode", kind: "start", settings: {} },
+      {
+        agent: "mastracode",
+        kind: "start",
+        session: REVIEWED.id,
+        settings: {},
+      },
     ]);
     expect(screen.getByText("Mastra Code ready to edit")).toBeTruthy();
 

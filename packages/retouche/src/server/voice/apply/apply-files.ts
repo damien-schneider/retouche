@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { agentChoicesSchema, VOICE_ID } from "../../../protocol";
+import { agentChoicesSchema, VOICE_ID, voiceIdSchema } from "../../../protocol";
 import {
   type ApplyLine,
   applyLineSchema,
@@ -32,10 +32,11 @@ const runFileSchema = z.object({
   }),
   choices: agentChoicesSchema,
   defaults: agentChoicesSchema,
+  session: voiceIdSchema.nullable(),
   workspace: z.string(),
 });
 
-/** What the dev route hands `retouche apply`: the agent to launch, its settings and the repo. */
+/** What the dev route hands `retouche apply`: the agent to launch, its settings, the session on the page and the repo. */
 export type RunFile = z.infer<typeof runFileSchema>;
 
 const lockSchema = z.object({

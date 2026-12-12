@@ -15,7 +15,7 @@ interface EditSetting {
 
 /**
  * The edit session: the repo as its folder, the page answering every
- * permission request, and the report tool as its one MCP server.
+ * permission request and form, and the report tool as its one MCP server.
  */
 export function editSetup(setting: EditSetting): SessionSetup<"edits"> {
   const { approvals } = setting;
@@ -26,8 +26,13 @@ export function editSetup(setting: EditSetting): SessionSetup<"edits"> {
           methods.client.session.requestPermission,
           async ({ params }) => ({ outcome: await approvals.ask(params) })
         )
+        .onRequest(
+          methods.client.elicitation.create,
+          async ({ params }) => await approvals.fill(params)
+        )
         .connect(stream),
     cwd: setting.workspace,
+    forms: { form: {} },
     job: "edits",
     mcpServers: [setting.report],
   };

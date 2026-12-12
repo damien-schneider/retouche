@@ -40,7 +40,12 @@ function post(body: ApplyRequest): Request {
   });
 }
 
-const START: ApplyRequest = { agent: "claude", kind: "start", settings: {} };
+const START: ApplyRequest = {
+  agent: "claude",
+  kind: "start",
+  session: null,
+  settings: {},
+};
 
 const RUN: ApplyLine[] = [
   { agent: "Fake Agent", at: 1, kind: "started" },

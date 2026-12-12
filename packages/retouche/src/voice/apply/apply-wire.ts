@@ -20,7 +20,8 @@ const PERMISSION_KINDS = [
 
 const approvalOptionSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(PERMISSION_KINDS),
+  /** The agent's kind for a permission option; null for a choice in its form. */
+  kind: z.enum(PERMISSION_KINDS).nullable(),
   name: z.string(),
 });
 
@@ -73,6 +74,8 @@ export const applyRequestSchema = z.discriminatedUnion("kind", [
   z.object({
     agent: voiceIdSchema,
     kind: z.literal("start"),
+    /** The session the page shows: once ended, edit mode applies its cards. */
+    session: voiceIdSchema.nullable(),
     settings: agentChoicesSchema,
   }),
   z.object({ kind: z.literal("settings"), settings: agentChoicesSchema }),
