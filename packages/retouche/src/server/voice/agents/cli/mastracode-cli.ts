@@ -169,7 +169,6 @@ export const mastracodeCli: AgentCli = {
         "Retouche voice session",
       ],
       env: {
-        MASTRACODE_DISABLE_MCP: "1",
         TEMP: workdir,
         TMP: workdir,
         TMPDIR: workdir,
