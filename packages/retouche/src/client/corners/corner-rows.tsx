@@ -32,9 +32,11 @@ function CornerRow({
 
 export function CornerRows({
   corners,
+  isCounted,
   onInspect,
 }: {
   corners: CornerFinding[];
+  isCounted: boolean;
   onInspect: (element: Element) => void;
 }) {
   if (corners.length === 0) {
@@ -44,7 +46,7 @@ export function CornerRows({
     <section aria-label="Corners" ref={presence}>
       <h3 className="dt-group">
         Corners
-        <span className="dt-group-count">{corners.length}</span>
+        {isCounted && <span className="dt-group-count">{corners.length}</span>}
       </h3>
       <ul className="dt-list">
         {corners.map((finding) => (

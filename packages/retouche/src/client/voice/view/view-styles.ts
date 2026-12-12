@@ -19,8 +19,11 @@ export const VIEW_STYLES = `
 .dt-voice-fold-body { align-self: stretch; padding-top: 4px; }
 .dt-voice-agent-pending { display: flex; align-items: center; min-height: 32px; }
 .dt-voice-install { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.dt-voice-catalog { display: flex; flex-direction: column; gap: 10px; }
-.dt-voice-catalog ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dt-voice-catalog { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.dt-voice-catalog ul {
+  display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: -2px; padding: 2px; list-style: none;
+  overflow-y: auto; overscroll-behavior: contain;
+}
 .dt-voice-catalog li { display: flex; flex-direction: column; gap: 2px; text-wrap: pretty; }
 .dt-voice-catalog-name { font-weight: 500; }
 .dt-voice-field-end { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 65%; }
@@ -31,9 +34,10 @@ export const VIEW_STYLES = `
 }
 .dt-voice-catalog-button svg { width: 16px; height: 16px; }
 .dt-voice-catalog-button[data-popup-open] { background: var(--rt-bg-hover); color: var(--rt-text); }
+/* The search stays put while the list under it scrolls, and a fixed height keeps filtering from moving the popup. */
 .dt-voice-catalog-popup {
-  width: min(320px, var(--available-width)); max-height: min(360px, var(--available-height)); padding: 12px;
-  overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; width: min(320px, var(--available-width));
+  height: min(360px, var(--available-height)); padding: 12px; overflow: hidden;
 }
 .dt-voice-problem {
   display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
@@ -151,6 +155,7 @@ export const VIEW_STYLES = `
 }
 .dt-voice-key-input::placeholder { color: var(--rt-text-faint); }
 .dt-voice-key-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--rt-error-ink); }
+.dt-voice-catalog-search { flex: none; width: 100%; appearance: none; }
 .dt-voice-key-actions { display: flex; gap: 8px; }
 .dt-voice-segments .dt-tab { flex: 1; justify-content: center; min-width: 0; padding: 0 10px; }
 .dt-voice-segments .dt-tab > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

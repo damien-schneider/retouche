@@ -23,7 +23,7 @@ export function pairOf(finding: CornerFinding): string {
 }
 
 export function placementOf({ misfit }: CornerFinding): string {
-  return `${pixels(misfit.radius)} in a ${pixels(misfit.curve)} corner, ${pixelsOf(misfit.inset)} in`;
+  return `${pixels(misfit.radius)} in ${pixels(misfit.curve)}, ${pixelsOf(misfit.inset)} inset`;
 }
 
 export function wantOf({ misfit }: CornerFinding): string {

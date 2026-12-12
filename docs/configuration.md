@@ -62,6 +62,8 @@ The dev route reads its settings from the options of `retouche()`, `createRoute(
 
 An editor or a host entry the route can't read stops the dev server at startup under Vite, and fails the route's first request under Next.js and Bun; the overlay then shows the reason. So does a page the route turns away: opened on a hostname it doesn't list, or from another machine. A page opened through this machine's own network address is let through under Vite and Bun, once that hostname is listed.
 
+The route asks npm which release of `retouche-dev` is the latest at most once an hour, so the panel can offer the update. When npm can't be reached, the panel shows only the version it runs.
+
 After upgrading Retouche, restart the dev server: until it runs the new version, the overlay says so instead of reading code or saving voice sessions.
 
 ## Proxies and security headers

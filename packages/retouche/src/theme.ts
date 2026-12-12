@@ -19,7 +19,7 @@ const LIGHT_TOKENS = `
   --rt-border: rgb(0 0 0 / 7%);
   --rt-text: #191919;
   --rt-text-muted: #6b6b6b;
-  --rt-text-faint: #8f8f8f;
+  --rt-text-faint: #737373;
   --rt-primary: #191919;
   --rt-primary-text: #ffffff;
   --rt-accent: #ff6900;
@@ -46,6 +46,8 @@ const LIGHT_TOKENS = `
   --rt-glass-highlight: rgb(255 255 255 / 90%);
   --rt-glass-rim: rgb(255 255 255 / 55%);
   --rt-glass-stroke: rgb(0 0 0 / 9%);
+  --rt-dock: #ffffff;
+  --rt-dock-edge: rgb(0 0 0 / 9%);
   --rt-pill: 999px;
   --rt-radius-surface: 16px;
   --rt-radius-card: 12px;
@@ -78,7 +80,7 @@ const DARK_TOKENS = `
   --rt-border: rgb(255 255 255 / 8%);
   --rt-text: #ededed;
   --rt-text-muted: #a0a0a0;
-  --rt-text-faint: #6e6e6e;
+  --rt-text-faint: #8c8c8c;
   --rt-primary: #ededed;
   --rt-primary-text: #141414;
   --rt-accent-ink: #ff8904;
@@ -100,6 +102,8 @@ const DARK_TOKENS = `
   --rt-glass-highlight: rgb(255 255 255 / 10%);
   --rt-glass-rim: rgb(255 255 255 / 7%);
   --rt-glass-stroke: rgb(0 0 0 / 55%);
+  --rt-dock: #2a2a2a;
+  --rt-dock-edge: transparent;
   --rt-shadow-low: 0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 40%), 0 2px 6px -2px rgb(0 0 0 / 50%);
   --rt-shadow: 0 1px 1px rgb(0 0 0 / 18%), 0 2px 4px -1px rgb(0 0 0 / 22%), 0 6px 12px -4px rgb(0 0 0 / 26%), 0 16px 32px -8px rgb(0 0 0 / 34%), 0 32px 64px -12px rgb(0 0 0 / 42%);
   --rt-shadow-lifted: 0 2px 2px rgb(0 0 0 / 18%), 0 4px 8px -2px rgb(0 0 0 / 24%), 0 12px 24px -6px rgb(0 0 0 / 30%), 0 28px 48px -12px rgb(0 0 0 / 40%), 0 48px 96px -16px rgb(0 0 0 / 50%);

@@ -14,6 +14,8 @@ import { PropertyLenses } from "./panel/property-lenses";
 import { ViewSwitch } from "./panel/view-switch";
 import { PickToggle } from "./picker/pick-toggle";
 import { PickerOverlay } from "./picker/picker-overlay";
+import { ReleaseTag } from "./release/release-tag";
+import { useNewerRelease } from "./release/use-newer-release";
 import { drawFlashes } from "./renders/flashes/draw-flashes";
 import { RendersFooter } from "./renders/footer/renders-footer";
 import { type DevRouteState, useDevRoute } from "./route/use-dev-route";
@@ -121,28 +123,37 @@ function LayerToolbar({
   );
 }
 
-function overridesCrumb(state: LayerState): Crumb {
+function overridesCrumb(state: LayerState, update: string | null): Crumb {
   const { layerConfig, navigation, selection } = state;
   const isError = layerConfig.config === null;
+  const isNested = selection !== null || navigation.element !== null;
   return {
-    back:
-      selection || navigation.element
-        ? { name: BACK_TO_OVERRIDES_NAME, onBack: navigation.back }
-        : null,
+    back: isNested
+      ? { name: BACK_TO_OVERRIDES_NAME, onBack: navigation.back }
+      : null,
     isError,
     stepper: stepperOf(state),
     title: isError ? "Config error" : "Overrides",
-    tools: null,
+    tools: isNested ? null : <ReleaseTag update={update} />,
   };
 }
 
-function LayerPanelHead({ state, voice }: { state: LayerState; voice: Voice }) {
+function LayerPanelHead({
+  route,
+  state,
+  voice,
+}: {
+  route: DevRouteState;
+  state: LayerState;
+  voice: Voice;
+}) {
   const { layerConfig, navigation } = state;
+  const update = useNewerRelease(route.kind === "ready");
   return (
     <PanelHead
       crumb={
         navigation.voiceSpot === null
-          ? overridesCrumb(state)
+          ? overridesCrumb(state, update)
           : voiceCrumb({
               onBack: navigation.back,
               onSpot: navigation.showVoiceSpot,
@@ -326,7 +337,7 @@ function LayerSurface({
           )
         }
         handles={handles}
-        head={<LayerPanelHead state={state} voice={voice} />}
+        head={<LayerPanelHead route={route} state={state} voice={voice} />}
         route={route}
         state={state}
         voice={voice}

@@ -32,23 +32,17 @@ const TOGGLE_LOOKS: Record<RecorderPhase, ToggleLook> = {
   starting: { face: "idle", isBusy: true },
 };
 
-interface FaceProps {
-  count: number;
-  place: ToggleProps["place"];
-  voice: Voice;
+function needsAttention(voice: Voice): boolean {
+  return voice.problem !== null && !voice.isBlocked;
 }
 
-function IdleFace({ count, place, voice }: FaceProps) {
-  const needsAttention = voice.problem !== null && !voice.isBlocked;
+function BarIdleFace({ count, voice }: { count: number; voice: Voice }) {
+  const isAlerting = needsAttention(voice);
   return (
     <>
-      {place === "bar" ? (
-        <MicIcon />
-      ) : (
-        <span className="dt-voice-label">Session</span>
-      )}
-      {needsAttention && <span className="dt-voice-alert" ref={presence} />}
-      {!needsAttention && count > 0 && (
+      <MicIcon />
+      {isAlerting && <span className="dt-voice-alert" ref={presence} />}
+      {!isAlerting && count > 0 && (
         <span className="dt-count">
           <span key={count} ref={presence}>
             {count}
@@ -68,23 +62,36 @@ function PausedFace() {
   );
 }
 
-function LiveFace({ place, voice }: Omit<FaceProps, "count">) {
+function BarLiveFace({ voice }: { voice: Voice }) {
   return (
     <>
       <span aria-hidden="true" className="dt-voice-rec" />
       <Timer feed={voice.feed} />
       <LevelMeter feed={voice.feed} />
-      {place === "bar" && <BarCaption feed={voice.feed} />}
+      <BarCaption feed={voice.feed} />
+    </>
+  );
+}
+
+/* The tab reads the same in both views, so switching views never resizes the switch. The clock and stop live in the session view. */
+function PanelFace({ isTab, voice }: { isTab: boolean; voice: Voice }) {
+  const isRecorderOn = TOGGLE_LOOKS[voice.phase].face !== "idle";
+  const isAlerting = !(isTab || isRecorderOn) && needsAttention(voice);
+  return (
+    <>
+      {isRecorderOn && <span aria-hidden="true" className="dt-voice-rec" />}
+      <span className="dt-voice-label">Session</span>
+      {isAlerting && <span className="dt-voice-alert" ref={presence} />}
     </>
   );
 }
 
 function mainLabel(voice: Voice, count: number): string {
-  const { isBlocked, phase, problem } = voice;
+  const { phase } = voice;
   if (PHASE_TRAITS[phase].isUnderway) {
     return `${SESSION_NAME}: ${phase}`;
   }
-  if (problem !== null && !isBlocked) {
+  if (needsAttention(voice)) {
     return `${SESSION_NAME}: needs attention`;
   }
   return count > 0
@@ -92,19 +99,12 @@ function mainLabel(voice: Voice, count: number): string {
     : SESSION_NAME;
 }
 
-function Face({ count, isTab, place, voice }: FaceProps & { isTab: boolean }) {
-  if (isTab) {
-    return <span className="dt-voice-label">Session</span>;
-  }
+function BarFace({ count, voice }: { count: number; voice: Voice }) {
   const { face } = TOGGLE_LOOKS[voice.phase];
   if (face === "idle") {
-    return <IdleFace count={count} place={place} voice={voice} />;
+    return <BarIdleFace count={count} voice={voice} />;
   }
-  return face === "paused" ? (
-    <PausedFace />
-  ) : (
-    <LiveFace place={place} voice={voice} />
-  );
+  return face === "paused" ? <PausedFace /> : <BarLiveFace voice={voice} />;
 }
 
 function MainButton({
@@ -116,7 +116,7 @@ function MainButton({
 }: ToggleProps & { buttonRef: RefObject<HTMLButtonElement | null> }) {
   const { phase, session } = voice;
   const isTab = place === "panel" && isPlaceShown;
-  const count = session && !isTab ? reviewItems(session).length : 0;
+  const count = session && place === "bar" ? reviewItems(session).length : 0;
   const label = mainLabel(voice, count);
   return (
     <button
@@ -131,7 +131,11 @@ function MainButton({
       title={label === SESSION_NAME ? SESSION_HINT : label}
       type="button"
     >
-      <Face count={count} isTab={isTab} place={place} voice={voice} />
+      {place === "panel" ? (
+        <PanelFace isTab={isTab} voice={voice} />
+      ) : (
+        <BarFace count={count} voice={voice} />
+      )}
     </button>
   );
 }
@@ -173,9 +177,8 @@ function LiveButtons({
 }
 
 export function VoiceToggle(props: ToggleProps) {
-  const { isPlaceShown, onOpen, place, voice } = props;
+  const { onOpen, place, voice } = props;
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const isTab = place === "panel" && isPlaceShown;
   const { face } = TOGGLE_LOOKS[voice.phase];
   const canStop = PHASE_TRAITS[voice.phase].isUnderway;
   const couldStop = useRef(canStop);
@@ -193,7 +196,7 @@ export function VoiceToggle(props: ToggleProps) {
   return (
     <div
       className="dt-voice-toggle"
-      data-live={face !== "idle" && !isTab}
+      data-live={face !== "idle"}
       data-phase={voice.phase}
       data-place={place}
     >

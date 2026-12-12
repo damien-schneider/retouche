@@ -58,6 +58,15 @@ const STORED_PANEL: StoredPreference<{ isOpen: boolean }> = {
   schema: z.object({ isOpen: z.boolean() }),
 };
 
+type PanelView = "review" | "session";
+
+const STORED_VIEW: StoredPreference<PanelView> = {
+  fallback: "review",
+  key: "retouche-view",
+  kind: "session",
+  schema: z.enum(["review", "session"]),
+};
+
 function useStoredOpen() {
   const [panel, setPanel] = useStoredPreference(STORED_PANEL);
   const setIsOpen = (isOpen: boolean) => {
@@ -105,8 +114,21 @@ function isVoiceNested(place: Place): boolean {
   return place.voiceSpot !== null && place.voiceSpot !== "session";
 }
 
+// The place, with whether it is the session kept across reloads.
+function useStoredPlace(): [Place, (next: Place) => void] {
+  const [view, setView] = useStoredPreference(STORED_VIEW);
+  const [place, setPlace] = useState(
+    view === "session" ? VOICE_SESSION : OVERVIEW
+  );
+  const goTo = (next: Place) => {
+    setPlace(next);
+    setView(next.voiceSpot === null ? "review" : "session");
+  };
+  return [place, goTo];
+}
+
 function usePlace(): PlaceState {
-  const [place, setPlace] = useState(OVERVIEW);
+  const [place, setPlace] = useStoredPlace();
   const [inspection, setInspection] = useState(0);
   const [lastMove, setLastMove] = useState<PanelMove | null>(null);
   const [propertyFilter, setPropertyFilter] = useState<Lens | null>(null);

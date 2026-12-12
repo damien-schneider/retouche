@@ -1,12 +1,13 @@
 import { z } from "zod";
 
-import { version } from "../package.json";
+import { name, version } from "../package.json";
 
 export const ROUTE_BASE = "/api/retouche";
 
 export const REQUEST_HEADER = "x-retouche";
 
 export const ENDPOINTS = {
+  release: "/release",
   source: "/source",
   status: "/status",
   voiceAgent: "/voice/agent",
@@ -39,6 +40,8 @@ export const STATUS_MARKER = "retouche";
 // means a dev server still running another release, even one with the same answers.
 // Typed so the declarations don't import package.json, which tsgo can't declare.
 export const RETOUCHE_VERSION: string = version;
+
+export const RETOUCHE_PACKAGE: string = name;
 
 export const STATUS_VOICE_PARAM = "voice";
 
@@ -183,6 +186,12 @@ export const statusSchema = routeMarkerSchema.extend({
 });
 
 export type RouteStatus = z.infer<typeof statusSchema>;
+
+// `update` is the release npm's `latest` tag points to when it is newer than
+// the running one; null when this is the latest, or npm could not be asked.
+export const releaseSchema = z.object({ update: z.string().nullable() });
+
+export type RouteRelease = z.infer<typeof releaseSchema>;
 
 const voiceRectSchema = z.object({
   height: z.number(),

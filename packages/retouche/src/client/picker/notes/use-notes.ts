@@ -25,9 +25,13 @@ export interface Notes {
   close: () => void;
   commit: () => Note[];
   draft: string;
+  forgetRemoved: () => void;
   list: Note[];
   open: (target: NoteCardTarget) => void;
   remove: (id: number) => void;
+  /** The notes the last clear or delete took, while that can be undone. */
+  removed: Note[] | null;
+  restore: () => void;
   setDraft: (draft: string) => void;
 }
 
@@ -58,11 +62,33 @@ function committed(
   return [...list, { context, element, id: nextNoteId++, text }];
 }
 
+function useUndoableList() {
+  const [list, setList] = useState<Note[]>([]);
+  const [removed, setRemoved] = useState<Note[] | null>(null);
+  return {
+    drop: (isKept: (note: Note) => boolean) => {
+      setRemoved(list.filter((note) => !isKept(note)));
+      setList(list.filter(isKept));
+    },
+    forgetRemoved: () => {
+      setRemoved(null);
+    },
+    list,
+    removed,
+    // Ids only grow, so sorting by id puts each note back where it was.
+    restore: () => {
+      setList([...list, ...(removed ?? [])].toSorted((a, b) => a.id - b.id));
+      setRemoved(null);
+    },
+    setList,
+  };
+}
+
 export function useNotes(
   instances: OverrideInstance[],
   components: readonly string[]
 ): Notes {
-  const [list, setList] = useState<Note[]>([]);
+  const { drop, list, setList, ...undo } = useUndoableList();
   const [card, setCard] = useState<OpenCard | null>(null);
   const [draft, setDraft] = useState("");
   const commit = () => {
@@ -74,9 +100,10 @@ export function useNotes(
   };
 
   return {
+    ...undo,
     card,
     clear: () => {
-      setList([]);
+      drop(() => false);
       setCard(null);
       setDraft("");
     },
@@ -94,7 +121,7 @@ export function useNotes(
       setDraft(kept.find(({ id }) => id === target.noteId)?.text ?? "");
     },
     remove: (id) => {
-      setList(list.filter((note) => note.id !== id));
+      drop((note) => note.id !== id);
       if (card?.noteId === id) {
         setCard(null);
         setDraft("");

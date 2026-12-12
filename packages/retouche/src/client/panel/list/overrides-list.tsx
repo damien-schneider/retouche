@@ -161,27 +161,26 @@ function EmptyOverrides({
 
 function SiteGroups({
   beforeClasses,
+  groups,
   hoveredKey,
+  isCounted,
   onHover,
   onSelect,
   siteNumbers,
-  sites,
 }: {
   beforeClasses: BeforeClasses;
+  groups: [string, CallSite[]][];
   hoveredKey: string | null;
+  isCounted: boolean;
   onHover: (instance: OverrideInstance | null) => void;
   onSelect: (instance: OverrideInstance) => void;
   siteNumbers: Map<string, number>;
-  sites: CallSite[];
 }) {
-  const groups = groupByComponent(sites);
   return groups.map(([component, group]) => (
     <section aria-label={component} key={component} ref={presence}>
       <h3 className="dt-group">
         {componentTag(component)}
-        {groups.length > 1 && (
-          <span className="dt-group-count">{group.length}</span>
-        )}
+        {isCounted && <span className="dt-group-count">{group.length}</span>}
       </h3>
       <ul className="dt-list">
         {group.map((site) => (
@@ -207,6 +206,7 @@ export function OverridesList({
   filter,
   isShown,
   onInspect,
+  sites,
   ...sitesProps
 }: {
   components: string[];
@@ -220,14 +220,26 @@ export function OverridesList({
   siteNumbers: Map<string, number>;
   sites: CallSite[];
 }) {
-  const beforeClasses = useBeforeClasses(sitesProps.sites, isShown);
-  if (sitesProps.sites.length === 0 && corners.length === 0) {
+  const beforeClasses = useBeforeClasses(sites, isShown);
+  if (sites.length === 0 && corners.length === 0) {
     return <EmptyOverrides components={components} filter={filter} />;
   }
+  const groups = groupByComponent(sites);
+  // A count on a lone group repeats the lens total.
+  const isCounted = groups.length + (corners.length > 0 ? 1 : 0) > 1;
   return (
     <>
-      <SiteGroups beforeClasses={beforeClasses} {...sitesProps} />
-      <CornerRows corners={corners} onInspect={onInspect} />
+      <SiteGroups
+        beforeClasses={beforeClasses}
+        groups={groups}
+        isCounted={isCounted}
+        {...sitesProps}
+      />
+      <CornerRows
+        corners={corners}
+        isCounted={isCounted}
+        onInspect={onInspect}
+      />
     </>
   );
 }

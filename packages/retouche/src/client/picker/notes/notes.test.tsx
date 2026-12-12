@@ -2,6 +2,7 @@ import "../../../instrument";
 import { setTimeout as delay } from "node:timers/promises";
 
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -234,13 +235,20 @@ describe("where a copied element is written", () => {
   });
 });
 
-describe("the notes tray", () => {
-  it("copies and clears the notes from the tray", async () => {
-    const { layer, panel } = await startPicking(<Landing />);
-    clickOn(layer, heading());
-    addNote(panel, "Make it bolder");
-    fireEvent.keyDown(layer, { key: "Escape" });
-    const tray = within(panel).getByRole("region", { name: /notes/i });
+async function trayWithNote() {
+  const { layer, panel } = await startPicking(<Landing />);
+  clickOn(layer, heading());
+  addNote(panel, "Make it bolder");
+  fireEvent.keyDown(layer, { key: "Escape" });
+  return {
+    panel,
+    tray: within(panel).getByRole("region", { name: /notes/i }),
+  };
+}
+
+describe("clearing the notes", () => {
+  it("copies, clears and brings back the notes from the tray", async () => {
+    const { panel, tray } = await trayWithNote();
 
     fireEvent.click(within(tray).getByRole("button", { name: /copy/i }));
     await waitFor(() => {
@@ -249,9 +257,33 @@ describe("the notes tray", () => {
 
     fireEvent.click(within(tray).getByRole("button", { name: /clear/i }));
     expect(within(panel).queryByRole("button", { name: /bolder/ })).toBeNull();
-    expect(within(panel).queryByRole("region", { name: /notes/i })).toBeNull();
+    expect(tray.textContent).toContain("Note deleted");
+
+    fireEvent.click(within(tray).getByRole("button", { name: "Undo" }));
+    expect(
+      within(panel).getByRole("button", { name: /bolder/ })
+    ).toBeInstanceOf(HTMLButtonElement);
   });
 
+  it("lets the undo go after a while", async () => {
+    const { panel, tray } = await trayWithNote();
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(within(tray).getByRole("button", { name: /clear/i }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(
+        within(panel).queryByRole("region", { name: /notes/i })
+      ).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("the notes tray", () => {
   it("hands the keys back to the page after a tray action", async () => {
     const { layer, panel } = await startPicking(<Landing />);
     clickOn(layer, heading());

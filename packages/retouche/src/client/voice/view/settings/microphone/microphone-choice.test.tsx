@@ -63,6 +63,17 @@ describe("the microphones the listening picker offers", () => {
     expect(systemDefault).not.toBe("");
   });
 
+  it("names a USB microphone without the ids the browser appends", async () => {
+    plugMicrophones(["ZV-1 (054c:0de4)", "Desk Mic (USB)"], {
+      isAllowed: true,
+    });
+    await openListening(fakeVoice().voice);
+
+    const [, ...others] = optionLabels(MICROPHONE_NAME);
+
+    expect(others).toStrictEqual(["ZV-1", "Desk Mic (USB)"]);
+  });
+
   it("keeps the microphone picked", async () => {
     plugMicrophones(MICROPHONES, { isAllowed: true });
     const { actions, voice } = fakeVoice();

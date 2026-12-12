@@ -21,6 +21,8 @@ interface Opened {
 export interface MicTest extends MicrophoneList, Opened {}
 
 const SYSTEM_IDS = new Set(["communications", "default"]);
+/* Chromium appends the USB vendor and product ids to a device's name: "ZV-1 (054c:0de4)". */
+const USB_IDS_SUFFIX = /\s+\([\da-f]{4}:[\da-f]{4}\)$/iu;
 const UNLISTED: MicrophoneList = { isAllowed: false, microphones: [] };
 const CLOSED: Opened = { meter: null, problem: null };
 
@@ -36,7 +38,10 @@ async function listMicrophones(): Promise<MicrophoneList> {
       .filter(
         ({ deviceId, label }) => label !== "" && !SYSTEM_IDS.has(deviceId)
       )
-      .map(({ deviceId, label }) => ({ id: deviceId, label })),
+      .map(({ deviceId, label }) => ({
+        id: deviceId,
+        label: label.replace(USB_IDS_SUFFIX, ""),
+      })),
   };
 }
 

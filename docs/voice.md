@@ -48,7 +48,9 @@ Coming back to a tab left alone for more than 15 minutes opens a new session, an
 
 ## Apply as you talk
 
-While you record, your own coding agent can make each change as you say it.
+While you record, a coding agent can make each change as you say it. Your own agent can follow the session from its chat, or, with `voice.apply` on, Retouche runs one for you.
+
+### Your own agent
 
 1. Copy prompt, under Apply as you talk in the voice place's settings, copies the prompt for Claude Code, Codex, Cursor or any agent that runs commands. Agents that prefer MCP get the same feed from `retouche mcp`. Preview, beside Copy prompt, shows exactly what it copies and takes what else your agent should do with each card.
 2. The agent loops on `retouche next`, which hands it each card once you have moved on from it or gone quiet, and takes back its report. Once it calls in, Apply as you talk shows Agent following in place of the prompt.
@@ -56,7 +58,20 @@ While you record, your own coding agent can make each change as you say it.
 
 Fast, beside Apply as you talk, hands the agent what you say as soon as you say it, without waiting for the written card. `retouche next` reads it on each call, so it applies from the agent's next call, without pasting the prompt again.
 
-Retouche still edits nothing: your agent does, on its own permissions, and the feed goes through files in your data folder, never the dev route.
+Retouche edits nothing here: your agent does, on its own permissions, and the feed goes through files in your data folder, never the dev route.
+
+### Edit mode
+
+With `voice.apply` on in the dev server's options, Apply as you talk also offers Start editing, beside Copy prompt.
+
+1. Edited by picks the agent that edits, apart from the one under Written by, so each keeps its own model and effort. An agent edits through the Agent Client Protocol: Mastra Code, Oh My Pi and ACP agents as they are, Claude Code and Codex through their ACP adapter. Without it, the command that installs it sits under Edited by; a signed-out agent shows the command that signs it in.
+2. Start editing starts the agent in the project. Apply as you talk then says it is ready, which card it is applying, or that it waits for your OK, with Stop editing beside it. Started on your last recording after it ended, the agent applies that recording's cards.
+3. The card being worked on shows the tools the agent runs, then its report, as with your own agent. When the agent asks before a step, the card shows its question with the options the agent gives, under the agent's own names, and the agent waits until you answer. Retouche never answers for you. A question with no options to pick, such as one you would type an answer into, is dismissed, and the agent goes on without it. Oh My Pi asks before every edit and command.
+4. Stop editing, on the card or under Apply as you talk, ends the run. It also ends after 30 minutes without a voice session, or when the agent exits, and Apply as you talk then says why.
+
+A model or effort changed under Edited by reaches the running agent on its next card. Fast works as it does for your own agent. A reloaded page picks the run up where it is.
+
+Turn `voice.apply` on only for an app you trust: while it is on, any script in the page can start the agent and answer what it asks.
 
 ## Setting up writers and speech-to-text
 
@@ -67,6 +82,7 @@ Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq,
 | Record, then copy what you said and the screenshots for any agent | Nothing beyond the dev route |
 | Have Claude Code, Codex, Mastra Code or Oh My Pi write the feedback | Install it and sign in once from a terminal; Retouche finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
 | Have another agent write it | Install one from the + beside Agent; Retouche finds it. Or an `acp` entry in `voice.agents` for one the registry doesn't list |
+| Have Retouche run the agent that applies each card | `voice.apply: true`, then an agent that speaks ACP under Edited by: Mastra Code, Oh My Pi or any ACP agent as it is, Claude Code with `claude-agent-acp` installed, Codex with `codex-acp` |
 | Have a model write it through its API, or a local one | An `endpoint` entry in `voice.agents` |
 | Listen on this device | Nothing: Chrome offers it per language and downloads it once |
 | Listen through a speech-to-text API, in any browser | Add a Groq, Mistral or OpenAI key from the start screen, or set `GROQ_API_KEY`, `MISTRAL_API_KEY` or `OPENAI_API_KEY` in the dev server's environment or the app's `.env.local`; `voice.transcriber` for any other OpenAI-compatible API |
@@ -170,7 +186,7 @@ There is one folder per project (its folder name and a short hash of its path) a
 
 ### The agent run
 
-The dev route runs the agent itself, in the background, on your existing login and subscription. None is asked to edit a file:
+The dev route runs the agent itself, in the background, on your existing login and subscription. To write cards, none is asked to edit a file:
 
 - Claude Code and Codex through their ACP adapter when it is installed, switched to their read-only or plan mode; otherwise `claude -p` with no tools, and `codex exec` in a read-only sandbox;
 - Mastra Code through `mastracode --acp` in fast mode when that answers; otherwise `mastracode` headless in fast mode, with every tool that writes denied. Either way it starts the MCP servers of its global config: Mastra Code has no switch that turns them off;
@@ -184,6 +200,8 @@ It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders
 Retouche finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `RETOUCHE_ACP_REGISTRY` points it at another URL, read on the next start without waiting for the day to pass, or `off` turns it off.
 
 Each run rewrites the whole list, keeps the ids of the cards it keeps, and leaves out the ones you dismissed. Write while I talk runs the agent 1.5 s after each new sentence, one run at a time.
+
+Edit mode is the one run that edits. The dev route starts `retouche apply` in the background, which runs the agent picked under Edited by in the project's root, in the agent's own mode, with its own tools. Each card reaches it as one turn: the card and what you said, with the screenshots it names attached when the agent takes images. The agent reports each card through `report_feedback`, the one MCP server Retouche gives it; a turn that ends without a report leaves its card skipped, noted "ended without a report". Every permission it asks for goes to the page. One edit mode runs per project, and what it does is kept in the project's data folder, which is how a reloaded page picks it up.
 
 Copying a card saves the annotated screenshot it shows in the session's folder, one file per card and moment, so a path you copied keeps showing that moment after a run points the card elsewhere. When the figure can't be drawn or saved, the copy names the plain screenshot, and a card that points at nothing names none.
 

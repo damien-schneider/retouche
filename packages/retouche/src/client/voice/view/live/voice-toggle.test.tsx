@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { RECORDER_PHASES } from "../../voice";
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
 import { RESUME_NAME, STOP_NAME } from "../composer/voice-composer";
 import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
@@ -48,7 +49,7 @@ describe("the idle voice toggle", () => {
       <VoiceToggle
         isPlaceShown={false}
         onOpen={onOpen}
-        place="panel"
+        place="bar"
         voice={voice}
       />
     );
@@ -84,26 +85,7 @@ describe("the recording voice toggle", () => {
   });
 });
 
-describe("the recording voice toggle in the narrow panel", () => {
-  it("keeps the words out of the narrow panel pill", () => {
-    const { live, voice } = fakeVoice({ phase: "recording" });
-    render(
-      <VoiceToggle
-        isPlaceShown={false}
-        onOpen={vi.fn<() => void>()}
-        place="panel"
-        voice={voice}
-      />
-    );
-
-    act(() => {
-      live({ interim: "make the header lighter" });
-    });
-
-    const pill = screen.getByRole("button", { name: OPEN_PILL });
-    expect(pill.textContent).not.toContain("make the header lighter");
-  });
-
+describe("the bar's Stop", () => {
   it.each(["recording", "starting"] as const)(
     "stops and opens the feedback in one press while %s",
     (phase) => {
@@ -126,49 +108,50 @@ describe("the recording voice toggle in the narrow panel", () => {
   );
 });
 
-describe("the panel's Session while the session is open", () => {
-  it.each(["recording", "paused"] as const)(
-    "leaves the clock and the stop to the recording view while %s",
+describe("the panel's Session tab", () => {
+  it.each(RECORDER_PHASES)(
+    "looks the same from either view while %s, with a dot only while the recorder is on",
     (phase) => {
-      const { live, voice } = fakeVoice({ phase });
-      render(
-        <VoiceToggle
-          isPlaceShown
-          onOpen={vi.fn<() => void>()}
-          place="panel"
-          voice={voice}
-        />
-      );
-
-      act(() => {
-        live({ elapsedMs: 65_400 });
+      const session = voiceSession({
+        passages: [voicePassage("p1"), voicePassage("p2")],
       });
+      const { live, voice } = fakeVoice({ phase, session });
+      const tabIn = (isPlaceShown: boolean) => {
+        const { container, unmount } = render(
+          <VoiceToggle
+            isPlaceShown={isPlaceShown}
+            onOpen={vi.fn<() => void>()}
+            place="panel"
+            voice={voice}
+          />
+        );
+        act(() => {
+          live({ elapsedMs: 65_400, interim: "make the header lighter" });
+        });
+        const tab = screen.getByRole("button", { name: OPEN_PILL });
+        const look = {
+          hasDot: tab.querySelector(".dt-voice-rec") !== null,
+          html: tab.innerHTML,
+          others: screen.queryAllByRole("button").length - 1,
+          text: tab.textContent,
+          wrapper:
+            container.querySelector<HTMLElement>(".dt-voice-toggle")?.dataset
+              .live,
+        };
+        unmount();
+        return look;
+      };
 
-      const pill = screen.getByRole("button", { name: OPEN_PILL });
-      expect(pill.textContent).not.toContain("1:05");
-      expect(screen.queryByRole("button", { name: STOP_NAME })).toBeNull();
-      expect(screen.queryByRole("button", { name: RESUME_NAME })).toBeNull();
+      const fromSession = tabIn(true);
+
+      expect(tabIn(false)).toStrictEqual(fromSession);
+      expect(fromSession).toMatchObject({
+        hasDot: phase === "recording" || phase === "paused",
+        others: 0,
+        text: "Session",
+      });
     }
   );
-
-  it("leaves the count to the cards it opens on", () => {
-    const session = voiceSession({
-      passages: [voicePassage("p1"), voicePassage("p2")],
-    });
-    const { voice } = fakeVoice({ session });
-    render(
-      <VoiceToggle
-        isPlaceShown
-        onOpen={vi.fn<() => void>()}
-        place="panel"
-        voice={voice}
-      />
-    );
-
-    expect(
-      screen.getByRole("button", { name: OPEN_PILL }).textContent
-    ).not.toContain("2");
-  });
 });
 
 describe("leaving the recording", () => {

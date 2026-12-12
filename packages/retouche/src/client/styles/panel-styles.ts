@@ -31,10 +31,12 @@ export const PANEL_STYLES = `
   transition: color 160ms var(--rt-ease);
 }
 .dt-tab[aria-pressed="true"] { color: var(--rt-text); }
-.dt-tab-glide { position: absolute; inset: 0; pointer-events: none; filter: var(--rt-tab-lift); clip-path: inset(0 round var(--rt-pill)); }
+.dt-tab-glide { position: absolute; inset: 0; pointer-events: none; filter: var(--rt-tab-lift); }
+/* The pill grows past the well by --overhang, so it reads as resting on the track rather than sunk into it. */
 .dt-tab-glide > span {
-  position: absolute; inset: var(--well-pad) 0; background: var(--rt-tab); box-shadow: var(--rt-tab-edge);
-  clip-path: inset(0 var(--to, 50%) 0 var(--from, 50%) round var(--rt-pill));
+  --overhang: 2px;
+  position: absolute; inset: calc(-1 * var(--overhang)); background: var(--rt-tab); box-shadow: var(--rt-tab-edge);
+  clip-path: inset(0 calc(var(--to, 50%) - var(--well-pad)) 0 calc(var(--from, 50%) - var(--well-pad)) round var(--rt-pill));
 }
 .dt-tab-glide[data-shown="false"] { opacity: 0; }
 .dt-tab-glide[data-ready="true"] > span { transition: clip-path 260ms var(--rt-ease-spring); }
@@ -62,6 +64,7 @@ export const PANEL_STYLES = `
 .dt-title[data-tone="error"] { color: var(--rt-error-ink); }
 .dt-stepper { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; animation: rt-fade 180ms var(--rt-ease); }
 .dt-stepper-at { padding: 0 4px 0 6px; color: var(--rt-text-faint); font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: 0; pointer-events: none; }
+.dt-version { padding: 0 10px; color: var(--rt-text-faint); font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap; }
 
 .dt-lenses { flex: none; }
 .dt-lens-strip {
@@ -97,7 +100,7 @@ export const PANEL_STYLES = `
 }
 .dt-lenses ~ .dt-body { --pad-top: 12px; }
 @supports (animation-timeline: scroll()) {
-  :is(.dt-body, .dt-rendered) {
+  :is(.dt-body, .dt-rendered, .dt-voice-dock-tray) {
     --edge: 24px;
     --ramp: transparent, rgb(0 0 0 / 16%) calc(var(--edge) * .25), rgb(0 0 0 / 50%) calc(var(--edge) * .5), rgb(0 0 0 / 84%) calc(var(--edge) * .75), #000 var(--edge);
     mask:
@@ -158,7 +161,6 @@ ${CASCADE_ORDER}
 .dt-group { display: flex; align-items: baseline; gap: 6px; margin: 0 0 4px; padding: 0 10px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
 .dt-group-count { color: var(--rt-text-faint); font-variant-numeric: tabular-nums; }
 .dt-list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.dt-list > li { content-visibility: auto; contain-intrinsic-size: auto 54px; }
 .dt-row {
   display: grid; grid-template-columns: minmax(20px, auto) minmax(0, 1fr) fit-content(62%); align-items: center; gap: 3px 10px;
   width: 100%; min-height: 38px; padding: 6px 8px 6px 9px; border-radius: var(--rt-radius-row); text-align: left;

@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import { use } from "react";
+import { type RefObject, use, useId, useRef, useState } from "react";
 
 import type { CatalogAgent } from "../../../../../protocol";
 import { PlusIcon } from "../../../../shell/icons";
@@ -9,6 +9,7 @@ import type { ReviewCopy } from "../../../feedback/use-review-copy";
 
 export const CATALOG_NAME = "Agents you can install";
 export const COPY_INSTALL_NAME = "Copy install command";
+export const CATALOG_SEARCH_NAME = "Search agents";
 
 const CATALOG_GAP = 6;
 const CATALOG_EDGE_MARGIN = 8;
@@ -43,27 +44,76 @@ export function InstallCommand({
   );
 }
 
-function CatalogList({
+// Every word typed must appear in the agent's name or in what it says it is.
+function mentionsEvery(entry: CatalogAgent, query: string): boolean {
+  const text = `${entry.name} ${entry.description}`.toLocaleLowerCase();
+  return query
+    .trim()
+    .toLocaleLowerCase()
+    .split(/\s+/u)
+    .every((word) => text.includes(word));
+}
+
+function CatalogEntries({
   copier,
   entries,
+  listId,
 }: {
   copier: ReviewCopy;
   entries: CatalogAgent[];
+  listId: string;
 }) {
   return (
+    <ul aria-label={CATALOG_NAME} id={listId}>
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <span className="dt-voice-catalog-name">{entry.name}</span>
+          {entry.description !== "" && (
+            <span className="dt-voice-hint">{entry.description}</span>
+          )}
+          <InstallCommand copier={copier} entry={entry} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CatalogList({
+  copier,
+  entries,
+  searchRef,
+}: {
+  copier: ReviewCopy;
+  entries: CatalogAgent[];
+  searchRef: RefObject<HTMLInputElement | null>;
+}) {
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const found = entries.filter((entry) => mentionsEvery(entry, query));
+  return (
     <div className="dt-voice-catalog">
+      <input
+        aria-controls={listId}
+        aria-label={CATALOG_SEARCH_NAME}
+        autoComplete="off"
+        className="dt-voice-key-input dt-voice-catalog-search"
+        onChange={(event) => {
+          setQuery(event.target.value);
+        }}
+        placeholder={CATALOG_SEARCH_NAME}
+        ref={searchRef}
+        spellCheck={false}
+        type="search"
+        value={query}
+      />
       <p className="dt-voice-hint">Once installed, they show up in Agent.</p>
-      <ul aria-label={CATALOG_NAME}>
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <span className="dt-voice-catalog-name">{entry.name}</span>
-            {entry.description !== "" && (
-              <span className="dt-voice-hint">{entry.description}</span>
-            )}
-            <InstallCommand copier={copier} entry={entry} />
-          </li>
-        ))}
-      </ul>
+      {found.length > 0 ? (
+        <CatalogEntries copier={copier} entries={found} listId={listId} />
+      ) : (
+        <p className="dt-voice-hint" role="status">
+          No agent matches “{query.trim()}”.
+        </p>
+      )}
     </div>
   );
 }
@@ -76,6 +126,7 @@ export function CatalogButton({
   entries: CatalogAgent[];
 }) {
   const container = use(PopupContainer);
+  const searchRef = useRef<HTMLInputElement>(null);
   return (
     <Popover.Root modal={false}>
       <Popover.Trigger
@@ -95,8 +146,13 @@ export function CatalogButton({
           <Popover.Popup
             aria-label={CATALOG_NAME}
             className="dt-popover dt-voice-catalog-popup"
+            initialFocus={searchRef}
           >
-            <CatalogList copier={copier} entries={entries} />
+            <CatalogList
+              copier={copier}
+              entries={entries}
+              searchRef={searchRef}
+            />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

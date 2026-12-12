@@ -12,6 +12,7 @@ import {
   rejectUntrustedHost,
 } from "./guard/request-guard";
 import { errorResponse, jsonResponse, outcomeResponse } from "./json-response";
+import { createReleaseCheck } from "./newer-release";
 import {
   appEnvFolders,
   appEnvs,
@@ -34,6 +35,7 @@ export type RouteHandler = (request: Request) => Promise<Response>;
 type Endpoint = (typeof ENDPOINTS)[keyof typeof ENDPOINTS];
 
 interface RouteContext {
+  newerRelease: () => Promise<string | null>;
   projectRoots: () => ProjectRoots;
   settings: ResolvedServerOptions;
   voice: VoiceRoutes;
@@ -91,6 +93,9 @@ function coreRoutes(
   context: RouteContext
 ): Record<Exclude<Endpoint, VoiceEndpoint>, EndpointRoutes> {
   return {
+    [ENDPOINTS.release]: {
+      GET: async () => jsonResponse({ update: await context.newerRelease() }),
+    },
     [ENDPOINTS.source]: {
       GET: async (request) => {
         const { searchParams } = new URL(request.url);
@@ -164,7 +169,12 @@ export function createRouteHandler(
     voice: settings.voice,
   });
   const routes: Record<Endpoint, EndpointRoutes> = {
-    ...coreRoutes({ projectRoots, settings, voice }),
+    ...coreRoutes({
+      newerRelease: createReleaseCheck(),
+      projectRoots,
+      settings,
+      voice,
+    }),
     ...voice.routes,
   };
 

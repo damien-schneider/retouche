@@ -39,7 +39,11 @@ import { useVoice } from "../../../use-voice";
 import { START_NAME, STOP_NAME } from "../../composer/voice-composer";
 import { VoiceHarness } from "../../testing/voice-harness";
 import { SCREENSHOTS_NAME } from "../writing-options";
-import { CATALOG_NAME, COPY_INSTALL_NAME } from "./agent-catalog";
+import {
+  CATALOG_NAME,
+  CATALOG_SEARCH_NAME,
+  COPY_INSTALL_NAME,
+} from "./agent-catalog";
 import { AGENT_NAME, AGENT_SELECT_NAME } from "./agent-choice";
 
 const route = setUpVoicePage();
@@ -408,5 +412,23 @@ describe("finding an agent to install", () => {
         "listitem"
       )
     ).toHaveLength(1);
+  });
+
+  it("keeps the agents whose name or description has every word typed", async () => {
+    await showPlace([PLAIN_CLAUDE], [GEMINI, BINARY_ONLY]);
+    fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
+    await wait(0);
+    const search = screen.getByRole("searchbox", { name: CATALOG_SEARCH_NAME });
+
+    fireEvent.change(search, { target: { value: " GOOSE  code " } });
+    const list = screen.getByRole("list", { name: CATALOG_NAME });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map(({ firstChild }) => firstChild?.textContent)
+    ).toStrictEqual([BINARY_ONLY.name]);
+
+    fireEvent.change(search, { target: { value: "goose rust" } });
+    expect(screen.getByText("No agent matches “goose rust”.")).toBeTruthy();
   });
 });

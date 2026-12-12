@@ -189,6 +189,7 @@ interface DevRouteFiles {
   length?: number;
   refusedFile?: string;
   textPath?: string;
+  update?: string;
 }
 
 function answerDevRoute(url: string, files: DevRouteFiles): Response {
@@ -212,6 +213,9 @@ function answerDevRoute(url: string, files: DevRouteFiles): Response {
           line: null,
           path: CONFIG_FILE,
         });
+  }
+  if (url.includes(ENDPOINTS.release)) {
+    return Response.json({ update: files.update ?? null });
   }
   if (textPath !== undefined && url.includes(TEXT_FILE)) {
     return Response.json({

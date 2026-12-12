@@ -1,5 +1,6 @@
 import type {
   ErrorBody,
+  RouteRelease,
   RouteStatus,
   SourceFile,
   VoiceAnalysisPreview,
@@ -29,6 +30,7 @@ type RouteBody =
   | ApplyStatus
   | ErrorBody
   | FollowMode
+  | RouteRelease
   | RouteStatus
   | SourceFile
   | VoiceAnalysisPreview

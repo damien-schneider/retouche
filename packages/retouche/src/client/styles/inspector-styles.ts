@@ -4,7 +4,7 @@ export const INSPECTOR_STYLES = `
 .dt-inspector { display: flex; flex-direction: column; gap: 14px; }
 .dt-inspector-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; padding: 0 2px; }
 .dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
-.dt-inspector-head .dt-btn { margin-left: auto; }
+.dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
 .dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
 .dt-inspector-head h2:focus { outline: none; }

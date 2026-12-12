@@ -22,7 +22,7 @@ The panel lists every overriding call site on the page once, however many elemen
 
 The chip row counts them: All, then one chip per property that narrows the list and the dots to it.
 
-- **Head.** Pick on the left, close on the right and, when voice sessions are on, Review and Session in an island between them. The title sits below, and turns into the way back from the inspector.
+- **Head.** Pick on the left, close on the right and, when voice sessions are on, Review and Session in an island between them. The title sits below, and turns into the way back from the inspector. Across from the title, the overview shows the Retouche version it runs or, once npm has a newer release, Update to that version, which copies a prompt for your agent.
 - **Chips.** They stay above the inspector, so the head keeps its height. They show what the stepper walks through, and a chip there goes back to the list it narrows. An override opened outside the active chip, from the picker for instance, shows no stepper.
 - **Foot.** The pin on the left, the render switch beside it, the dots switch and the theme switch on the right and, unfolded above them, the list of components that rendered since the render switch went on, which never takes more than about half the panel, or a third of a small screen's sheet.
 
@@ -54,7 +54,7 @@ On a screen under 720px the panel opens as a sheet across the edge the bar sits 
 
 Open a row or a dot and the inspector shows, from top to bottom:
 
-1. A head with the override's number, the component written as `<Heading />`, and hold to compare on its right.
+1. A head with the override's number, the component written as `<Heading />`, and hold to compare on its right. When the component's own values cannot be measured, an ⓘ sits there instead and says why.
 2. The property diff. It re-renders the element without the override and reads both computed values: `text-5xl 48px → text-6xl 60px`. Hold to compare previews the page without it.
 3. The renders of the component behind the element, while render highlights are on.
 4. The code, traced from the call site to the component's own source and then the config, each step with the prompt that resolves the override there.
@@ -100,7 +100,7 @@ Click, `Enter` or the end of a drag opens a note card on the element. It holds t
 
 Hovering the code shows how many lines lie above and below, and Expand widens the card to the whole file, scrolled to the element. The card scrolls with the page while it sits by the element, and holds still on the screen once the element has scrolled out from under it.
 
-Each note leaves a numbered marker; click one to edit or remove its note. The notes tray has Copy all and Clear. Copy all hands every note to your coding agent as markdown, with the component, its call site and component lines, its classes and its measured typography. Notes last until you clear them or reload the page.
+Each note leaves a numbered marker; click one to edit or remove its note. The notes tray has Copy all and Clear. Copy all hands every note to your coding agent as markdown, with the component, its call site and component lines, its classes and its measured typography. Notes last until you clear them or reload the page. After Clear or a deleted note, the tray offers Undo for 6 seconds, held while the pointer is on the tray.
 
 `⌘C` copies the aimed element alone.
 
