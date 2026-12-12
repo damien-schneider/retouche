@@ -50,22 +50,42 @@ export function Timer({ feed }: { feed: VoiceFeed }) {
   );
 }
 
-export function LevelMeter({ feed }: { feed: VoiceFeed }) {
-  const follow = (meter: HTMLSpanElement | null) => {
-    if (!meter) {
-      return;
-    }
-    const show = () => {
-      meter.style.setProperty("--level", feed.read().level.toFixed(2));
-    };
-    show();
-    return feed.subscribe(show);
-  };
+// `track` calls `show` with each new level and returns how to stop.
+export function LevelBars({
+  track,
+}: {
+  track: (show: (level: number) => void) => () => void;
+}) {
   return (
-    <span aria-hidden="true" className="dt-voice-meter" ref={follow}>
+    <span
+      aria-hidden="true"
+      className="dt-voice-meter"
+      ref={(meter) =>
+        meter
+          ? track((level) => {
+              meter.style.setProperty("--level", level.toFixed(2));
+            })
+          : undefined
+      }
+    >
       {Array.from({ length: METER_BARS }, (_, bar) => (
         <i key={bar} />
       ))}
     </span>
   );
+}
+
+function trackFeedLevel(
+  feed: VoiceFeed,
+  show: (level: number) => void
+): () => void {
+  const showLevel = () => {
+    show(feed.read().level);
+  };
+  showLevel();
+  return feed.subscribe(showLevel);
+}
+
+export function LevelMeter({ feed }: { feed: VoiceFeed }) {
+  return <LevelBars track={(show) => trackFeedLevel(feed, show)} />;
 }

@@ -137,11 +137,8 @@ export const VIEW_STYLES = `
 .dt-voice-select-check svg { width: 16px; height: 16px; }
 .dt-voice-listening { display: flex; flex-direction: column; gap: 6px; }
 .dt-voice-mic { display: flex; flex-direction: column; gap: 6px; }
-.dt-voice-mic-level {
-  display: flex; align-items: center; justify-content: center; height: 32px; margin: 0;
-  border-radius: var(--rt-radius-row); background: var(--rt-bg-subtle); color: var(--rt-text-muted); font-size: 12px;
-}
-.dt-voice-mic-wave { width: 100%; height: 100%; color: var(--rt-accent); }
+.dt-voice-mic .dt-voice-meter { flex: none; color: var(--rt-accent); }
+.dt-voice-mic .dt-voice-link { flex: none; }
 .dt-voice-hint :is(a, button) { color: var(--rt-accent-ink); font-weight: 500; text-decoration: none; }
 .dt-voice-add-key { align-self: flex-start; margin-inline-start: -10px; }
 .dt-voice-key {

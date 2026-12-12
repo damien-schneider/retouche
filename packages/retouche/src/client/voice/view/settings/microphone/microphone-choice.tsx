@@ -2,23 +2,29 @@ import { useState } from "react";
 
 import type { MicMeter } from "../../../record/mic-level";
 import type { Voice } from "../../../voice";
+import { LevelBars } from "../../live/live-values";
 import { PROBLEM_HINTS } from "../../voice-problem";
 import { SelectField } from "../choice";
-import { playLevelWave } from "./level-wave";
 import { type MicTest, useMicTest } from "./use-mic-test";
 
 export const MICROPHONE_NAME = "Microphone";
 export const TEST_MICROPHONE_NAME = "Test microphone";
 const SYSTEM_DEFAULT_NAME = "System default";
 
-function LevelWave({ meter }: { meter: MicMeter }) {
-  return (
-    <canvas
-      aria-hidden="true"
-      className="dt-voice-mic-wave"
-      ref={(canvas) => (canvas ? playLevelWave(canvas, meter.read) : undefined)}
-    />
-  );
+// The meter only answers when read, so it is read once a frame.
+function trackMeterLevel(
+  meter: MicMeter,
+  show: (level: number) => void
+): () => void {
+  let request = 0;
+  const tick = () => {
+    show(meter.read());
+    request = requestAnimationFrame(tick);
+  };
+  tick();
+  return () => {
+    cancelAnimationFrame(request);
+  };
 }
 
 function MicLevel({
@@ -28,29 +34,20 @@ function MicLevel({
   onAsk: () => void;
   test: MicTest | null;
 }) {
-  if (test?.problem) {
-    return (
-      <p className="dt-voice-mic-level" role="alert">
-        {PROBLEM_HINTS[test.problem]}
-      </p>
-    );
+  const meter = test?.meter;
+  if (meter) {
+    return <LevelBars track={(show) => trackMeterLevel(meter, show)} />;
   }
-  if (test?.meter) {
-    return (
-      <div className="dt-voice-mic-level">
-        <LevelWave meter={test.meter} />
-      </div>
-    );
-  }
-  return (
-    <div className="dt-voice-mic-level">
-      {test?.isAllowed === false && (
-        <button className="dt-voice-link" onClick={onAsk} type="button">
-          {TEST_MICROPHONE_NAME}
-        </button>
-      )}
-    </div>
-  );
+  return test?.isAllowed === false && test.problem === null ? (
+    <button
+      aria-label={TEST_MICROPHONE_NAME}
+      className="dt-voice-link"
+      onClick={onAsk}
+      type="button"
+    >
+      Test
+    </button>
+  ) : null;
 }
 
 export function MicrophoneChoice({ voice }: { voice: Voice }) {
@@ -63,6 +60,14 @@ export function MicrophoneChoice({ voice }: { voice: Voice }) {
     <div className="dt-voice-mic">
       <SelectField
         about={null}
+        aside={
+          <MicLevel
+            onAsk={() => {
+              setIsAsked(true);
+            }}
+            test={test}
+          />
+        }
         name={MICROPHONE_NAME}
         onPick={(id) => {
           voice.actions.setPreferences({ microphone: id === "" ? null : id });
@@ -73,12 +78,11 @@ export function MicrophoneChoice({ voice }: { voice: Voice }) {
         ]}
         value={isListed && microphone !== null ? microphone : ""}
       />
-      <MicLevel
-        onAsk={() => {
-          setIsAsked(true);
-        }}
-        test={test}
-      />
+      {test?.problem && (
+        <p className="dt-voice-hint" role="alert">
+          {PROBLEM_HINTS[test.problem]}
+        </p>
+      )}
     </div>
   );
 }
