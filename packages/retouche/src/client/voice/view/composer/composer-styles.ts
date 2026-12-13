@@ -21,6 +21,8 @@ function besideBar(side: "left" | "right"): string {
 }
 // How far the notch dips below the dock's top edge.
 const NOTCH_DEPTH = "36px";
+// How far the blur behind the dock, and behind the head above it, ramps into the conversation.
+const BLUR_RAMP = "38px";
 
 export const COMPOSER_STYLES = `
 /* The dock rides the bottom of the conversation's scroll area: the conversation passes under it, and a wheel over it scrolls the conversation.
@@ -28,20 +30,43 @@ export const COMPOSER_STYLES = `
 .dt-body:has(> .dt-voice-composer) { --pad-bottom: 0px; }
 .dt-voice-composer {
   position: sticky; bottom: 0; z-index: 2; display: flex; flex: none; flex-direction: column; gap: 8px;
-  margin: auto -12px 0; padding: 38px 16px 14px; pointer-events: none;
+  margin: auto -12px 0; padding: ${BLUR_RAMP} 16px 14px; pointer-events: none;
 }
 .dt-voice-composer > * { pointer-events: auto; }
 .dt-voice-composer::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); mask-image: linear-gradient(transparent, #000 38px);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); mask-image: linear-gradient(transparent, #000 ${BLUR_RAMP});
 }
 .dt-panel [data-ghost] .dt-voice-composer { visibility: hidden; }
 .dt-surface[data-state="panel"] .dt-panel .dt-body > .dt-voice-composer { animation: none; }
 /* No fade mask on this body: Chrome leaves part of a masked scroller out of the dock's backdrop, so some text passed sharp under the blur.
-   Its top edge keeps the sticky blur alone, matching the dock. */
+   The head floats over its top the way the dock rides its bottom: the conversation runs on to the panel's edge, and the body's top blur
+   covers the head and ramps out below it. --head-height comes from the panel, since the head's height depends on its rows.
+   A leaving body's ghost keeps its composer, so only the live body decides: leaving Session must not lift Review's content under the head. */
 @supports (animation-timeline: scroll()) {
-  .dt-body:has(> .dt-voice-composer) { mask: none; }
+  .dt-panel:has(> .dt-body:not([data-ghost]) > .dt-voice-composer) > .dt-head { position: absolute; inset: 0 0 auto; z-index: 3; }
+  .dt-body:has(> .dt-voice-composer) { --pad-top: calc(var(--head-height) + 4px); mask: none; scroll-padding-top: var(--head-height); }
+  .dt-body:has(> .dt-voice-composer)::before {
+    height: calc(var(--head-height) + ${BLUR_RAMP}); margin-bottom: calc(-1 * (var(--head-height) + ${BLUR_RAMP} + var(--gap)));
+    mask-image: linear-gradient(#000 var(--head-height), transparent);
+  }
   .dt-body:has(> .dt-voice-composer)::after { display: none; }
+  /* Behind the head, the conversation also fades out toward the panel's edge: gone under the tabs, back by the head's bottom.
+     The mask sits on the content, a sibling of the dock rather than its ancestor, and slides with the scroll:
+     its top stays on the panel's edge while its ramp ends on the head's bottom. */
+  .dt-body:has(> .dt-voice-composer) :is(.dt-voice-session, .dt-voice-history > *) {
+    mask: linear-gradient(transparent calc(var(--head-height) / 2), #000 var(--head-height)) 0 100% / 100% calc(100% + var(--head-height)) no-repeat;
+    animation: dt-under-head linear both; animation-timeline: view(block var(--head-height) 0px);
+    animation-range: exit-crossing 0% exit-crossing calc(100% + var(--head-height));
+  }
+  @keyframes dt-under-head { to { mask-size: 100% 0%; } }
+  /* The fade tracks position rather than moving anything, so reduced motion keeps it. */
+  @media ${REDUCED_MOTION} {
+    .dt-body:has(> .dt-voice-composer) :is(.dt-voice-session, .dt-voice-history > *) {
+      animation: dt-under-head linear both !important; animation-timeline: view(block var(--head-height) 0px) !important;
+      animation-range: exit-crossing 0% exit-crossing calc(100% + var(--head-height)) !important;
+    }
+  }
 }
 .dt-voice-composer-controls > .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
 /* The dock: a bar with the orb set in a notch cut into its top edge. Closed, it hugs the controls; an open tray widens it and raises the edge, notch and orb together.

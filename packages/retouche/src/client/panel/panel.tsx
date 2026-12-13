@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
 import { presence } from "../motion/presence";
 import type { SheetHandleProps } from "../surface/gestures/use-sheet-drag";
@@ -21,6 +21,30 @@ interface PanelProps {
   view: PanelView;
 }
 
+// The voice view runs its conversation under the head, and CSS cannot read the head's height to pad the body by it.
+function useHeadHeight(
+  panelRef: RefObject<HTMLElement | null>
+): RefObject<HTMLDivElement | null> {
+  const headRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const head = headRef.current;
+    const panel = panelRef.current;
+    if (!(head && panel) || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      panel.style.setProperty("--head-height", `${head.offsetHeight}px`);
+    });
+    observer.observe(head);
+    return () => {
+      observer.disconnect();
+    };
+  }, [panelRef]);
+
+  return headRef;
+}
+
 export function Panel({
   children,
   chrome,
@@ -32,6 +56,7 @@ export function Panel({
 }: PanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   usePanelFocus(panelRef, view);
+  const headRef = useHeadHeight(panelRef);
 
   return (
     <aside
@@ -42,7 +67,7 @@ export function Panel({
       ref={panelRef}
     >
       <button className="dt-sheet-handle" type="button" {...handles.sheet} />
-      <div className="dt-head">
+      <div className="dt-head" ref={headRef}>
         <button
           aria-label="Move panel"
           className="dt-head-drag"
