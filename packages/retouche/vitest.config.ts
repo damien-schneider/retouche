@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    maxWorkers: 4,
     setupFiles: ["src/client/testing/jsdom-setup.ts"],
   },
 });

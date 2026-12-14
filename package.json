@@ -14,7 +14,7 @@
     "pack": "bun run --cwd packages/retouche pack",
     "prompt": "bun run --cwd packages/retouche pack > /dev/null && node packages/retouche/dist/cli.js prompt --local",
     "test": "bun run --filter retouche-dev test",
-    "typecheck": "tsc --noEmit && bun run --filter '*' typecheck",
+    "typecheck": "tsc --noEmit --checkers 2 && bun run --sequential --filter '*' typecheck",
     "build:site": "bun run build && bun run --filter site build"
   },
   "devDependencies": {
