@@ -3,7 +3,7 @@
 A dev overlay for React apps. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in.
 
 <p align="center">
-  <img src=".github/assets/retouche-inspector.png" alt="The Retouche site's Properties section, each title overriding one typography property (larger, bold, serif, uppercase, orange) with a numbered orange arrow. The Retouche panel pinned on the right inspects the first Heading override: text-sm 14px replaced by text-[17px]/5 17px, traced from the call site to the component's source" width="100%">
+  <img src=".github/assets/retouche-inspector.png" alt="The Retouche site's Properties section, a card of titles each overriding one typography property (larger, bold, serif, uppercase, ochre) with a numbered ochre arrow, and a corner arrow on a mismatched rounded tile. The Retouche panel pinned on the right inspects the first Heading override: text-base/6 16px replaced by text-[22px]/7 22px, traced from the call site to the component's source and the config" width="100%">
 </p>
 
 `<Heading className="text-6xl">` compiles, passes review, and quietly forks the type scale. Retouche reads the rendered React tree, finds every `className` and `style` that changes the typography of a component you listed, and marks it on the page. Click a dot to see the call site, the component it overrides, and a before/after diff measured in the browser. Then fix the call site, or keep the override.

@@ -1,24 +1,49 @@
 @import "tailwindcss";
 
+/*
+ * The site's design system. Warm neutrals on a ground, one graphite action per
+ * view, ochre for what needs attention. Depth comes from tone and soft shadow,
+ * never outlines: the page is the ground, raised objects are white, wells sit
+ * one step below whatever holds them.
+ */
 @theme {
-  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Petrona", ui-serif, Georgia, serif;
-  --color-page: #ffffff;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Only the Family override demo sets a serif: the system never does. */
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+
+  --color-page: #f5f5f2;
   --color-card: #ffffff;
-  --color-ink: #171717;
-  --color-muted: #737373;
-  --color-faint: #a3a3a3;
-  --color-wash: #f4f4f4;
-  --color-brand: #ff6900;
-  /* Brand is 2.9:1 on white; a focus ring needs 3:1 on both pages. */
-  --color-focus: #e05a00;
-  --color-night: #171717;
-  --shadow-card:
-    0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06),
-    0 2px 4px 0 rgb(0 0 0 / 0.04);
-  --shadow-float:
-    0 0 0 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.06),
-    0 12px 24px -8px rgb(0 0 0 / 0.14);
+  --color-ink: #2c2d27;
+  --color-title: #3c3c30;
+  --color-body: #4a4b44;
+  --color-muted: #6e6f67;
+  /* Decorative only: below 4.5:1, never for text a reader needs. */
+  --color-faint: #a3a49c;
+  --color-line: #e2e2dc;
+  --color-wash: #edede8;
+  --color-pill: #e8e8e2;
+  --color-well: #ebebe6;
+  --color-primary: #3c3c30;
+  --color-primary-hover: #2c2d27;
+  --color-on-primary: #f9f9e1;
+  --color-brand: #8c6a1c;
+  --color-brand-soft: #c9a45c;
+  --color-olive: #59724b;
+  --color-highlight: #f3f4d2;
+  --color-focus: #8c6a1c;
+  --color-night: #2c2d27;
+  --color-cream: #f9f9e1;
+
+  --radius-xs: 8px;
+  --radius-s: 10px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+
+  --shadow-card: 0 0 1px rgb(44 45 39 / 0.08), 0 1px 3px rgb(44 45 39 / 0.07);
+  --shadow-float: 0 0 1px rgb(44 45 39 / 0.1), 0 12px 32px rgb(29 30 33 / 0.07);
+
   --animate-cursor-click: cursor-click 200ms cubic-bezier(0.23, 1, 0.32, 1);
   --animate-cursor-ripple: cursor-ripple 280ms cubic-bezier(0.23, 1, 0.32, 1);
 
@@ -43,12 +68,16 @@
 @theme inline {
   --font-rt: var(--rt-font);
   --color-rt-bg: var(--rt-bg);
+  --color-rt-canvas: var(--rt-canvas);
   --color-rt-hover: var(--rt-bg-hover);
+  --color-rt-pressed: var(--rt-bg-pressed);
   --color-rt-card: var(--rt-card);
   --color-rt-border: var(--rt-border);
   --color-rt-text: var(--rt-text);
+  --color-rt-title: var(--rt-text-title);
   --color-rt-muted: var(--rt-text-muted);
   --color-rt-faint: var(--rt-text-faint);
+  --color-rt-ghost: var(--rt-text-ghost);
   --color-rt-primary: var(--rt-primary);
   --color-rt-primary-text: var(--rt-primary-text);
   --color-rt-accent: var(--rt-accent);
@@ -60,27 +89,43 @@
   --color-rt-syntax-string: var(--rt-syntax-string);
   --color-rt-syntax-type: var(--rt-syntax-type);
   --shadow-rt-card: var(--rt-card-ring);
+  --shadow-rt-low: var(--rt-shadow-low);
+  --shadow-rt-tab: var(--rt-tab-raise);
   --radius-rt-surface: var(--rt-radius-surface);
   --radius-rt-card: var(--rt-radius-card);
   --radius-rt-row: var(--rt-radius-row);
+  --radius-rt-xs: var(--rt-radius-xs);
   --radius-rt-tiny: var(--rt-radius-tiny);
   --ease-rt-morph: var(--rt-ease-morph);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-page: #1a1a1a;
-    --color-card: #212121;
-    --color-ink: #ededed;
-    --color-muted: #a1a1a1;
-    --color-faint: #5e5e5e;
-    --color-wash: #2b2b2b;
-    --color-night: #000000;
+    --color-page: #1c1d19;
+    --color-card: #262722;
+    --color-ink: #edece3;
+    --color-title: #f9f9e1;
+    --color-body: #d3d2c8;
+    --color-muted: #a9aaa0;
+    --color-faint: #6b6c63;
+    --color-line: #33342e;
+    --color-wash: #2a2b26;
+    --color-pill: #31322c;
+    --color-well: #222320;
+    --color-primary: #f2f1de;
+    --color-primary-hover: #f9f9e1;
+    --color-on-primary: #2c2d27;
+    --color-brand: #d2ae66;
+    --color-brand-soft: #8c6a1c;
+    --color-olive: #a7bc93;
+    --color-highlight: #3b3a26;
+    --color-focus: #d2ae66;
+    --color-night: #11120f;
     --shadow-card:
-      0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.5),
-      0 2px 4px 0 rgb(0 0 0 / 0.3);
+      0 0 1px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.3),
+      inset 0 1px 0 rgb(249 249 225 / 0.04);
     --shadow-float:
-      0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 24px -8px rgb(0 0 0 / 0.6);
+      0 0 0 1px rgb(249 249 225 / 0.08), 0 12px 32px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -98,6 +143,7 @@
   body {
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -115,7 +161,8 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+    background: var(--color-highlight);
+    color: var(--color-ink);
   }
 
   :focus-visible {
@@ -125,6 +172,15 @@
 }
 
 @layer components {
+  /* The page's hatched band: diagonal rules in the line tone. */
+  .hatched {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-line) 0 1px,
+      transparent 1px 9px
+    );
+  }
+
   .pin {
     display: inline-block;
     flex: none;
@@ -134,7 +190,7 @@
     color: var(--color-brand);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0;
     line-height: 1;
     text-align: center;
@@ -151,7 +207,7 @@
     color: var(--rt-accent-ink);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: 0;
     line-height: 1;
     text-align: center;

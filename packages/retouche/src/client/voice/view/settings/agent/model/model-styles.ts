@@ -11,14 +11,14 @@ export const MODEL_STYLES = `
 .dt-thinking { --dt-thinking-pad: 3px; display: flex; flex-direction: column; gap: 6px; }
 .dt-thinking-track {
   position: relative; display: flex; height: 32px; padding: var(--dt-thinking-pad);
-  border-radius: var(--rt-pill); background: var(--rt-bg-pressed); box-shadow: var(--rt-well); cursor: pointer; touch-action: pan-y; user-select: none;
+  border-radius: calc(var(--rt-radius-xs) + var(--dt-thinking-pad)); background: var(--rt-bg-hover); box-shadow: var(--rt-well); cursor: pointer; touch-action: pan-y; user-select: none;
 }
 .dt-thinking[aria-disabled="true"] .dt-thinking-track { cursor: default; opacity: .5; }
 /* A touch lands on the ramp a little above and below its 32px row too. */
 .dt-thinking-track::before { content: ""; position: absolute; inset: -6px 0; }
 .dt-thinking-track:has(> .dt-thinking-input:focus-visible) { outline: 2px solid var(--rt-accent); outline-offset: 2px; }
 .dt-thinking-pill {
-  position: absolute; inset-block: var(--dt-thinking-pad); border-radius: var(--rt-pill);
+  position: absolute; inset-block: var(--dt-thinking-pad); border-radius: var(--rt-radius-xs);
   background: var(--rt-tab); box-shadow: var(--rt-tab-edge); filter: var(--rt-tab-lift); pointer-events: none;
   transition: left 160ms var(--rt-ease-spring), right 260ms var(--rt-ease-spring);
 }

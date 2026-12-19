@@ -25,8 +25,8 @@ const INVOICES = [
 ] as const;
 
 const STATUS_TONES = {
-  Due: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
-  Paid: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  Due: "bg-brand/12 text-brand",
+  Paid: "bg-olive/12 text-olive",
 } as const;
 
 const FIXED_PIN = 2;

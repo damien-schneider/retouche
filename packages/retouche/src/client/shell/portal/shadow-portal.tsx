@@ -1,6 +1,7 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { registerOverlayFont } from "../../theme/overlay-font";
 import { stopClicksAtHost, WIDGET_MARKER } from "../widget-events";
 
 let mountedRoot: ShadowRoot | null = null;
@@ -10,6 +11,7 @@ function currentShadowRoot(): ShadowRoot | null {
 }
 
 function mountShadowHost(onChange: () => void): () => void {
+  registerOverlayFont();
   const host = document.createElement("div");
   host.setAttribute(WIDGET_MARKER, "");
   stopClicksAtHost(host);

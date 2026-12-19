@@ -7,7 +7,7 @@ import { AT_REST, PEN_HOME, retouchPlan } from "./retouch-timeline";
 import type { LogoLayout, RetouchPlan } from "./retouch-timeline";
 
 const NAME = "Retouche";
-const LETTERS = ["R", "e", "t", "o", "u", "c", "h", "e"].map(
+const LETTERS = ["r", "e", "t", "o", "u", "c", "h", "e"].map(
   (letter, place) => ({
     id: `${letter}${place}`,
     letter,
@@ -87,7 +87,7 @@ export function SiteLogo() {
   return (
     <a
       aria-label={NAME}
-      className="text-ink inline-flex items-baseline gap-[0.28em] font-serif text-[17px] font-[450] tracking-[-0.035em]"
+      className="text-ink inline-flex items-baseline gap-[0.24em] text-[21px] leading-none font-semibold tracking-[-0.04em]"
       href="/"
       onBlur={rest}
       onFocus={(event) => {

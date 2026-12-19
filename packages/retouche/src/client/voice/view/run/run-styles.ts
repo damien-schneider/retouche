@@ -51,7 +51,7 @@ export const RUN_STYLES = `
 @keyframes dt-voice-spin { to { rotate: 1turn; } }
 .dt-voice-chip-badge {
   position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%;
-  background: var(--rt-added); color: #fff; box-shadow: 0 0 0 1.5px var(--rt-canvas);
+  background: var(--rt-added); color: var(--rt-bg); box-shadow: 0 0 0 1.5px var(--rt-canvas);
   animation: dt-voice-tick 260ms var(--rt-ease-spring) 60ms backwards;
 }
 [data-state="failed"] .dt-voice-chip-badge { background: var(--rt-error); }

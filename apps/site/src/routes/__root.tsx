@@ -9,7 +9,7 @@ import ogImage from "../og-image.png?url";
 import styles from "../styles.css?url";
 
 const FONTS =
-  "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,100..900;1,100..900&family=Petrona:wght@400..700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif&display=swap";
 const TITLE = "Retouche: typography overrides, marked in place";
 const DESCRIPTION =
   "A React dev overlay that marks every call site overriding your design system's typography, and every nested corner that doesn't fit, right where it renders.";
@@ -44,11 +44,21 @@ export const Route = createRootRoute({
       { content: "630", property: "og:image:height" },
       {
         content:
-          "The Retouche panel tracing a Heading's text-sm override to its call site and to the component",
+          "The Retouche panel tracing a Heading's text-[22px]/7 override to its call site and to the component",
         property: "og:image:alt",
       },
       { content: "summary_large_image", name: "twitter:card" },
       { content: "light dark", name: "color-scheme" },
+      {
+        content: "#f5f5f2",
+        media: "(prefers-color-scheme: light)",
+        name: "theme-color",
+      },
+      {
+        content: "#1c1d19",
+        media: "(prefers-color-scheme: dark)",
+        name: "theme-color",
+      },
     ],
   }),
   shellComponent: RootDocument,

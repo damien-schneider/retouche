@@ -17,7 +17,7 @@ export const FIGURE_STYLES = `
 .dt-voice-view[data-develop="developing"]::before {
   content: ""; position: absolute; inset: 0;
   background:
-    radial-gradient(34% 46% at var(--focus-x) var(--focus-y), color-mix(in oklab, var(--rt-accent) 55%, #ffe2c2), transparent),
+    radial-gradient(34% 46% at var(--focus-x) var(--focus-y), color-mix(in oklab, var(--rt-accent) 55%, #f9f9e1), transparent),
     radial-gradient(56% 66% at calc(var(--focus-x) + 12%) calc(var(--focus-y) + 16%), color-mix(in oklab, var(--rt-accent) 75%, var(--rt-error)), transparent);
   filter: blur(18px); opacity: .5; transform-origin: var(--focus-x) var(--focus-y);
   animation: dt-voice-brew 2.8s ease-in-out infinite alternate;
@@ -50,7 +50,7 @@ export const FIGURE_STYLES = `
 .dt-shot-viewer-hit:focus-visible { outline: none; }
 .dt-shot-viewer-close {
   position: absolute; top: 16px; right: 16px; display: flex; align-items: center; justify-content: center;
-  width: var(--hit); height: var(--hit); border-radius: var(--rt-pill); background: linear-gradient(var(--rt-card), var(--rt-card)) var(--rt-bg); box-shadow: var(--rt-card-ring);
+  width: var(--hit); height: var(--hit); border-radius: calc(var(--hit) / 3); background: linear-gradient(var(--rt-card), var(--rt-card)) var(--rt-bg); box-shadow: var(--rt-card-ring);
   color: var(--rt-text-muted); transition: color 120ms var(--rt-ease);
 }
 .dt-shot-viewer-hit:hover .dt-shot-viewer-close { color: var(--rt-text); }

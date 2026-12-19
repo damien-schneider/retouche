@@ -4,6 +4,7 @@ import { type ComponentType, type ReactNode, use, useRef } from "react";
 
 import { Heading } from "../../ui/heading";
 import { Text } from "../../ui/text";
+import { type SectionDetail, SectionIntro } from "../sections/section-intro";
 import {
   RETOUCH_AT,
   RowProgress,
@@ -23,27 +24,30 @@ export interface Concept {
 
 export interface ConceptGroup {
   concepts: readonly Concept[];
-  Icon: ComponentType;
+  details: readonly SectionDetail[];
+  heading: string;
   id: string;
+  kicker: string;
   lead: string;
-  title: string;
 }
 
 export function ConceptSection({ group }: { group: ConceptGroup }) {
   return (
     <section
       aria-labelledby={`${group.id}-title`}
-      className="flex flex-col gap-8"
+      className="grid scroll-mt-6 gap-14 px-6 py-24 @3xl:px-10 @5xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @5xl:gap-[88px] @6xl:px-16 @6xl:py-[110px]"
       id={group.id}
     >
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <group.Icon />
-          <Heading id={`${group.id}-title`}>{group.title}</Heading>
-        </div>
-        <Text>{group.lead}</Text>
+      <div className="@5xl:sticky @5xl:top-16 @5xl:self-start">
+        <SectionIntro
+          details={group.details}
+          id={group.id}
+          kicker={group.kicker}
+          lede={group.lead}
+          title={group.heading}
+        />
       </div>
-      <ul className="flex flex-col gap-10">
+      <ul className="bg-card shadow-float flex flex-col self-start rounded-3xl px-6 @xl:px-8">
         {group.concepts.map((concept) => (
           <ConceptRow concept={concept} key={concept.id} />
         ))}
@@ -57,12 +61,12 @@ function ConceptRow({ concept }: { concept: Concept }) {
   const progress = useRowProgress(row);
   return (
     <li
-      className="grid scroll-mt-28 gap-5 @2xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] @2xl:items-center @2xl:gap-8"
+      className="border-line grid scroll-mt-28 gap-5 border-t py-7 first:border-t-0 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center @xl:gap-8"
       id={concept.id}
       ref={row}
     >
       <RowProgress value={progress}>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-h-14 flex-col justify-center gap-1">
           {concept.override ? (
             <RetouchableTitle
               Override={concept.override}
@@ -71,9 +75,11 @@ function ConceptRow({ concept }: { concept: Concept }) {
           ) : (
             <Heading level={3}>{concept.title}</Heading>
           )}
-          <Text>{concept.description}</Text>
+          <Text size="small" tone="muted">
+            {concept.description}
+          </Text>
         </div>
-        <div aria-hidden="true" className="flex justify-center select-none">
+        <div aria-hidden="true" className="flex select-none @xl:justify-end">
           {concept.art}
         </div>
       </RowProgress>

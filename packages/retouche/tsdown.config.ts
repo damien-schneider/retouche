@@ -19,6 +19,8 @@ export default defineConfig({
     vite: "src/server/adapters/vite.ts",
   },
   format: "esm",
+  // The overlay's font ships inside the bundle: no request, no host setup.
+  loader: { ".woff2": "dataurl" },
   platform: "neutral",
   plugins: [
     babel({ plugins: [REACT_COMPILER] }),

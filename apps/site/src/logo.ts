@@ -4,6 +4,7 @@ export const LOGO_PATHS = [
   "M56.7 64C54.9 63.6 49.3 62.7 45.6 62.1C41.9 61.4 36.3 60.5 34.4 60.2A4.1 4.1 0 0 1 35.5 52.1C37.4 52.3 43 52.9 46.8 53.3C50.5 53.7 56.2 54.2 58 54.4A4.8 4.8 0 0 1 56.7 64Z",
 ] as const;
 
-const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 68 68" fill="#ff6900">${LOGO_PATHS.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+// The mark in cream on a graphite tile, as the design system draws app icons.
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#3c3c30"/><g fill="#f9f9e1" transform="translate(15 15) scale(0.53)">${LOGO_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g></svg>`;
 
 export const FAVICON = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;

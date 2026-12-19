@@ -2,7 +2,7 @@ import { HOVER_CAPABLE } from "../../styles/tokens";
 
 // What was said keeps one type from the live caption to its passage bubble, so the text never resizes as it lands.
 export const SAID_TYPE =
-  "font-size: 14px; font-weight: 450; line-height: 21px; letter-spacing: -.006em;";
+  "font-size: 14px; font-weight: 400; line-height: 21px; letter-spacing: -.01em;";
 
 export const FEEDBACK_STYLES = `
 .dt-voice-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
