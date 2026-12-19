@@ -96,7 +96,7 @@ export const COMPOSER_STYLES = `
 .dt-voice-composer-bar > .dt-voice-orb { position: absolute; top: -28px; top: calc(${DOCK_TOP} - 28px); left: calc(50% - 28px); }
 /* The time sits in the notch's bowl under the stop square, rising in after it. */
 .dt-voice-orb-time {
-  translate: 0 31px; color: var(--rt-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .01em;
+  translate: 0 31px; color: var(--rt-text-muted); font-size: var(--rt-type-micro); font-weight: var(--rt-weight-strong); letter-spacing: .01em;
   opacity: 0; transition: opacity 100ms var(--rt-ease-exit), translate 140ms var(--rt-ease-exit);
 }
 .dt-voice-live-stop .dt-voice-orb-time { opacity: 1; translate: 0 25px; transition: opacity 200ms 80ms var(--rt-ease), translate 240ms 80ms var(--rt-ease); }
@@ -105,7 +105,7 @@ export const COMPOSER_STYLES = `
 :is(.dt-voice-composer-start, .dt-voice-composer-end) > .dt-voice-picker { flex: 1; justify-content: center; }
 .dt-voice-picker {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: var(--hit); padding: 0 8px;
-  border-radius: var(--rt-pill); color: var(--rt-text-muted); font-weight: 500; transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
+  border-radius: var(--rt-radius-row); color: var(--rt-text-muted); font-weight: var(--rt-weight-medium); transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
 }
 .dt-voice-picker > svg { flex: none; width: 16px; height: 16px; }
 .dt-voice-picker > svg:last-child { width: 14px; height: 14px; transition: rotate 160ms var(--rt-ease); }
@@ -134,7 +134,7 @@ export const COMPOSER_STYLES = `
 .dt-voice-orb > svg {
   width: 24px; height: 24px;
   translate: calc(var(--orb-tilt-x, 0) * 4px) calc(var(--orb-tilt-y, 0) * -4px);
-  filter: drop-shadow(calc((.45 - var(--orb-tilt-x, 0)) * 1.4px) calc((.75 + var(--orb-tilt-y, 0)) * 1.4px) 1.2px rgb(110 30 0 / 50%));
+  filter: drop-shadow(calc((.45 - var(--orb-tilt-x, 0)) * 1.4px) calc((.75 + var(--orb-tilt-y, 0)) * 1.4px) 1.2px rgb(60 44 8 / 50%));
 }
 .dt-voice-orb-ball { display: block; width: 100%; height: 100%; color: var(--rt-accent); }
 .dt-voice-orb[data-drawn="true"]:not(:disabled) .dt-voice-orb-blob { background: none; }
@@ -142,7 +142,7 @@ export const COMPOSER_STYLES = `
 .dt-voice-orb-blob {
   width: 56px; height: 56px; border-radius: 50%;
   background:
-    radial-gradient(70% 70% at 34% 26%, color-mix(in oklab, var(--rt-accent) 45%, #ffe2c2), transparent 72%),
+    radial-gradient(70% 70% at 34% 26%, color-mix(in oklab, var(--rt-accent) 45%, #f9f9e1), transparent 72%),
     radial-gradient(80% 80% at 74% 86%, color-mix(in oklab, var(--rt-accent) 80%, var(--rt-error)), transparent 70%),
     var(--rt-accent);
   box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--rt-accent) 75%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%);

@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useState } from "react";
 
+import { type ButtonStyle, buttonStyles } from "../ui/button";
+import { cn } from "../ui/class-names";
 import { Icon } from "../ui/icon";
+
+export const SETUP_PROMPT = `Set up Retouche in this React app by following ${import.meta.env.SITE_URL}/setup.md`;
 
 const RESET_MS = 1600;
 
@@ -28,53 +32,78 @@ function useCopyState(): [CopyState, (state: CopyState) => void] {
   return [state, setState];
 }
 
-export function CopyPrompt({ prompt }: { prompt: string }) {
+const FACE = "col-start-1 row-start-1 inline-flex items-center gap-[inherit]";
+const FACE_HIDDEN = "invisible opacity-0";
+
+/** Both faces share one grid cell, so the button keeps its width. */
+function CopyFaces({
+  children,
+  isCopied,
+}: {
+  children: ReactNode;
+  isCopied: boolean;
+}) {
+  return (
+    <>
+      <span
+        aria-hidden={isCopied}
+        className={cn(FACE, isCopied && FACE_HIDDEN)}
+      >
+        <Icon name="copy" />
+        {children}
+      </span>
+      <span
+        aria-hidden={!isCopied}
+        className={cn(FACE, "justify-self-center", !isCopied && FACE_HIDDEN)}
+      >
+        <Icon name="check" />
+        Copied
+      </span>
+    </>
+  );
+}
+
+/** Copies the setup prompt, and says so where a screen reader hears it. */
+export function CopyButton({
+  children = "Copy setup prompt",
+  className,
+  promptRef,
+  size,
+  variant,
+}: ButtonStyle & {
+  children?: ReactNode;
+  className?: string;
+  /** Selected when the clipboard refuses, so the reader can copy by hand. */
+  promptRef?: RefObject<HTMLElement | null>;
+}) {
   const [state, setState] = useCopyState();
-  const promptRef = useRef<HTMLParagraphElement>(null);
 
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(prompt);
+      await navigator.clipboard.writeText(SETUP_PROMPT);
       setState("copied");
     } catch {
       setState("failed");
-      if (promptRef.current) {
+      if (promptRef?.current) {
         getSelection()?.selectAllChildren(promptRef.current);
       }
     }
   }
 
   return (
-    <div className="bg-card shadow-card flex items-start gap-3 rounded-[18px] py-2.5 pr-2.5 pl-4">
-      <p
-        className="text-ink min-w-0 flex-1 py-1.5 text-[13px]/5 [overflow-wrap:anywhere]"
-        ref={promptRef}
-      >
-        {prompt}
-      </p>
+    <>
       <button
-        aria-label="Copy prompt"
-        className="group text-muted hover:bg-wash hover:text-ink grid size-8 flex-none place-items-center rounded-lg transition-[background-color,color] duration-150"
+        className={cn(buttonStyles({ size, variant }), "grid", className)}
         onClick={() => {
           void copy();
         }}
         type="button"
       >
-        {state === "copied" ? (
-          <Icon
-            className="text-brand size-3.5 transition-[scale] duration-150 group-active:scale-[0.96]"
-            name="check"
-          />
-        ) : (
-          <Icon
-            className="size-3.5 transition-[scale] duration-150 group-active:scale-[0.96]"
-            name="copy"
-          />
-        )}
+        <CopyFaces isCopied={state === "copied"}>{children}</CopyFaces>
       </button>
       <span aria-live="polite" className="sr-only">
         {COPY_ANNOUNCEMENTS[state]}
       </span>
-    </div>
+    </>
   );
 }

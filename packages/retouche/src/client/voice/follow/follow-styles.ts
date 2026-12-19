@@ -16,7 +16,7 @@ export const FOLLOW_STYLES = `
 .dt-voice-follow-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dt-voice-follow-fast {
   display: inline-flex; flex: none; align-items: center; gap: 4px; height: var(--hit); padding: 0 10px 0 8px;
-  border-radius: var(--rt-pill); color: var(--rt-text-muted); font-size: 12px; font-weight: 500;
+  border-radius: var(--rt-radius-xs); color: var(--rt-text-muted); font-size: var(--rt-type-caption); font-weight: var(--rt-weight-medium);
   transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
 }
 .dt-voice-follow-fast svg { width: 14px; height: 14px; }

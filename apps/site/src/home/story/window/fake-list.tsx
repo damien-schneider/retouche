@@ -71,11 +71,9 @@ function LensChip({ lens }: { lens: Lens }) {
   return (
     <span
       className={cn(
-        "flex h-7 flex-none items-center gap-1.5 rounded-full pr-2.5 text-[12px]/4 font-medium",
+        "rounded-rt-xs flex h-7 flex-none items-center gap-1.5 pr-2.5 text-[12px]/4 font-medium",
         lens.icon ? "pl-2" : "pl-2.5",
-        isActive
-          ? "bg-rt-primary text-rt-primary-text"
-          : "text-rt-muted shadow-[inset_0_0_0_1px_var(--rt-border)]"
+        isActive ? "bg-rt-primary text-rt-primary-text" : "text-rt-muted"
       )}
     >
       {lens.icon && (

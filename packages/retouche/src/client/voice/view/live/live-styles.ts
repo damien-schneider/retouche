@@ -22,7 +22,7 @@ export const LIVE_STYLES = `
 .dt-voice-toggle[data-place="bar"][data-live="true"] .dt-voice-main {
   width: auto; padding: 0 12px 0 11px;
   background: color-mix(in srgb, var(--rt-error) 10%, transparent); color: var(--rt-text);
-  font-size: 12px; font-weight: 550;
+  font-size: var(--rt-type-caption); font-weight: var(--rt-weight-medium);
 }
 .dt-voice-stop { color: var(--rt-error-ink); }
 .dt-voice-toggle[data-place="bar"][data-live="true"][data-phase="recording"] .dt-voice-main {
@@ -61,7 +61,7 @@ export const LIVE_STYLES = `
 .dt-voice-meter i:nth-child(2), .dt-voice-meter i:nth-child(4) { --reach: .75; }
 .dt-voice-ticker {
   display: inline-flex; justify-content: flex-end; width: 180px; overflow: hidden;
-  color: var(--rt-text-muted); font-weight: 450; white-space: nowrap;
+  color: var(--rt-text-muted); font-weight: 400; white-space: nowrap;
   mask-image: linear-gradient(to right, transparent, #000 24px);
 }
 .dt-voice-ticker > span { flex: none; }

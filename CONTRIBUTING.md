@@ -60,7 +60,7 @@ Never commit an npm token or a repository `.npmrc`. A change to packaging is che
 | `packages/retouche/src/client/code` | Source excerpt with marked classes, edge expanders that reveal the rest of the file on their side, editor links |
 | `packages/retouche/src/client/route` | Dev route client and its availability state |
 | `packages/retouche/src/client/shell` | Shadow-DOM portal, icons, hover targets, stored preferences, widget events |
-| `packages/retouche/src/client/theme` | The app's light or dark theme read from the page, the choice that overrides it, and its switch |
+| `packages/retouche/src/client/theme` | The app's light or dark theme read from the page, the choice that overrides it, and its switch; the overlay's own typeface, Instrument Sans in `fonts/`, inlined into the build and registered as `Retouche Sans` |
 | `packages/retouche/src/client/styles` | Overlay CSS as strings, injected into the shadow root |
 | `packages/retouche/src/server` | Dev route handler, source reader, in `adapters/` the Vite plugin, the Next.js route and the Bun routes, and in `voice/` the voice sessions kept in the user's data folder and their history route, the writers behind one backend (the Claude Code, Codex and Mastra Code CLIs, ACP agents and OpenAI-compatible endpoints), the speech-to-text keys, in `voice/follow/` the feed `retouche next` and `retouche mcp` serve to a following agent, and in `voice/apply/` edit mode: `retouche apply` running the agent on each card, the permissions it passes to the page, and the route that starts, streams and stops it |
 | `packages/retouche/src/protocol.ts` | The client and server wire contract |

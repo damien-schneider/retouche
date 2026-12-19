@@ -46,7 +46,7 @@ export const SURFACE_STYLES = `
 .dt-surface {
   --rt-gap: ${SURFACE_GAP}px; --rt-morph: 240ms;
   position: absolute; display: flex; align-items: flex-start; overflow: clip; pointer-events: auto;
-  width: var(--rt-bar-w, auto); height: var(--rt-bar-h, auto); border-radius: calc(var(--rt-bar-h, 42px) / 2);
+  width: var(--rt-bar-w, auto); height: var(--rt-bar-h, auto); border-radius: calc(var(--rt-radius-row) + 5px);
   transition:
     width var(--rt-morph) var(--rt-ease-morph), height var(--rt-morph) var(--rt-ease-morph),
     border-radius var(--rt-morph) var(--rt-ease-morph), inset var(--rt-morph) var(--rt-ease-morph),
@@ -75,21 +75,20 @@ export const SURFACE_STYLES = `
 }
 .dt-grip {
   display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 30px;
-  border-radius: var(--rt-pill); color: var(--rt-text-faint); cursor: grab; touch-action: none;
+  border-radius: var(--rt-radius-xs); color: var(--rt-text-ghost); cursor: grab; touch-action: none;
   transition: color 120ms var(--rt-ease);
 }
 .dt-grip:active:not(:disabled) { cursor: grabbing; color: var(--rt-text-muted); }
-.dt[data-theme="dark"] .dt-grip:not(:active) { color: color-mix(in srgb, var(--rt-text-faint), var(--rt-text-muted)); }
 .dt-open {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px;
-  border-radius: var(--rt-pill); color: var(--rt-text-muted);
-  transition: color 120ms var(--rt-ease);
+  border-radius: var(--rt-radius-row); color: var(--rt-text-muted);
+  transition: color 120ms var(--rt-ease), background-color 120ms var(--rt-ease);
 }
-.dt-open-label { padding-left: 3px; color: var(--rt-error-ink); font-size: 12px; font-weight: 550; line-height: 16px; }
+.dt-open-label { padding-left: 3px; color: var(--rt-error-ink); font-size: var(--rt-type-caption); font-weight: var(--rt-weight-medium); line-height: 16px; }
 .dt-count {
   position: absolute; top: 1px; right: 0; display: inline-grid; place-items: center; min-width: 14px; height: 14px; padding: 0 3px; overflow: hidden;
   border-radius: var(--rt-pill); background: var(--rt-accent-solid); box-shadow: 0 0 0 2px var(--rt-bg); color: var(--rt-accent-text);
-  font-size: 10px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1;
+  font-size: 10px; font-weight: var(--rt-weight-strong); font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1;
 }
 .dt-count[data-tone="clean"] {
   top: 3px; right: 2px; min-width: 0; width: 10px; height: 10px; padding: 0;
@@ -99,7 +98,7 @@ export const SURFACE_STYLES = `
 .dt-count > span { display: inline-flex; animation: rt-tick 220ms var(--rt-ease); }
 .dt-count > [data-ghost="leaving"] { opacity: 0; translate: 0 -6px; filter: blur(2px); transition: opacity 140ms var(--rt-ease-exit), translate 140ms var(--rt-ease-exit), filter 140ms var(--rt-ease-exit); }
 ${HOVER_CAPABLE} {
-  .dt-grip:hover { color: var(--rt-text-muted); }
+  .dt-grip:hover { color: var(--rt-text-faint); }
   .dt-open:hover { background: var(--rt-bg-hover); color: var(--rt-text); }
 }
 .dt-open:active { background: var(--rt-bg-pressed); }
@@ -133,7 +132,7 @@ ${HOVER_CAPABLE} {
 .dt-resize:focus-visible { outline: none; }
 .dt-resize::before {
   content: ""; position: absolute; top: 50%; left: 50%; width: 14px; height: 28px; margin: -14px 0 0 -7px;
-  border-radius: var(--rt-pill); background: var(--rt-bg); box-shadow: var(--rt-shadow-low);
+  border-radius: var(--rt-radius-tiny); background: var(--rt-bg); box-shadow: var(--rt-shadow-low);
 }
 .dt-resize svg { position: relative; }
 .dt-surface[data-dragging="true"] + .dt-resize { display: none; }
@@ -152,7 +151,7 @@ ${HOVER_CAPABLE} {
 }
 .dt-sheet-handle::after {
   content: ""; position: absolute; left: 50%; width: 44px; height: 5px; margin-left: -22px;
-  border-radius: var(--rt-pill); background: var(--rt-text-faint); opacity: .7; clip-path: inset(0 4px round var(--rt-pill));
+  border-radius: var(--rt-pill); background: var(--rt-text-ghost); opacity: .8; clip-path: inset(0 4px round var(--rt-pill));
   transition: opacity 140ms var(--rt-ease), background-color 140ms var(--rt-ease), clip-path 200ms var(--rt-ease);
 }
 .dt-sheet-handle:active:not(:disabled) { cursor: grabbing; }

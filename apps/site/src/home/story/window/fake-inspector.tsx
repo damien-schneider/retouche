@@ -217,7 +217,7 @@ function PromptRow({ block }: { block: CodeBlock }) {
       {block.action}
       <span
         className={cn(
-          "text-rt-text grid h-7 flex-none items-center justify-items-center rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap transition-opacity duration-[140ms]",
+          "text-rt-text rounded-rt-xs grid h-7 flex-none items-center justify-items-center px-2.5 text-[12px] font-medium whitespace-nowrap transition-opacity duration-[140ms]",
           !isPointedAt && "opacity-0"
         )}
         data-cursor={block.cursor}
@@ -239,10 +239,10 @@ function HoldButton() {
   return (
     <span
       className={cn(
-        "ml-auto flex h-8 items-center justify-center rounded-full px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-[120ms]",
+        "rounded-rt-row ml-auto flex h-[30px] items-center justify-center px-[11px] text-[13px] font-medium transition-[background-color,color] duration-[120ms]",
         isPressed
           ? "bg-rt-accent-solid text-rt-accent-text"
-          : "bg-rt-card text-rt-text shadow-[inset_0_0_0_1px_var(--rt-border),0_1px_1px_rgb(0_0_0/0.03)]"
+          : "bg-rt-hover text-rt-text"
       )}
       data-cursor="compare"
     >

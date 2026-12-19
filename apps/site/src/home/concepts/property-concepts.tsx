@@ -6,17 +6,6 @@ import type { ConceptGroup } from "./concept-section";
 import { CornerSpecimens } from "./corner-specimens";
 import { useRise } from "./scroll-reveal";
 
-function PropertiesIcon() {
-  return (
-    <span
-      aria-hidden="true"
-      className="text-brand w-3.5 text-[11px] leading-none font-semibold"
-    >
-      Aa
-    </span>
-  );
-}
-
 function Specimens({ samples }: { samples: readonly string[] }) {
   return (
     <div className="flex items-baseline gap-4 leading-none">
@@ -38,7 +27,7 @@ function Specimen({ sample, step }: { sample: string; step: number }) {
 
 function OversizedTitle({ children }: { children: string }) {
   return (
-    <Heading className="text-[17px]/5" level={3}>
+    <Heading className="text-[22px]/7" level={3}>
       {children}
     </Heading>
   );
@@ -145,8 +134,18 @@ export const PROPERTY_CONCEPTS: ConceptGroup = {
       title: "Corners",
     },
   ],
-  Icon: PropertiesIcon,
+  details: [
+    {
+      body: "Each title in the card overrides its Heading as you scroll past, and the overlay on this page pins it.",
+      title: "Watch it happen",
+    },
+    {
+      body: "Classes you allow in the config never get a pin. This site allows its ink and muted text colors.",
+      title: "Allowed stays quiet",
+    },
+  ],
+  heading: "Catch the type that drifts.",
   id: "properties",
-  lead: "What Retouche watches. The titles below override each one as you scroll, and the first tile’s corner stops fitting.",
-  title: "Properties",
+  kicker: "Properties",
+  lead: "Retouche watches the components that own your typography. When a call site sets its own size, weight, family, texture or color, or nests a corner that doesn’t fit, a pin lands where it renders.",
 };

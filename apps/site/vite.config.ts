@@ -89,6 +89,8 @@ export default defineConfig(({ command }) => {
       tanstackStart({
         prerender: {
           enabled: true,
+          // The site is one page: its links lead to its own sections and to the Markdown files written beside it, never to other pages.
+          crawlLinks: false,
           onSuccess: ({ html, page }) => {
             writeFileSync(
               join(CLIENT_OUTPUT, page.path, "index.md"),

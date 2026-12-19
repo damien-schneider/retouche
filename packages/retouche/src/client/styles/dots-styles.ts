@@ -56,7 +56,7 @@ ${AIMED}
 .dt-dot-pin {
   position: absolute; inset: ${(BUTTON - ARROW.label) / 2}px; z-index: 1; align-content: center;
   color: var(--rt-accent); scale: var(--rest, 1);
-  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1; text-align: center; text-box: trim-both cap alphabetic;
+  font-size: var(--rt-type-caption); font-weight: var(--rt-weight-strong); font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1; text-align: center; text-box: trim-both cap alphabetic;
   animation: dt-pin-in 260ms var(--rt-ease) backwards; animation-delay: inherit;
   transition: scale 200ms var(--rt-ease), opacity 160ms var(--rt-ease);
 }
@@ -75,7 +75,7 @@ ${PINGED} { display: block; opacity: 0; scale: 2.2; transition: opacity 260ms va
 .dt-dot-chip {
   position: absolute; top: 1px; left: 1px; display: flex; align-items: center; gap: 7px; height: 26px; max-width: 340px; padding: 0 11px 0 31px;
   border-radius: 13px; background: var(--rt-tooltip); color: var(--rt-tooltip-text); box-shadow: var(--rt-shadow-popover);
-  font-size: 12px; line-height: 1; white-space: nowrap; pointer-events: none;
+  font-size: var(--rt-type-caption); line-height: 1; white-space: nowrap; pointer-events: none;
   opacity: 0; clip-path: inset(0 calc(100% - 26px) 0 0 round 13px);
   transition: clip-path 160ms var(--rt-ease-exit), opacity 90ms var(--rt-ease) 50ms;
 }
@@ -84,8 +84,8 @@ ${PINGED} { display: block; opacity: 0; scale: 2.2; transition: opacity 260ms va
 }
 .dt-dot-chip::before, .dt-dot-chip span { opacity: 0; translate: -6px 0; transition: opacity 80ms var(--rt-ease), translate 160ms var(--rt-ease); }
 .dt-dot[data-side="left"] .dt-dot-chip::before, .dt-dot[data-side="left"] .dt-dot-chip span { translate: 6px 0; }
-.dt-dot-chip::before { content: attr(data-component); flex: none; font-weight: 600; letter-spacing: -.005em; }
-.dt-dot-chip span { min-width: 0; overflow: hidden; color: var(--rt-tooltip-muted); font-size: 11px; font-weight: 400; letter-spacing: -.025em; line-height: 26px; text-overflow: ellipsis; }
+.dt-dot-chip::before { content: attr(data-component); flex: none; font-weight: var(--rt-weight-medium); letter-spacing: 0; }
+.dt-dot-chip span { min-width: 0; overflow: hidden; color: var(--rt-tooltip-muted); font-size: var(--rt-type-micro); font-weight: var(--rt-weight-regular); letter-spacing: -.01em; line-height: 26px; text-overflow: ellipsis; }
 .dt-dot[data-same-site="true"] .dt-dot-arrow, .dt-dot[data-hovered="true"] .dt-dot-arrow, .dt-dot[data-hovered="true"] .dt-dot-pin { scale: 1.1; }
 ${chipUnfurled(":focus-visible")}
 ${HOVER_CAPABLE} {${chipUnfurled(":hover")}
@@ -106,13 +106,13 @@ ${HOVER_CAPABLE} {${chipUnfurled(":hover")}
 @keyframes dt-pin-in { from { opacity: 0; scale: .5; } }
 
 .dt-outline {
-  --tone: var(--rt-accent); --offset: 4px; --radius: 4px;
+  --tone: var(--rt-accent); --tone-text: var(--rt-accent-text); --offset: 4px; --radius: 4px;
   position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none;
   transition: opacity 180ms var(--rt-ease);
 }
 .dt-outline[data-shown="true"] { opacity: 1; }
 .dt-outline[data-shown="false"] { transition-duration: 120ms; }
-.dt-outline[data-tone="resolved"] { --tone: var(--rt-added); }
+.dt-outline[data-tone="resolved"] { --tone: var(--rt-added); --tone-text: var(--rt-bg); }
 .dt-outline-ring {
   position: absolute; inset: calc(-1 * var(--offset)); border-radius: calc(max(var(--radius), 2px) + var(--offset));
   background: color-mix(in srgb, var(--tone) 5%, transparent);
@@ -126,8 +126,8 @@ ${HOVER_CAPABLE} {${chipUnfurled(":hover")}
 @keyframes dt-ring-in { from { opacity: 0; box-shadow: 0 0 0 1.5px transparent, 0 0 0 14px transparent; } }
 .dt-outline-mark {
   position: absolute; top: calc(-10px - var(--offset)); right: calc(-10px - var(--offset)); display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border-radius: 50%; background: var(--tone); color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 1px 2px color-mix(in srgb, var(--tone) 30%, transparent), 0 4px 10px -3px color-mix(in srgb, var(--tone) 50%, transparent);
+  width: 20px; height: 20px; border-radius: 50%; background: var(--tone); color: var(--tone-text);
+  box-shadow: 0 0 0 1.5px var(--rt-bg), 0 1px 2px color-mix(in srgb, var(--tone) 30%, transparent), 0 4px 10px -3px color-mix(in srgb, var(--tone) 50%, transparent);
   animation: dt-mark 280ms var(--rt-ease);
 }
 .dt-outline-mark svg { width: 12px; height: 12px; stroke-width: 2.6; }
