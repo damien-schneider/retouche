@@ -163,7 +163,10 @@ describe(readSourceFile, () => {
   });
 
   it("resolves module paths under a Vite base, the ones outside its root included", async () => {
-    const names = ["/shop/src/App.tsx", `/shop/@fs${roots.root}/app/page.tsx`];
+    const names = [
+      "/shop/src/App.tsx",
+      `/shop/@fs/${roots.root.replaceAll("\\", "/").replace(/^\//, "")}/app/page.tsx`,
+    ];
     const outcomes = await Promise.all(
       names.map(
         async (fileName) =>

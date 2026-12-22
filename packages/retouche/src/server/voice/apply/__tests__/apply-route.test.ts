@@ -33,7 +33,7 @@ const env = sandboxEnv(sandbox);
 const folder = join(
   env.XDG_DATA_HOME,
   "retouche",
-  projectId(realpathSync(sandbox))
+  projectId(realpathSync.native(sandbox))
 );
 
 afterAll(() => {

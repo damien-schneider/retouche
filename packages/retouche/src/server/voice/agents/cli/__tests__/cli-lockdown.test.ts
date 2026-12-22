@@ -65,8 +65,8 @@ describe("mastra code writing voice feedback", () => {
     });
 
     expect(reply).toStrictEqual(ANSWERED);
-    expect(realpathSync(spawned.cwd)).toBe(workdir);
-    expect(realpathSync(spawned.tmp)).toBe(workdir);
+    expect(realpathSync.native(spawned.cwd)).toBe(workdir);
+    expect(realpathSync.native(spawned.tmp)).toBe(workdir);
   });
 
   it("remembers nothing from one run in the next", async () => {

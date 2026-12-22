@@ -315,7 +315,7 @@ describe("screenshots a sandboxed agent can open", () => {
 
 describe("the panel showing what the agent did", () => {
   const handler = createRouteHandler({ root: sandbox }, env);
-  const project = projectId(realpathSync(sandbox));
+  const project = projectId(realpathSync.native(sandbox));
 
   async function followed() {
     const response = await handler(
@@ -372,7 +372,7 @@ async function shownFollowing(name: string) {
   const handler = createRouteHandler({ root }, env);
   const response = await handler(routeRequest("/voice/follow"));
   const { isFollowing } = voiceFollowSchema.parse(await response.json());
-  return { isFollowing, project: projectId(realpathSync(root)) };
+  return { isFollowing, project: projectId(realpathSync.native(root)) };
 }
 
 describe("the panel showing whether an agent follows", () => {

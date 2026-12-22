@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { IS_WINDOWS } from "../../../__tests__/platform";
 import { detectLaunch } from "../registry-detection";
 import { createRegistrySource, type RegistryEntry } from "../registry-source";
 
@@ -44,6 +45,10 @@ fi
 `,
     { mode: 0o755 }
   );
+  writeFileSync(
+    join(bin, "zed-agent.cmd"),
+    `@node  "%~dp0/global/5/node_modules/${packageName}/cli.js" %*`
+  );
   return bin;
 }
 
@@ -55,7 +60,7 @@ describe("a registry agent installed with pnpm", () => {
       detectLaunch(ENTRY, { HOME: sandbox, PATH: bin })
     ).resolves.toMatchObject({
       args: ["--acp"],
-      command: join(bin, "zed-agent"),
+      command: join(bin, IS_WINDOWS ? "zed-agent.cmd" : "zed-agent"),
     });
   });
 

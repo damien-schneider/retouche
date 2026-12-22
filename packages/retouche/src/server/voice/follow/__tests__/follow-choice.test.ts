@@ -13,6 +13,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
+import { IS_WINDOWS } from "../../__tests__/platform";
 import { sandboxEnv } from "../../__tests__/voice-fixture";
 import { readFollow, writeFollowMode } from "../follow-files";
 import { followNext, IDLE_LIMIT_MS } from "../follow-next";
@@ -124,16 +125,20 @@ describe("screenshots copied into the agent's workspace", () => {
     expect(existsSync(kept)).toBeTruthy();
   });
 
-  it("keep their own path when node_modules is read only", async () => {
-    const workspace = join(sandbox, "locked");
-    const modules = join(workspace, "node_modules");
-    mkdirSync(modules, { recursive: true });
-    chmodSync(modules, 0o555);
+  // Windows has no folder mode that refuses new files.
+  it.skipIf(IS_WINDOWS)(
+    "keep their own path when node_modules is read only",
+    async () => {
+      const workspace = join(sandbox, "locked");
+      const modules = join(workspace, "node_modules");
+      mkdirSync(modules, { recursive: true });
+      chmodSync(modules, 0o555);
 
-    const handed = await seenShot("locked", workspace);
-    chmodSync(modules, 0o755);
-    expect(handed).toContain(`Screenshot: ${join(sandbox, "shot-s-1.jpg")}`);
-  });
+      const handed = await seenShot("locked", workspace);
+      chmodSync(modules, 0o755);
+      expect(handed).toContain(`Screenshot: ${join(sandbox, "shot-s-1.jpg")}`);
+    }
+  );
 });
 
 describe("retouche next in a folder named like an option", () => {
@@ -151,7 +156,9 @@ describe("retouche next in a folder named like an option", () => {
     writeSession(env.XDG_DATA_HOME, project, { ...QUIET, feedback: [PRICE] });
     const handed = run(["--project", project]);
     expect(handed.stdout).toContain(PRICE.title);
-    expect(handed.stdout).toContain(`bun "${cli}" next --project ${project}`);
+    expect(handed.stdout).toContain(
+      `bun ${JSON.stringify(cli)} next --project ${project}`
+    );
 
     const note = "- bumped to text-3xl";
     run(["--project", project, "--applied", "f-1", "--note", note]);

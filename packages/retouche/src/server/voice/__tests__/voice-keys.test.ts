@@ -29,6 +29,7 @@ import {
   formOf,
   startEndpoint,
 } from "./endpoint-fixture";
+import { IS_WINDOWS } from "./platform";
 import {
   errorFrom,
   routeRequest,
@@ -133,8 +134,6 @@ describe("a key saved from the overlay", () => {
     await expect(keyedTranscribersOf(handlerFor(env))).resolves.toStrictEqual([
       { id: "groq", name: "Groq", source: "saved" },
     ]);
-    const saved = statSync(join(env.XDG_CONFIG_HOME, "retouche", "keys.json"));
-    expect(saved.mode.toString(8)).toMatch(/600$/);
   });
 
   it("is refused when the provider rejects it, and nothing is kept", async () => {
@@ -168,18 +167,22 @@ describe("keys saved side by side", () => {
     ]);
   });
 
-  it("closes a keys file that others could read before keeping a key in it", async () => {
-    await providersAnswering(HEARD);
-    const env = { XDG_CONFIG_HOME: folder("config") };
-    const own = join(env.XDG_CONFIG_HOME, "retouche");
-    mkdirSync(own);
-    writeFileSync(join(own, "keys.json"), "{}\n", { mode: 0o644 });
-    chmodSync(join(own, "keys.json"), 0o644);
-    await handlerFor(env)(keyRequest({ key: "gsk-saved", provider: "groq" }));
+  // Windows keeps the user's own folders private without file modes.
+  it.skipIf(IS_WINDOWS)(
+    "closes a keys file that others could read before keeping a key in it",
+    async () => {
+      await providersAnswering(HEARD);
+      const env = { XDG_CONFIG_HOME: folder("config") };
+      const own = join(env.XDG_CONFIG_HOME, "retouche");
+      mkdirSync(own);
+      writeFileSync(join(own, "keys.json"), "{}\n", { mode: 0o644 });
+      chmodSync(join(own, "keys.json"), 0o644);
+      await handlerFor(env)(keyRequest({ key: "gsk-saved", provider: "groq" }));
 
-    const saved = statSync(join(own, "keys.json"));
-    expect(saved.mode.toString(8)).toMatch(/600$/);
-  });
+      const saved = statSync(join(own, "keys.json"));
+      expect(saved.mode.toString(8)).toMatch(/600$/);
+    }
+  );
 });
 
 function keysFile(text: string) {

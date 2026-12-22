@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "vitest";
@@ -35,6 +35,7 @@ import type {
 import { PAIR_TOKEN } from "../../__tests__/route-pairing";
 import { createRouteHandler, type RouteHandler } from "../../handler";
 import type { AgentAnswer } from "../analysis/analysis-output";
+import { writeNodeCommand } from "./platform";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -254,12 +255,10 @@ export function writeFakeAgent(
   name: string,
   reply: FakeReply
 ): FakeAgent {
-  const path = join(folder, name);
-  const log = `${path}.calls.jsonl`;
-  writeFileSync(
-    path,
-    `#!/usr/bin/env node
-const fs = require("node:fs");
+  const log = join(folder, `${name}.calls.jsonl`);
+  const path = writeNodeCommand(
+    join(folder, name),
+    `const fs = require("node:fs");
 const args = process.argv.slice(2);
 if (args.includes("--acp") || args[0] === "debug") {
   process.exit(1);
@@ -277,7 +276,6 @@ process.stdin.on("end", () => {
 });
 `
   );
-  chmodSync(path, 0o755);
   return {
     calls: () =>
       existsSync(log)

@@ -5,12 +5,11 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -24,6 +23,11 @@ import {
 } from "../../../../../protocol";
 import { agentSettingsSchema } from "../../../../../voice/analysis-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
+import {
+  IS_WINDOWS,
+  linkNodeCommand,
+  writeNodeCommand,
+} from "../../../__tests__/platform";
 import {
   analyzedSession,
   recordedSession,
@@ -145,7 +149,8 @@ function machine(registry?: string): Machine {
     data,
     env: {
       HOME: join(folder, "home"),
-      PATH: bin,
+      // An npm command on Windows starts the Node it finds on the PATH.
+      PATH: IS_WINDOWS ? [bin, dirname(process.execPath)].join(delimiter) : bin,
       RETOUCHE_ACP_REGISTRY: registry ?? registryUrl,
       RETOUCHE_CODEX_PATH: missing,
       RETOUCHE_MASTRACODE_PATH: missing,
@@ -155,12 +160,9 @@ function machine(registry?: string): Machine {
   };
 }
 
-function writeAgentScript(path: string, agent: FakeAcpAgent = fake): void {
+function writeAgentScript(path: string, agent: FakeAcpAgent = fake): string {
   mkdirSync(dirname(path), { recursive: true });
-  const launch = [process.execPath, ...agent.config.args]
-    .map((arg) => `'${arg}'`)
-    .join(" ");
-  writeFileSync(path, `#!/bin/sh\nexec ${launch} "$@"\n`, { mode: 0o755 });
+  return writeNodeCommand(path, agent.startCode);
 }
 
 interface Package {
@@ -173,9 +175,9 @@ function installPackage(
   { bin }: Machine,
   { agent, command, packageName }: Package
 ): void {
-  const target = join(bin, "..", "lib", "node_modules", packageName, "bin.sh");
-  writeAgentScript(target, agent);
-  symlinkSync(target, join(bin, command));
+  const path = join(bin, "..", "lib", "node_modules", packageName, command);
+  writeAgentScript(path, agent);
+  linkNodeCommand(path, join(bin, command));
 }
 
 const configSetSchema = z.object({ configId: z.string(), value: z.string() });
@@ -337,9 +339,10 @@ describe("Claude Code through its ACP adapter, left on its defaults", () => {
 
 /** Installs `agent` as the built-in agent run by `command`, at its path override. */
 function builtInOn(here: Machine, command: string, agent: FakeAcpAgent): void {
-  const path = join(here.bin, command);
-  writeAgentScript(path, agent);
-  here.env[`RETOUCHE_${command.toUpperCase()}_PATH`] = path;
+  here.env[`RETOUCHE_${command.toUpperCase()}_PATH`] = writeAgentScript(
+    join(here.bin, command),
+    agent
+  );
 }
 
 describe("Mastra Code through its own ACP", () => {

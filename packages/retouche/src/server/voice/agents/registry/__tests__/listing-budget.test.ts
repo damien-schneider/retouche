@@ -1,12 +1,6 @@
 // @vitest-environment node
 import { once } from "node:events";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +10,7 @@ import { z } from "zod";
 
 import { type RouteStatus, statusSchema } from "../../../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
+import { writeNodeCommand } from "../../../__tests__/platform";
 import {
   routeRequest,
   sandboxEnv,
@@ -33,10 +28,13 @@ afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
 });
 
-function shellAgent(...lines: string[]): string {
-  const path = join(mkdtempSync(join(sandbox, "bin-")), "agent");
-  writeFileSync(path, ["#!/bin/sh", ...lines, ""].join("\n"), { mode: 0o755 });
-  return path;
+const HANGS = "setTimeout(() => {}, 30_000);";
+
+function agentRunning(code: string): string {
+  return writeNodeCommand(
+    join(mkdtempSync(join(sandbox, "bin-")), "agent"),
+    code
+  );
 }
 
 function handlerWith(env: Record<string, string>): RouteHandler {
@@ -68,11 +66,10 @@ describe("the first page load while an agent or the network hangs", () => {
     const checks = join(sandbox, "checks.log");
     const handler = handlerWith({
       RETOUCHE_ACP_REGISTRY: await silentRegistry(),
-      RETOUCHE_CLAUDE_PATH: shellAgent(
-        `echo check >> "${checks}"`,
-        "exec sleep 30"
+      RETOUCHE_CLAUDE_PATH: agentRunning(
+        `require("node:fs").appendFileSync(${JSON.stringify(checks)}, "check\\n");\n${HANGS}`
       ),
-      RETOUCHE_OMP_PATH: shellAgent("exec sleep 30"),
+      RETOUCHE_OMP_PATH: agentRunning(HANGS),
     });
     const start = performance.now();
 
@@ -84,7 +81,7 @@ describe("the first page load while an agent or the network hangs", () => {
     expect(performance.now() - start).toBeLessThan(SOON_MS);
     expect(first.agents).toMatchObject([{ id: "claude", state: "unchecked" }]);
     expect(second.agents).toStrictEqual(first.agents);
-    expect(existsSync(checks)).toBeTruthy();
+    await expect.poll(() => existsSync(checks), LATER).toBeTruthy();
     expect(readFileSync(checks, "utf-8")).toBe("check\n");
   });
 });
@@ -92,7 +89,9 @@ describe("the first page load while an agent or the network hangs", () => {
 describe("an agent slower than the list", () => {
   it("shows whether it is signed in once its check ends", async () => {
     const handler = handlerWith({
-      RETOUCHE_CLAUDE_PATH: shellAgent("sleep 2", "exit 1"),
+      RETOUCHE_CLAUDE_PATH: agentRunning(
+        "setTimeout(() => process.exit(1), 2000);"
+      ),
     });
 
     const { agents } = await statusOf(handler);
@@ -108,10 +107,11 @@ describe("an agent slower than the list", () => {
   }, 20_000);
 
   it("is listed once it answers over ACP", async () => {
-    const { args, command } = fakeAcpAgent(sandbox, []).config;
-    const quoted = [command, ...args].map((part) => `"${part}"`).join(" ");
+    const { startCode } = fakeAcpAgent(sandbox, []);
     const handler = handlerWith({
-      RETOUCHE_OMP_PATH: shellAgent("sleep 2", `exec ${quoted}`),
+      RETOUCHE_OMP_PATH: agentRunning(
+        `setTimeout(() => {\n${startCode}\n}, 2000);`
+      ),
     });
 
     const { agents, isListing } = await statusOf(handler);

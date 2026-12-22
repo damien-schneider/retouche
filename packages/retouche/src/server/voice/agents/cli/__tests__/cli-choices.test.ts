@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import type { AgentChoices } from "../../../../../protocol";
 import type { AgentSettings } from "../../../../../voice/analysis-wire";
+import { writeNodeCommand } from "../../../__tests__/platform";
 import type { AgentCli } from "../agent-cli";
 import { claudeCli } from "../claude-cli";
 import { codexCli } from "../codex-cli";
@@ -21,16 +22,12 @@ afterAll(() => {
 });
 
 function catalogCommand(stdout: string): string {
-  const path = join(mkdtempSync(join(sandbox, "catalog-")), "agent");
-  writeFileSync(
-    path,
-    `#!/usr/bin/env node
-process.stdin.on("data", () => {});
+  return writeNodeCommand(
+    join(mkdtempSync(join(sandbox, "catalog-")), "agent"),
+    `process.stdin.on("data", () => {});
 process.stdin.on("end", () => process.stdout.write(${JSON.stringify(stdout)}));
 `
   );
-  chmodSync(path, 0o755);
-  return path;
 }
 
 function listing(cli: AgentCli, stdout: string) {

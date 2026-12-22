@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -54,15 +54,14 @@ async function untar(
   }
 }
 
-const placedSchema = z.object({ code: z.enum(["EEXIST", "ENOTEMPTY"]) });
-
 async function place(unpacked: string, target: string): Promise<void> {
   await mkdir(dirname(target), { mode: 0o700, recursive: true });
   try {
     await rename(unpacked, target);
   } catch (error) {
-    // Another dev server that downloaded the same part placed it first.
-    if (!placedSchema.safeParse(error).success) {
+    // Another dev server that downloaded the same part placed it first. Each
+    // system names that error its own way.
+    if (!existsSync(target)) {
       throw error;
     }
   }

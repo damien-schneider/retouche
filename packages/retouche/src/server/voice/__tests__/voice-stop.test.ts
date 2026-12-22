@@ -1,12 +1,5 @@
 // @vitest-environment node
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +7,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { createRouteHandler } from "../../handler";
 import { KILL_GRACE_MS } from "../agents/agent-process";
+import { isAlive } from "../user-folders";
+import { writeNodeCommand } from "./platform";
 import {
   analyzedSession,
   recordedSession,
@@ -29,30 +24,27 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  if (existsSync(grandchildPid)) {
-    process.kill(Number(readFileSync(grandchildPid, "utf-8")));
+  const pid = Number(readFileSync(grandchildPid, "utf-8"));
+  if (isAlive(pid)) {
+    process.kill(pid);
   }
   rmSync(sandbox, { force: true, recursive: true });
 });
 
 function writeStubbornAgent(): string {
-  const path = join(sandbox, "stubborn-claude");
-  writeFileSync(
-    path,
-    `#!/usr/bin/env node
-const { spawn } = require("node:child_process");
+  return writeNodeCommand(
+    join(sandbox, "stubborn-claude"),
+    `const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 if (!process.argv.includes("--json-schema")) {
   process.exit(1);
 }
 process.on("SIGTERM", () => {});
-const grandchild = spawn("sleep", ["60"], { stdio: ["ignore", "inherit", "inherit"] });
+const grandchild = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: ["ignore", "inherit", "inherit"] });
 fs.writeFileSync(${JSON.stringify(grandchildPid)}, String(grandchild.pid));
 setInterval(() => {}, 1000);
 `
   );
-  chmodSync(path, 0o755);
-  return path;
 }
 
 describe("stopping a coding agent that ignores the request to stop", () => {

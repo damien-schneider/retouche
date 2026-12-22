@@ -22,6 +22,7 @@ import {
   voiceTranscribersSchema,
 } from "../../../../../voice/transcription-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
+import { IS_WINDOWS } from "../../../__tests__/platform";
 import {
   errorFrom,
   routeRequest,
@@ -297,37 +298,43 @@ describe("warming a local model while another one is wanted", () => {
 });
 
 describe("hearing speech with a Voxtral local model", () => {
-  it("streams to the local server it starts with the downloaded weights", async () => {
-    fakeVoxtral();
-    seedTier(models, "local-large");
-    const { stream } = await heardFrom(
-      await streamCall(
-        opening("local-large", Buffer.from("the pricing").toString("base64"))
-      )
-    );
-    await lastVoxtral().ready;
-    const done = await heardFrom(
-      await streamCall({
-        action: "end",
-        audio: Buffer.from(" card").toString("base64"),
-        stream,
-      })
-    );
-    const args = z
-      .array(z.string())
-      .parse(
-        JSON.parse(readFileSync(join(models, "llama-b13002", "args"), "utf-8"))
+  // The model runs on Apple silicon only, and Windows starts no fake of its server.
+  it.skipIf(IS_WINDOWS)(
+    "streams to the local server it starts with the downloaded weights",
+    async () => {
+      fakeVoxtral();
+      seedTier(models, "local-large");
+      const { stream } = await heardFrom(
+        await streamCall(
+          opening("local-large", Buffer.from("the pricing").toString("base64"))
+        )
       );
+      await lastVoxtral().ready;
+      const done = await heardFrom(
+        await streamCall({
+          action: "end",
+          audio: Buffer.from(" card").toString("base64"),
+          stream,
+        })
+      );
+      const args = z
+        .array(z.string())
+        .parse(
+          JSON.parse(
+            readFileSync(join(models, "llama-b13002", "args"), "utf-8")
+          )
+        );
 
-    expect(done.text).toBe("the pricing card");
-    expect(lastVoxtral().url).toMatch(
-      /^ws:\/\/127\.0\.0\.1:\d+\/v1\/realtime\?intent=transcription$/
-    );
-    expect(args).toContain(join(models, "voxtral", "Q4_K_M.gguf"));
-    expect(
-      args.slice(args.indexOf("--host"), args.indexOf("--host") + 2)
-    ).toStrictEqual(["--host", "127.0.0.1"]);
-  });
+      expect(done.text).toBe("the pricing card");
+      expect(lastVoxtral().url).toMatch(
+        /^ws:\/\/127\.0\.0\.1:\d+\/v1\/realtime\?intent=transcription$/
+      );
+      expect(args).toContain(join(models, "voxtral", "Q4_K_M.gguf"));
+      expect(
+        args.slice(args.indexOf("--host"), args.indexOf("--host") + 2)
+      ).toStrictEqual(["--host", "127.0.0.1"]);
+    }
+  );
 });
 
 describe("a Node version without WebSocket", () => {

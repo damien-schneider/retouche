@@ -296,7 +296,7 @@ describe("an agent that stops waiting for feedback", () => {
 
 describe("an agent reporting a card it handled", () => {
   it("leaves a blank note out of what the panel shows", async () => {
-    const project = projectId(realpathSync(sandbox));
+    const project = projectId(realpathSync.native(sandbox));
     writeSession(env.XDG_DATA_HOME, project, {
       analysis: {
         agent: null,

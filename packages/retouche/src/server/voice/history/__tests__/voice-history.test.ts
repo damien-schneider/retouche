@@ -11,6 +11,7 @@ import {
   voiceHistorySchema,
 } from "../../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../../handler";
+import { IS_WINDOWS } from "../../__tests__/platform";
 import {
   createSession,
   dataUrl,
@@ -112,16 +113,20 @@ describe("where sessions are kept", () => {
     expect(folder.startsWith(home)).toBeTruthy();
   });
 
-  it("still lists them when an empty one can't be cleared", async () => {
-    const handler = projectHandler("read-only");
-    const { folder, id } = await createSession(handler);
-    await end(handler, id);
-    chmodSync(folder, 0o555);
-    const listed = await history(handler);
-    chmodSync(folder, 0o755);
+  // Windows has no folder mode that keeps its content from being removed.
+  it.skipIf(IS_WINDOWS)(
+    "still lists them when an empty one can't be cleared",
+    async () => {
+      const handler = projectHandler("read-only");
+      const { folder, id } = await createSession(handler);
+      await end(handler, id);
+      chmodSync(folder, 0o555);
+      const listed = await history(handler);
+      chmodSync(folder, 0o755);
 
-    expect(listed.sessions).toStrictEqual([]);
-  });
+      expect(listed.sessions).toStrictEqual([]);
+    }
+  );
 });
 
 describe("each project's sessions", () => {
@@ -146,24 +151,28 @@ describe("each project's sessions", () => {
     expect(existsSync(join(sandbox, "shop", "node_modules"))).toBeFalsy();
   });
 
-  it("keeps the sessions readable by the user only", async () => {
-    const handler = projectHandler("private");
-    const { id } = await createSession(handler);
-    const session = await sessionFrom(
-      await handler(
-        routeRequest("/voice/shot", {
-          image: dataUrl("jpeg", JPEG_BYTES),
-          session: id,
-          shot: { atMs: 1, height: 10, id: "s1", page: "/", width: 10 },
-        })
-      )
-    );
+  // Windows keeps the user's own folders private without file modes.
+  it.skipIf(IS_WINDOWS)(
+    "keeps the sessions readable by the user only",
+    async () => {
+      const handler = projectHandler("private");
+      const { id } = await createSession(handler);
+      const session = await sessionFrom(
+        await handler(
+          routeRequest("/voice/shot", {
+            image: dataUrl("jpeg", JPEG_BYTES),
+            session: id,
+            shot: { atMs: 1, height: 10, id: "s1", page: "/", width: 10 },
+          })
+        )
+      );
 
-    expect(modeOf(session.folder)).toBe("700");
-    expect(modeOf(join(session.folder, ".."))).toBe("700");
-    expect(modeOf(join(session.folder, "session.json"))).toBe("600");
-    expect(modeOf(session.shots[0]?.path ?? "")).toBe("600");
-  });
+      expect(modeOf(session.folder)).toBe("700");
+      expect(modeOf(join(session.folder, ".."))).toBe("700");
+      expect(modeOf(join(session.folder, "session.json"))).toBe("600");
+      expect(modeOf(session.shots[0]?.path ?? "")).toBe("600");
+    }
+  );
 });
 
 describe("a user with no home folder", () => {

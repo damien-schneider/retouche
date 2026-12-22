@@ -15,6 +15,7 @@ import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { statusSchema } from "../../../../../protocol";
 import { createRouteHandler } from "../../../../handler";
+import { IS_WINDOWS, writeNodeCommand } from "../../../__tests__/platform";
 import {
   routeRequest,
   sandboxEnv,
@@ -35,15 +36,25 @@ afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
 });
 
-function executable(content: string): string {
-  const path = join(mkdtempSync(join(sandbox, "bin-")), "agent");
-  writeFileSync(path, content);
-  chmodSync(path, 0o755);
+function agentPath(): string {
+  return join(mkdtempSync(join(sandbox, "bin-")), "agent");
+}
+
+function brokenProgram(): string {
+  const path = IS_WINDOWS ? `${agentPath()}.exe` : agentPath();
+  // macOS and Windows refuse a file that is no program the way they refuse a
+  // binary for another chip. Linux hands one to sh, so there the interpreter is
+  // missing.
+  writeFileSync(
+    path,
+    process.platform === "linux" ? "#!/no/such/interpreter" : "not a program",
+    { mode: 0o755 }
+  );
   return path;
 }
 
 function nodeScript(code: string): string {
-  return executable(`#!/usr/bin/env node\n${code}\n`);
+  return writeNodeCommand(agentPath(), code);
 }
 
 function call(): BackendCall {
@@ -71,11 +82,7 @@ function errorOf(reply: BackendReply): string {
 }
 
 describe("a coding agent this computer can't run", () => {
-  // macOS refuses a file with no interpreter line the way it refuses a binary
-  // for another chip. Linux hands one to sh, so there the interpreter is missing.
-  const broken = executable(
-    process.platform === "linux" ? "#!/no/such/interpreter" : "not a program"
-  );
+  const broken = brokenProgram();
 
   it("still leaves the other agents listed", async () => {
     const codex = writeFakeAgent(sandbox, "codex", { stdout: [] });
@@ -205,22 +212,26 @@ describe("an agent given by a relative path", () => {
 });
 
 describe("the folder of a run", () => {
-  it("gives the answer even when something in the folder can't be removed", async () => {
-    let locked = "";
-    onTestFinished(() => {
-      chmodSync(locked, 0o755);
-      rmSync(join(locked, ".."), { force: true, recursive: true });
-    });
+  // Windows has no folder mode that keeps its content from being removed.
+  it.skipIf(IS_WINDOWS)(
+    "gives the answer even when something in the folder can't be removed",
+    async () => {
+      let locked = "";
+      onTestFinished(() => {
+        chmodSync(locked, 0o755);
+        rmSync(join(locked, ".."), { force: true, recursive: true });
+      });
 
-    const answer = await inTempFolder("retouche-test-", async (folder) => {
-      locked = join(folder, "locked");
-      mkdirSync(join(locked, "inner"), { recursive: true });
-      chmodSync(locked, 0o500);
-      return "answered";
-    });
+      const answer = await inTempFolder("retouche-test-", async (folder) => {
+        locked = join(folder, "locked");
+        mkdirSync(join(locked, "inner"), { recursive: true });
+        chmodSync(locked, 0o500);
+        return "answered";
+      });
 
-    expect(answer).toBe("answered");
-  });
+      expect(answer).toBe("answered");
+    }
+  );
 
   it("is gone after the run", async () => {
     const folder = await inTempFolder("retouche-test-", async (path) => {

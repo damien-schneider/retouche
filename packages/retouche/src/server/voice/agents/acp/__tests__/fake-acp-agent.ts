@@ -191,6 +191,8 @@ export interface FakeAcpAgent {
   config: AcpAgentConfig;
   received: () => ReceivedMessage[];
   running: () => boolean;
+  /** Runs this agent from a script of another name, whose own arguments follow. */
+  startCode: string;
   stopStragglers: () => void;
 }
 
@@ -226,6 +228,8 @@ export function fakeAcpAgent(sandbox: string, flags: FakeFlag[]): FakeAcpAgent {
       entries().flatMap((entry) => ("message" in entry ? [entry.message] : [])),
     running: () =>
       entries().some((entry) => "pid" in entry && isAlive(entry.pid)),
+    startCode: `process.argv.splice(1, 1, ...${JSON.stringify([script, log, ...flags])});
+require(${JSON.stringify(script)});`,
     stopStragglers: () => {
       for (const entry of entries()) {
         if ("straggler" in entry && isAlive(entry.straggler)) {

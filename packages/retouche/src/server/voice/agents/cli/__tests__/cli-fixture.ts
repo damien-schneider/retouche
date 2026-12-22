@@ -1,5 +1,4 @@
 import {
-  chmodSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -12,6 +11,7 @@ import { z } from "zod";
 
 import type { AgentChoices } from "../../../../../protocol";
 import type { VoiceRunStep } from "../../../../../voice/analysis-wire";
+import { writeNodeCommand } from "../../../__tests__/platform";
 import type {
   BackendCall,
   BackendReply,
@@ -67,12 +67,10 @@ interface FakeFiles {
 }
 
 function fakeCommand(sandbox: string, run: CliRun, files: FakeFiles): string {
-  const path = join(mkdtempSync(join(sandbox, "bin-")), "agent");
   const holdMs = run.holdsUntilStep === true ? HOLD_MS : 0;
-  writeFileSync(
-    path,
-    `#!/usr/bin/env node
-const fs = require("node:fs");
+  return writeNodeCommand(
+    join(mkdtempSync(join(sandbox, "bin-")), "agent"),
+    `const fs = require("node:fs");
 const os = require("node:os");
 const until = Date.now() + ${holdMs};
 const released = () => fs.existsSync(${JSON.stringify(files.release)});
@@ -90,8 +88,6 @@ process.stdin.on("end", () => {
 });
 `
   );
-  chmodSync(path, 0o755);
-  return path;
 }
 
 export async function runCli(
@@ -128,5 +124,5 @@ export async function runCli(
   const spawned = spawnSchema.parse(
     JSON.parse(readFileSync(files.log, "utf-8"))
   );
-  return { reply, spawned, steps, workdir: realpathSync(call.workdir) };
+  return { reply, spawned, steps, workdir: realpathSync.native(call.workdir) };
 }
