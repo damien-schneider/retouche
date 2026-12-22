@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src/client", "src/rules", "src/source", "src/voice", "src/*.ts"],
+  "exclude": [
+    "**/__tests__",
+    "**/testing",
+    "**/*.test.*",
+    "src/cli.ts",
+    "src/instrument.ts"
+  ]
+}

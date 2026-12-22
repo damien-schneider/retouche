@@ -5,15 +5,34 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - run: bun install --frozen-lockfile
-      - name: Build the package, whose types the site resolves through dist
-        run: bun run build
+      - name: Build the package, whose types the site resolves through dist, then the site
+        run: bun run build:site
+        env:
+          SITE_URL: https://retouche.dev
       - run: bun run check
       - run: bun run typecheck
       - run: bun run test
+      - run: bun run pack
+      - name: Switch to the oldest Node the package supports
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20.9.0
+      - run: bun run check:package

@@ -9,7 +9,10 @@
   "scripts": {
     "build": "bun run --filter retouche-dev build",
     "check": "oxlint && oxfmt --check && bun scripts/check-repo.ts",
-    "dev": "bun run build && bun run --filter site dev",
+    "check:package": "bun scripts/check-package.ts",
+    "dev": "bun run build && bun scripts/server-print.ts && bun run --parallel dev:package dev:site",
+    "dev:package": "bun run --cwd packages/retouche dev",
+    "dev:site": "cd apps/site && node --watch-path=../../node_modules/.cache/retouche-server-print --watch-preserve-output node_modules/vite/bin/vite.js dev",
     "fix": "oxlint --fix && oxfmt",
     "pack": "bun run --cwd packages/retouche pack",
     "prompt": "bun run --cwd packages/retouche pack > /dev/null && node packages/retouche/dist/cli.js prompt --local",

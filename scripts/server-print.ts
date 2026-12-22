@@ -1,6 +1,7 @@
-// Run by `bun run dev` after each rebuild. A host dev server loads Retouche's
-// server code once, so it restarts the host only when that code changed.
-import { execSync } from "node:child_process";
+// Run by `bun run dev` after each build. Node caches the Retouche server code
+// the site's dev server imported, so restarting Vite inside its process keeps
+// the old code. The site runs under `node --watch-path` on the print this
+// writes: the print changes, and the process restarts, only when that code does.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,13 +45,8 @@ function lastPrint(): string | null {
   return existsSync(LAST_PRINT) ? readFileSync(LAST_PRINT, "utf-8") : null;
 }
 
-const restart = process.env.RETOUCHE_HOST_RESTART;
-if (restart !== undefined && restart !== "") {
-  const print = serverPrint();
-  if (print !== lastPrint()) {
-    mkdirSync(dirname(LAST_PRINT), { recursive: true });
-    writeFileSync(LAST_PRINT, print);
-    console.log("Retouche server code changed: restarting the host");
-    execSync(restart, { stdio: "inherit" });
-  }
+const print = serverPrint();
+if (print !== lastPrint()) {
+  mkdirSync(dirname(LAST_PRINT), { recursive: true });
+  writeFileSync(LAST_PRINT, print);
 }

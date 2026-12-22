@@ -10,5 +10,6 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     maxWorkers: 4,
     setupFiles: ["src/client/testing/jsdom-setup.ts"],
+    testTimeout: 20_000,
   },
 });

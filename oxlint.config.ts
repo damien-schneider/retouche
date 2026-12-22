@@ -13,6 +13,12 @@ const REACT_19_IMPORTS = {
   message: "React 19: pass ref as a prop and compute inline; no memoization.",
   name: "react",
 };
+const REACT_19_2_IMPORTS = {
+  importNames: ["Activity", "useEffectEvent"],
+  message:
+    "React 19.0 and 19.1 lack it, and the overlay runs on the app's React: use client/use-latest-event.ts for an effect event.",
+  name: "react",
+};
 
 const BROWSER_ONLY =
   "The overlay runs in the browser: share it through a pure module.";
@@ -35,12 +41,10 @@ const PACKAGE_MOTION = {
 };
 
 function restrictedImports(
-  patterns: { group: string[]; message: string }[]
+  patterns: { group: string[]; message: string }[],
+  paths = [REACT_19_IMPORTS, REACT_19_2_IMPORTS]
 ): ["error", object] {
-  return [
-    "error",
-    { paths: [REACT_19_IMPORTS], patterns: [PACKAGE_MOTION, ...patterns] },
-  ];
+  return ["error", { paths, patterns: [PACKAGE_MOTION, ...patterns] }];
 }
 
 const NODE_IMPORTS = ["node:*"];
@@ -100,7 +104,7 @@ export default defineConfig({
       files: FIXTURE_FILES,
       rules: {
         "no-restricted-globals": "off",
-        "no-restricted-imports": restrictedImports([]),
+        "no-restricted-imports": restrictedImports([], [REACT_19_IMPORTS]),
       },
     },
     {
@@ -121,6 +125,17 @@ export default defineConfig({
       },
     },
     {
+      // Where printing is the job: scripts, what the terminal and the page's console are told, and the app's own logs held quiet.
+      files: [
+        "scripts/**",
+        `${SRC}/retouche.tsx`,
+        `${SRC}/server/handler.ts`,
+        `${SRC}/client/code/element-source.ts`,
+        `${SRC}/client/code/written/unrecorded-element.test.ts`,
+      ],
+      rules: { "no-console": "off" },
+    },
+    {
       files: ["packages/retouche/src/server/deferred.ts"],
       rules: { "promise/avoid-new": "off" },
     },
@@ -128,6 +143,11 @@ export default defineConfig({
   rules: {
     "func-style": "off",
     "import/consistent-type-specifier-style": "off",
+    "import/export": "error",
+    "import/named": "error",
+    "import/no-anonymous-default-export": "error",
+    "import/no-commonjs": "error",
+    "import/no-dynamic-require": "error",
     "jsx-a11y/prefer-tag-over-role": "off",
     "max-depth": ["error", { max: 3 }],
     "max-lines": [
@@ -140,11 +160,14 @@ export default defineConfig({
     ],
     "max-params": ["error", { max: 3 }],
     "no-await-in-loop": "off",
+    "no-console": "error",
     "no-empty-function": ["error", { allow: ["arrowFunctions"] }],
+    "no-implicit-coercion": "error",
+    "no-nested-ternary": "error",
     "no-plusplus": "off",
     "no-restricted-imports": ["error", { paths: [REACT_19_IMPORTS] }],
-    "no-shadow": "off",
     "no-use-before-define": ["error", { functions: false }],
+    "no-useless-assignment": "error",
     "no-warning-comments": [
       "error",
       {
@@ -154,6 +177,8 @@ export default defineConfig({
     ],
     "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
     "prefer-destructuring": "off",
+    "promise/catch-or-return": "error",
+    "promise/no-return-in-finally": "error",
     "react/forbid-dom-props": [
       "error",
       {
@@ -165,6 +190,8 @@ export default defineConfig({
     ],
     "react/function-component-definition": "off",
     "react/jsx-handler-names": "off",
+    "react/no-unknown-property": "error",
+    "react/require-render-return": "error",
     "require-unicode-regexp": "off",
     "typescript/ban-ts-comment": [
       "error",
@@ -178,15 +205,50 @@ export default defineConfig({
     "typescript/explicit-module-boundary-types": "error",
     "typescript/no-deprecated": [
       "error",
-      { allow: [{ from: "lib", name: "keyCode" }] },
+      {
+        allow: [
+          // The only copy left on a plain http host, where navigator.clipboard is missing.
+          { from: "lib", name: "execCommand" },
+          { from: "lib", name: "keyCode" },
+        ],
+      },
     ],
+    "typescript/no-generated-empty-object-type": "error",
+    "typescript/no-require-imports": "error",
     "typescript/no-restricted-types": [
       "error",
       { types: { ReturnType: "Name the type instead." } },
     ],
     "typescript/no-unnecessary-condition": "error",
+    // An empty string, a zero and a missing value each say which one they mean.
+    "typescript/strict-boolean-expressions": [
+      "error",
+      {
+        allowAny: false,
+        allowNullableBoolean: false,
+        allowNullableNumber: false,
+        allowNullableObject: true,
+        allowNullableString: false,
+        allowNumber: false,
+        allowString: false,
+      },
+    ],
+    "typescript/no-unsafe-enum-assignment": "error",
     "typescript/prefer-optional-chain": "error",
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        allowDefaultCaseForExhaustiveSwitch: false,
+        requireDefaultForNonUnion: true,
+      },
+    ],
+    "unicorn/explicit-length-check": "error",
     "unicorn/import-style": "off",
+    "unicorn/no-immediate-mutation": "error",
+    "unicorn/no-process-exit": "error",
+    "unicorn/no-useless-iterator-to-array": "error",
     "unicorn/prefer-number-coercion": "off",
+    "unicorn/prefer-string-raw": "error",
+    "unicorn/prefer-top-level-await": "error",
   },
 });
