@@ -3,7 +3,7 @@ interface Point {
   y: number;
 }
 
-export interface ArrowStrokes {
+interface ArrowStrokes {
   head: string;
   shaft: string;
 }

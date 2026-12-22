@@ -72,13 +72,13 @@ function LensChip({ lens }: { lens: Lens }) {
     <span
       className={cn(
         "flex h-7 flex-none items-center gap-1.5 rounded-full pr-2.5 text-[12px]/4 font-medium",
-        lens.icon ? "pl-2" : "pl-2.5",
+        lens.icon === null ? "pl-2.5" : "pl-2",
         isActive
-          ? "bg-rt-primary text-rt-primary-text"
-          : "text-rt-muted shadow-[inset_0_0_0_1px_var(--rt-border)]"
+          ? "text-rt-text bg-(image:--rt-tab) shadow-(--rt-tab-raise)"
+          : "text-rt-muted"
       )}
     >
-      {lens.icon && (
+      {lens.icon !== null && (
         <Icon
           className={cn("size-3.5", !isActive && "text-rt-faint")}
           name={lens.icon}
@@ -88,7 +88,7 @@ function LensChip({ lens }: { lens: Lens }) {
       <b
         className={cn(
           "font-medium tracking-normal tabular-nums",
-          isActive ? "text-rt-primary-text/60" : "text-rt-faint"
+          !isActive && "text-rt-faint"
         )}
       >
         {lens.count}
@@ -104,7 +104,7 @@ function Row({ row }: { row: ListRow }) {
   return (
     <div
       className={cn(
-        "rounded-rt-row grid min-h-[38px] grid-cols-[auto_minmax(0,1fr)_fit-content(62%)] items-center gap-x-2.5 gap-y-[3px] py-1.5 pr-2 pl-[9px] transition-colors",
+        "rounded-rt-row grid min-h-[38px] grid-cols-[minmax(20px,auto)_minmax(0,1fr)_fit-content(62%)] items-center gap-x-2.5 gap-y-[3px] py-1.5 pr-2 pl-[9px] transition-colors",
         isHovered ? "bg-rt-hover duration-150" : "duration-250"
       )}
       data-cursor={isTarget ? "row" : undefined}
@@ -114,7 +114,7 @@ function Row({ row }: { row: ListRow }) {
       <span className="text-rt-muted text-right text-[12px]/4 text-balance">
         {row.properties}
       </span>
-      <span className="text-rt-muted col-[2/-1] truncate text-[11px]/4 tracking-[-0.025em]">
+      <span className="text-rt-muted col-[2/-1] truncate text-[11px]/4">
         {row.changes.map((change, index) => (
           <span key={change.added}>
             {index > 0 && <span className="text-rt-faint"> · </span>}
@@ -134,7 +134,7 @@ function Row({ row }: { row: ListRow }) {
 
 export function FakeLenses() {
   return (
-    <div className="flex flex-none gap-1.5 overflow-hidden [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] px-3 pb-1.5">
+    <div className="flex flex-none gap-0.5 overflow-hidden [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] px-3 pb-1.5">
       {LENSES.map((lens) => (
         <LensChip key={lens.title} lens={lens} />
       ))}

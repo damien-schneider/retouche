@@ -17,7 +17,7 @@ const BAR_CHANGES: MutationObserverInit = {
 };
 const TIP_GAP = 10;
 
-export interface OverlayBar {
+interface OverlayBar {
   hasOverrides: boolean;
   isBelow: boolean;
   isInUse: boolean;

@@ -14,7 +14,7 @@ const STEP_STAGGER = 0.16;
 const STEP_SPAN = 0.36;
 const RISE = ["translateY(6px)", "translateY(0px)"];
 
-export interface RiseProps {
+interface RiseProps {
   "data-reveal": "rise";
   style: MotionStyle;
 }
@@ -37,7 +37,7 @@ export function useRowProgress(
   return useSpring(scrollYProgress, SCROLL_SPRING);
 }
 
-export function stepStart(step: number): number {
+function stepStart(step: number): number {
   return step * STEP_STAGGER;
 }
 

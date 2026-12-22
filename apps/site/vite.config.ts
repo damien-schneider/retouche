@@ -9,6 +9,7 @@ import react from "@vitejs/plugin-react";
 import { retouche } from "retouche-dev/vite";
 import { defineConfig, type Plugin } from "vite";
 
+import { NOT_FOUND_PAGE } from "./not-found-page.ts";
 import { pageMarkdown } from "./page-markdown.ts";
 import { fetchStars } from "./src/home/github-stars.ts";
 
@@ -49,6 +50,7 @@ function hostedFiles(origin: string): Plugin {
       }
       mkdirSync(PUBLIC, { recursive: true });
       writeSetupFile();
+      writeFileSync(new URL("404.html", PUBLIC), NOT_FOUND_PAGE);
       writeFileSync(
         new URL("robots.txt", PUBLIC),
         [...ROBOTS_RULES, "", `Sitemap: ${origin}/sitemap.xml`, ""].join("\n")
@@ -101,6 +103,8 @@ export default defineConfig(({ command }) => {
       react(),
       retouche(),
     ],
-    server: { port: DEV_PORT },
+    // The setup prompt and the links name this port, so a taken one fails
+    // rather than move the site to the next.
+    server: { port: DEV_PORT, strictPort: true },
   };
 });

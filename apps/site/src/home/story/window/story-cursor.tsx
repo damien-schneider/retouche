@@ -97,12 +97,12 @@ function CursorArrow() {
   const press = BEATS[beat]?.press;
   return (
     <>
-      {press ? (
+      {press === undefined || press === null ? null : (
         <span
           className="animate-cursor-ripple bg-ink/20 absolute -top-4 -left-4 size-8 rounded-full opacity-0"
           key={beat}
         />
-      ) : null}
+      )}
       <span
         className={cn(
           "block origin-top-left transition-[scale] duration-150 ease-out",

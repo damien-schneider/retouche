@@ -30,7 +30,7 @@ const MARKS = {
 
 const HELD: Record<Mark, Mark> = { added: "replaced", replaced: "added" };
 
-const VALUE = "text-rt-muted text-[11px]/4 tracking-[-0.025em] tabular-nums";
+const VALUE = "text-rt-muted text-[11px]/4 tabular-nums";
 
 const PROMPT_STATE =
   "flex items-center gap-[5px] transition-[opacity,filter,scale] duration-[140ms] [grid-area:1/1]";
@@ -166,7 +166,7 @@ function Token({ children, mark }: { children: ReactNode; mark: Mark }) {
   return (
     <span
       className={cn(
-        "rounded-rt-tiny px-1.5 py-0.5 text-[11px]/[1.4] tracking-[-0.025em]",
+        "rounded-rt-tiny px-1.5 py-0.5 text-[11px]/[1.4]",
         TOKENS[mark]
       )}
     >
@@ -313,17 +313,17 @@ function CodeCard({ block }: { block: CodeBlock }) {
   return (
     <div className="bg-rt-card shadow-rt-card font-rt rounded-rt-card col-span-full overflow-hidden py-2 text-[12px]/[19px] whitespace-pre">
       {block.lines.map((line) => {
-        const isMarked = line.number === block.focus || line.gutter === "+";
+        const isLit = line.number === block.focus || line.gutter === "+";
         return (
           <div
-            className={cn("flex pr-3.5", isMarked && "bg-rt-accent/8")}
+            className={cn("flex pr-3.5", isLit && "bg-rt-accent/8")}
             data-cursor={line.number === block.focus ? "line" : undefined}
             key={line.number}
           >
             <span
               className={cn(
                 "w-[52px] flex-none pr-5 text-right text-[10px]",
-                isMarked
+                isLit
                   ? "text-rt-accent-ink shadow-[inset_2px_0_0_var(--rt-accent)]"
                   : "text-rt-faint"
               )}
@@ -349,7 +349,7 @@ function TraceStep({ block }: { block: CodeBlock }) {
         {block.title}
       </span>
       <span className="-mr-1.5 flex min-w-0 items-center gap-1">
-        <span className="min-w-0 flex-1 truncate text-left text-[11px]/4 tracking-[-0.025em] [direction:rtl]">
+        <span className="min-w-0 flex-1 truncate text-left text-[11px]/4 [direction:rtl]">
           <bdi dir="ltr">
             <span className="text-rt-faint">{block.dir}</span>
             {block.file}
@@ -384,9 +384,7 @@ export function FakeInspector() {
           <span className="rt-num h-auto min-w-0 p-0 text-[17px]/6 [text-box:none]">
             2
           </span>
-          <span className="text-[17px]/6 font-semibold tracking-[-0.02em]">
-            {"<Text />"}
-          </span>
+          <span className="text-[17px]/6 font-semibold">{"<Text />"}</span>
           <HoldButton />
         </div>
         <DiffCard />

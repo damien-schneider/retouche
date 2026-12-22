@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import { OVERLAY_STORY } from "../story/overlay-story";
 import { PROPERTY_CONCEPTS } from "./property-concepts";
 
-export interface NavGroup {
+interface NavGroup {
   concepts: readonly { id: string; title: string }[];
   Icon: ComponentType;
   id: string;

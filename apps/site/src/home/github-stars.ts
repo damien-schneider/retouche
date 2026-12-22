@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { REPOSITORY } from "../credits";
+import { REPOSITORY } from "../credits.ts";
 
 const githubRepository = z.object({
   stargazers_count: z.number().int().nonnegative(),

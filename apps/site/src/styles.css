@@ -44,13 +44,12 @@
   --font-rt: var(--rt-font);
   --color-rt-bg: var(--rt-bg);
   --color-rt-hover: var(--rt-bg-hover);
+  --color-rt-pressed: var(--rt-bg-pressed);
   --color-rt-card: var(--rt-card);
   --color-rt-border: var(--rt-border);
   --color-rt-text: var(--rt-text);
   --color-rt-muted: var(--rt-text-muted);
   --color-rt-faint: var(--rt-text-faint);
-  --color-rt-primary: var(--rt-primary);
-  --color-rt-primary-text: var(--rt-primary-text);
   --color-rt-accent: var(--rt-accent);
   --color-rt-accent-ink: var(--rt-accent-ink);
   --color-rt-accent-solid: var(--rt-accent-solid);
@@ -125,6 +124,11 @@
 }
 
 @layer components {
+  /* The overlay's own rule. On an ancestor alone, every child would inherit the ancestor's pixels. */
+  :where([data-fake-overlay], [data-fake-overlay] *) {
+    letter-spacing: -0.02em;
+  }
+
   .pin {
     display: inline-block;
     flex: none;

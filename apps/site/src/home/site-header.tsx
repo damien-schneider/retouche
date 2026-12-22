@@ -37,22 +37,27 @@ function useStars(): number | null {
   return stars;
 }
 
+function repositoryLabel(stars: number | null): string {
+  if (stars === null) {
+    return "Retouche on GitHub";
+  }
+  return `Retouche on GitHub, ${stars} ${stars === 1 ? "star" : "stars"}`;
+}
+
 export function SiteCredits() {
   const stars = useStars();
   return (
     <footer className="absolute top-6 right-6 flex flex-col items-end whitespace-nowrap @2xl:right-8">
-      {stars !== null && (
-        <a
-          aria-label={`Retouche on GitHub, ${stars} ${stars === 1 ? "star" : "stars"}`}
-          className={cn(CREDIT_LINK, "tabular-nums")}
-          href={`https://github.com/${REPOSITORY}`}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          <Icon className="mr-1.5 inline size-3.5 align-[-2px]" name="github" />
-          {STAR_COUNT.format(stars)}
-        </a>
-      )}
+      <a
+        aria-label={repositoryLabel(stars)}
+        className={cn(CREDIT_LINK, "tabular-nums")}
+        href={`https://github.com/${REPOSITORY}`}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <Icon className="mr-1.5 inline size-3.5 align-[-2px]" name="github" />
+        {stars === null ? "GitHub" : STAR_COUNT.format(stars)}
+      </a>
       <a
         className={CREDIT_LINK}
         href={AUTHOR.href}
