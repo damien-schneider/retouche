@@ -7,7 +7,7 @@ import type { Voice } from "../../voice";
 import { SESSIONS_NAME } from "../spots/voice-head";
 import { HistoryRow } from "./history-row";
 import { useNow } from "./time-ago";
-import { type SessionHistory, useSessionHistory } from "./use-session-history";
+import { type HistoryState, useSessionHistory } from "./use-session-history";
 
 export const SAVED_SESSIONS_NAME = "Saved sessions";
 export const TRY_AGAIN_NAME = "Try again";
@@ -17,42 +17,42 @@ const OPEN_NOTICES: Record<Exclude<SessionLoad, "found">, string> = {
   missing: "That session’s files are gone, so it was taken off the list.",
 };
 
-function HistoryFailed({ history }: { history: SessionHistory }) {
+function HistoryFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <p className="dt-voice-reason" role="alert">
       <AlertIcon />
       <span>Retouche couldn’t read your saved sessions.</span>
-      <button
-        className="dt-voice-link"
-        onClick={() => {
-          void history.reload();
-        }}
-        type="button"
-      >
+      <button className="dt-voice-link" onClick={onRetry} type="button">
         {TRY_AGAIN_NAME}
       </button>
     </p>
   );
 }
 
+interface HistoryPlace {
+  notice: string | null;
+  open: (id: string) => Promise<void>;
+  // The session on its way, which takes a moment on a remote dev server.
+  opening: string | null;
+  remove: (id: string) => Promise<boolean>;
+  retry: () => void;
+  state: HistoryState;
+}
+
 function HistoryList({
   current,
-  history,
-  onDelete,
-  onOpen,
+  place,
 }: {
   current: VoiceSession | null;
-  history: SessionHistory;
-  onDelete: (id: string) => Promise<boolean>;
-  onOpen: (id: string) => void;
+  place: HistoryPlace;
 }) {
-  const { state } = history;
+  const { state } = place;
   const now = useNow();
   if (state.kind === "loading") {
     return <p className="dt-voice-note">Loading sessions…</p>;
   }
   if (state.kind === "failed") {
-    return <HistoryFailed history={history} />;
+    return <HistoryFailed onRetry={place.retry} />;
   }
   if (state.sessions.length === 0) {
     return <p className="dt-voice-note">No saved sessions yet.</p>;
@@ -64,24 +64,18 @@ function HistoryList({
         <HistoryRow
           entry={entry}
           isCurrent={entry.id === current?.id}
+          isOpening={entry.id === place.opening}
           key={entry.id}
           now={now}
-          onDelete={async () => await onDelete(entry.id)}
+          onDelete={async () => await place.remove(entry.id)}
           onOpen={() => {
-            onOpen(entry.id);
+            void place.open(entry.id);
           }}
           showsPage={showsPage}
         />
       ))}
     </ul>
   );
-}
-
-interface HistoryPlace {
-  history: SessionHistory;
-  notice: string | null;
-  open: (id: string) => Promise<void>;
-  remove: (id: string) => Promise<boolean>;
 }
 
 function useHistoryPlace(options: {
@@ -93,9 +87,16 @@ function useHistoryPlace(options: {
   const { current, onOpened, spot, voice } = options;
   const history = useSessionHistory();
   const [notice, setNotice] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
   const open = async (id: string) => {
+    // Two at once would leave the slower one shown, not the one asked for last.
+    if (opening !== null) {
+      return;
+    }
     setNotice(null);
+    setOpening(id);
     const outcome = await voice.actions.openSession(id);
+    setOpening(null);
     if (outcome === "found") {
       onOpened();
       return;
@@ -105,6 +106,7 @@ function useHistoryPlace(options: {
     // server down it would swap the list for a second error about the same cause.
     if (outcome === "missing") {
       await history.reload();
+      spot.current?.focus();
     }
   };
   const remove = async (id: string) => {
@@ -117,7 +119,11 @@ function useHistoryPlace(options: {
     }
     return isDeleted;
   };
-  return { history, notice, open, remove };
+  const retry = () => {
+    spot.current?.focus();
+    void history.reload();
+  };
+  return { notice, open, opening, remove, retry, state: history.state };
 }
 
 export function HistorySpot({
@@ -139,14 +145,7 @@ export function HistorySpot({
       ref={spot}
       tabIndex={-1}
     >
-      <HistoryList
-        current={current}
-        history={place.history}
-        onDelete={place.remove}
-        onOpen={(id) => {
-          void place.open(id);
-        }}
-      />
+      <HistoryList current={current} place={place} />
       {place.notice !== null && (
         <p className="dt-voice-note" role="status">
           {place.notice}

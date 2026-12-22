@@ -172,7 +172,7 @@ export function harnessRun(
 }
 
 /** Edit mode on the fake agent, and its Stop editing. */
-export interface FakeHarness {
+interface FakeHarness {
   ended: Promise<HarnessEnd>;
   stop: () => void;
 }

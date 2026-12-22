@@ -10,6 +10,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pickOption } from "../../../testing/select-field";
 import {
+  fakeVoice,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
+import {
   AGENT_SELECT_NAME,
   AGENT_NAME as WRITER_NAME,
 } from "../settings/agent/agent-choice";
@@ -22,7 +27,6 @@ import { LANGUAGE_NAME } from "../settings/language-select";
 import { LIVE_NAME, SCREENSHOTS_NAME } from "../settings/writing-options";
 import { KEEPS_NAME } from "../start/voice-start";
 import { VoiceHarness } from "../testing/voice-harness";
-import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import { SESSIONS_NAME } from "./voice-head";
 
 afterEach(cleanup);

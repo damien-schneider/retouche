@@ -211,6 +211,12 @@ describe("hearing speech with the small local model", () => {
   });
 });
 
+async function warmSmall(): Promise<Response> {
+  return await handler(
+    routeRequest("/voice/model", { action: "warm", model: "local-small" })
+  );
+}
+
 describe("warming a local model", () => {
   it("starts it before the first word, and hears through that same process", async () => {
     seedTier(models, "local-small");
@@ -239,6 +245,30 @@ describe("warming a local model", () => {
     });
   });
 
+  it("keeps hearing past five minutes when it was warmed again while it started", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    seedTier(models, "local-small");
+    const opened = streamCall(opening("local-small", spokenPcm("hi")));
+    // The first may reach the engine ahead of the sentence, the second never does.
+    await warmSmall();
+    await warmSmall();
+    const { stream } = await heardFrom(await opened);
+    for (let second = 0; second <= 5 * 60; second += 15) {
+      vi.advanceTimersByTime(15_000);
+      await heardFrom(
+        await streamCall({ action: "append", audio: "", stream })
+      );
+    }
+    const done = await heardFrom(
+      await streamCall({ action: "end", audio: spokenPcm(" there"), stream })
+    );
+    vi.useRealTimers();
+
+    expect(done.text).toBe("hi there");
+  });
+});
+
+describe("warming a local model while another one is wanted", () => {
   it("leaves a sentence being heard by another model to finish", async () => {
     fakeVoxtral();
     seedTier(models, "local-small");
@@ -297,6 +327,18 @@ describe("hearing speech with a Voxtral local model", () => {
     expect(
       args.slice(args.indexOf("--host"), args.indexOf("--host") + 2)
     ).toStrictEqual(["--host", "127.0.0.1"]);
+  });
+});
+
+describe("a Node version without WebSocket", () => {
+  it("is told to update before it downloads a model it can't run", async () => {
+    vi.stubGlobal("WebSocket", null);
+    const refused = await handler(
+      routeRequest("/voice/model", { action: "download", model: "local-large" })
+    );
+
+    await expect(errorFrom(refused)).resolves.toContain("Node 22");
+    expect(existsSync(models)).toBeFalsy();
   });
 });
 

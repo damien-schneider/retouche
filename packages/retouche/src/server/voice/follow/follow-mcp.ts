@@ -18,20 +18,23 @@ import {
 } from "../mcp/mcp-server";
 import { followNext } from "./follow-next";
 
-export interface McpOptions extends McpStdio {
+interface McpOptions extends McpStdio {
   env: RouteEnv;
   project: string;
 }
 
-export const MCP_WAIT_MS = 45_000;
+const MCP_WAIT_MS = 45_000;
 
 function reportedNote(note: string | undefined): string | null {
   return note === undefined || note === "" ? null : note;
 }
 
+/** An agent's line on a card, from its MCP call or the CLI; a blank one is none. */
+export const noteSchema = z.string().trim().optional().transform(reportedNote);
+
 export const reportSchema = z.object({
   id: voiceIdSchema,
-  note: z.string().trim().optional().transform(reportedNote),
+  note: noteSchema,
   outcome: z.enum(FOLLOW_OUTCOMES),
 });
 
@@ -40,7 +43,7 @@ const followArgumentsSchema = z
   .default({});
 
 export const REPORT_PROPERTIES = {
-  id: { description: "The card's id, like f-3.", type: "string" },
+  id: { description: "The card's id, like f-3-1.", type: "string" },
   note: { description: "One line on what you did.", type: "string" },
   outcome: { enum: [...FOLLOW_OUTCOMES] },
 } satisfies Record<string, PropertySchema>;
@@ -53,7 +56,8 @@ const PROMPT_DESCRIPTION =
 
 async function nextFeedback(
   args: McpParams,
-  options: McpOptions
+  options: McpOptions,
+  stop: AbortSignal
 ): Promise<ToolReply> {
   const parsed = followArgumentsSchema.safeParse(args);
   if (!parsed.success) {
@@ -65,6 +69,7 @@ async function nextFeedback(
     project: options.project,
     reply: { kind: "mcp" },
     report: parsed.data.report ?? null,
+    stop,
     waitMs: MCP_WAIT_MS,
     workspace: process.cwd(),
   });
@@ -84,7 +89,7 @@ function followKit(options: McpOptions): McpKit {
     ],
     tools: [
       {
-        call: async (args) => await nextFeedback(args, options),
+        call: async (args, signal) => await nextFeedback(args, options, signal),
         entry: {
           description: TOOL_DESCRIPTION,
           inputSchema: {

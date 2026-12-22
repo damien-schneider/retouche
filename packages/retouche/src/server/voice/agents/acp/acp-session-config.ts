@@ -317,7 +317,7 @@ export function unknownMode(
   return `${name} has no mode "${mode ?? ""}". Modes it offers: ${offered}.`;
 }
 
-export interface SessionPreparation {
+interface SessionPreparation {
   agent: ClientContext;
   choices: AgentChoices;
   job: SessionJob;
@@ -333,7 +333,7 @@ export interface ReadySession {
   settings: AgentSetting[];
 }
 
-export type PreparedSession =
+type PreparedSession =
   | ReadySession
   | { available: string[]; kind: "unknown-mode" };
 

@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { VoiceSession } from "../../../protocol";
 import { failure, type RouteOutcome } from "../../json-response";
 import type { RouteEnv } from "../../options";
-import { NO_FOLDER, readSessionFile } from "../session-store";
+import { NO_FOLDER, readSessionFile, sessionChangedAt } from "../session-store";
 import { projectFolder } from "../user-folders";
 import {
   applyReport,
@@ -30,42 +30,46 @@ const POLL_MS = 1000;
 const REJOIN_MS = 5 * 60_000;
 export const IDLE_LIMIT_MS = 30 * 60_000;
 
-export interface FollowCall {
+interface FollowCall {
   env: RouteEnv;
   now: () => number;
   project: string;
   reply: FollowReply;
   report: FollowReport | null;
+  /** Ends the wait early, as an MCP client that cancels its call does. */
+  stop?: AbortSignal | undefined;
   waitMs: number;
   workspace: string;
 }
 
 /** One wait for the next event of the followed session, shared by `next`, `mcp` and `apply`. */
-export interface EventWait {
+interface EventWait {
   deadline: number;
   folder: string;
   heardAt: number;
   now: () => number;
-  /** Ends the wait early, as Stop in edit mode does. */
-  stop?: AbortSignal;
+  /** Ends the wait early, as Stop in edit mode does: nothing is handed out after it. */
+  stop?: AbortSignal | undefined;
   workspace: string;
 }
 
 /** `session` is the one the event came from, with its shots copied into the workspace. */
-export type Waited =
+type Waited =
   | { event: FollowEvent; kind: "event"; session: VoiceSession }
   | { isRecording: boolean; kind: "idle" };
 
+// A tab closed mid-recording leaves its session open for good, so a session
+// counts as recording only while something still writes it.
 function idleSince(
   follower: Follower | null,
-  isRecording: boolean,
+  changedAt: number | null,
   now: number
 ): number | null {
-  if (isRecording) {
+  if (changedAt !== null && now - changedAt < IDLE_LIMIT_MS) {
     return null;
   }
   const isBack = follower === null || now - follower.seenAt >= REJOIN_MS;
-  return isBack ? now : (follower.idleSince ?? now);
+  return isBack ? now : (follower.idleSince ?? changedAt ?? now);
 }
 
 export async function beat(folder: string, now: number): Promise<Follower> {
@@ -73,9 +77,11 @@ export async function beat(folder: string, now: number): Promise<Follower> {
     readFollower(folder),
     followedSession(folder),
   ]);
+  const changedAt =
+    session === null ? null : await sessionChangedAt(session.folder);
   const next = {
     handedAt: null,
-    idleSince: idleSince(follower, session !== null, now),
+    idleSince: idleSince(follower, changedAt, now),
     isInCall: true,
     seenAt: now,
     session: follower?.session ?? null,
@@ -147,21 +153,23 @@ async function deliver(wait: EventWait): Promise<Waited> {
 }
 
 export async function waitForEvent(wait: EventWait): Promise<Waited> {
+  if (wait.stop?.aborted === true) {
+    return { isRecording: false, kind: "idle" };
+  }
   const now = wait.now();
   const isDue = now - wait.heardAt >= BEAT_MS;
   if (isDue) {
     await beat(wait.folder, now);
   }
   const look = await deliver(wait);
-  const isOver = wait.now() >= wait.deadline || wait.stop?.aborted === true;
-  if (look.kind === "event" || isOver) {
+  if (look.kind === "event" || wait.now() >= wait.deadline) {
     return look;
   }
   await sleep(POLL_MS);
   return await waitForEvent({ ...wait, heardAt: isDue ? now : wait.heardAt });
 }
 
-export async function endCall(folder: string, now: number): Promise<void> {
+async function endCall(folder: string, now: number): Promise<void> {
   const follower = await readFollower(folder);
   if (follower !== null) {
     await writeFollower(folder, { ...follower, isInCall: false, seenAt: now });
@@ -179,6 +187,7 @@ async function nextText(call: FollowCall, folder: string): Promise<string> {
     folder,
     heardAt: now,
     now: call.now,
+    stop: call.stop,
     workspace: call.workspace,
   });
   return waited.kind === "event"

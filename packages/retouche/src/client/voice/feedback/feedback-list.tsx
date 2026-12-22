@@ -1,16 +1,14 @@
-import {
-  type FocusEvent,
-  type ReactElement,
-  useEffect,
-  useEffectEvent,
-  useState,
-} from "react";
+import { type ReactElement, useState } from "react";
 
 import type { EditorId, VoiceSession } from "../../../protocol";
-import { conversationItems } from "../../../voice/review-items";
+import {
+  conversationItems,
+  type ReviewItem,
+} from "../../../voice/review-items";
 import { pendingPassages } from "../../../voice/session-items";
 import { presence } from "../../motion/presence";
 import { claimLostFocus } from "../../shell/focused-element";
+import { useUndoWindow } from "../../shell/undo/use-undo-window";
 import { StrayEdit } from "../edits/edit-turn";
 import type { FollowView, Voice } from "../voice";
 import { FeedbackCard } from "./feedback-card";
@@ -19,7 +17,6 @@ import type { ReviewCopy } from "./use-review-copy";
 export const CONVERSATION_NAME = "Conversation";
 export const DISMISSED_TEXT = "Dismissed";
 export const UNDO_DISMISS_NAME = "Undo";
-export const UNDO_MS = 6000;
 
 interface ConversationProps {
   copier: ReviewCopy;
@@ -27,14 +24,37 @@ interface ConversationProps {
   follow: FollowView;
   tail: ReactElement | null;
   voice: Voice;
+  // The line of the run that wrote the feedback, set where its reading stopped.
+  written: ReactElement | null;
 }
 
-function readIds(voice: Voice): Set<string> {
+// What the running analysis reads, and where the last one stopped: before the first passage no run has read.
+function reading(voice: Voice, items: ReviewItem[]) {
   const { analysis, session } = voice;
-  if (analysis.kind !== "running" || session === null) {
-    return new Set();
-  }
-  return new Set(pendingPassages(session).map(({ id }) => id));
+  const unread = new Set(
+    session ? pendingPassages(session).map(({ id }) => id) : []
+  );
+  const end = items.findIndex(({ id }) => unread.has(id));
+  return {
+    beingRead: analysis.kind === "running" ? unread : new Set<string>(),
+    end: end === -1 ? items.length : end,
+  };
+}
+
+function withWrittenRow(
+  rows: ReactElement[],
+  at: number,
+  written: ReactElement | null
+): ReactElement[] {
+  return written === null
+    ? rows
+    : rows.toSpliced(
+        at,
+        0,
+        <li key="written" ref={presence}>
+          {written}
+        </li>
+      );
 }
 
 // Cards dismissed here keep their place, as a row that can bring them back.
@@ -46,31 +66,6 @@ function withRecent(
   return kept.length === 0
     ? session
     : { ...session, feedback: [...session.feedback, ...kept] };
-}
-
-// The row stays while the pointer or keyboard focus is on it, so reaching for Undo never loses it.
-function useHold() {
-  const [isPointed, setIsPointed] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
-  return {
-    isHeld: isPointed || isFocused,
-    holders: {
-      onBlur: (event: FocusEvent<HTMLElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setIsFocused(false);
-        }
-      },
-      onFocus: (event: FocusEvent<HTMLElement>) => {
-        setIsFocused(event.target.matches(":focus-visible"));
-      },
-      onPointerEnter: () => {
-        setIsPointed(true);
-      },
-      onPointerLeave: () => {
-        setIsPointed(false);
-      },
-    },
-  };
 }
 
 interface Dismissals {
@@ -110,21 +105,11 @@ function DismissedRow({
   dismissals: Dismissals;
   id: string;
 }) {
-  const { holders, isHeld } = useHold();
-  const forget = useEffectEvent(() => {
+  const undoWindow = useUndoWindow(id, () => {
     dismissals.forget(id);
   });
-  useEffect(() => {
-    if (isHeld) {
-      return;
-    }
-    const timer = window.setTimeout(forget, UNDO_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [isHeld]);
   return (
-    <li className="dt-voice-dismissed" ref={presence} {...holders}>
+    <li className="dt-voice-dismissed" ref={presence} {...undoWindow}>
       <span role="status">{DISMISSED_TEXT}</span>
       <button
         className="dt-copy dt-voice-copy"
@@ -145,13 +130,8 @@ function claimToolFocus(card: HTMLElement | null): void {
   claimLostFocus(card?.querySelector(".dt-voice-card-tools button"));
 }
 
-export function Conversation({
-  copier,
-  editor,
-  follow,
-  tail,
-  voice,
-}: ConversationProps) {
+export function Conversation(props: ConversationProps) {
+  const { copier, editor, follow, tail, voice, written } = props;
   const dismissals = useDismissals(voice);
   const { session } = dismissals;
   const dismissed = new Set(session?.dismissed.map(({ id }) => id));
@@ -159,36 +139,37 @@ export function Conversation({
   const cards = items.filter(({ id }) => !dismissed.has(id));
   const showsPage = new Set(items.map(({ page }) => page)).size > 1;
   const undoAsked = new Set(session?.undoAsked);
-  const beingRead = readIds(voice);
+  const { beingRead, end } = reading(voice, items);
+  const rows = items.map((item) =>
+    dismissed.has(item.id) ? (
+      <DismissedRow
+        dismissals={dismissals}
+        id={item.id}
+        key={`${item.id}-dismissed`}
+      />
+    ) : (
+      <li key={item.id} ref={presence}>
+        <FeedbackCard
+          copier={copier}
+          editor={editor}
+          followCard={follow.cards[item.id]}
+          isUndoAsked={undoAsked.has(item.id)}
+          isUnderstanding={beingRead.has(item.id)}
+          item={item}
+          number={cards.indexOf(item) + 1}
+          onDismiss={() => {
+            dismissals.dismiss(item.id);
+          }}
+          ref={item.id === dismissals.restored ? claimToolFocus : null}
+          showsPage={showsPage}
+          voice={voice}
+        />
+      </li>
+    )
+  );
   return (
     <ol aria-label={CONVERSATION_NAME} className="dt-voice-list">
-      {items.map((item) =>
-        dismissed.has(item.id) ? (
-          <DismissedRow
-            dismissals={dismissals}
-            id={item.id}
-            key={`${item.id}-dismissed`}
-          />
-        ) : (
-          <li key={item.id} ref={presence}>
-            <FeedbackCard
-              copier={copier}
-              editor={editor}
-              followCard={follow.cards[item.id]}
-              isUndoAsked={undoAsked.has(item.id)}
-              isUnderstanding={beingRead.has(item.id)}
-              item={item}
-              number={cards.indexOf(item) + 1}
-              onDismiss={() => {
-                dismissals.dismiss(item.id);
-              }}
-              ref={item.id === dismissals.restored ? claimToolFocus : null}
-              showsPage={showsPage}
-              voice={voice}
-            />
-          </li>
-        )
-      )}
+      {withWrittenRow(rows, end, written)}
       <StrayEdit cards={cards} edits={voice.edits} />
       {tail && <li ref={presence}>{tail}</li>}
     </ol>

@@ -13,10 +13,14 @@ import {
   VOICE_MAX_IMAGES,
 } from "../../../../protocol";
 import { openOptions, pickOption } from "../../../testing/select-field";
+import {
+  fakeVoice,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
 import type { VoicePreferences } from "../../voice";
 import { COPY_ALL_NAME } from "../session-actions";
 import { VoiceHarness } from "../testing/voice-harness";
-import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import { AGENT_NAME, AGENT_SELECT_NAME } from "./agent/agent-choice";
 import { SCREENSHOTS_NAME } from "./writing-options";
 

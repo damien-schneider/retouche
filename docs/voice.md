@@ -32,9 +32,11 @@ On the bar, Session turns red, its dot pulsing, and becomes the time, your voice
 
 ## Feedback cards
 
-Each card has its quote, the time you said it, the component and the annotated screenshot, which a click zooms out to the whole screen. Copy a card, open its call site in your editor or dismiss it. A dismissed card leaves a Dismissed row in its place for 6 s, longer while the pointer or keyboard focus is on it, and Undo there brings the card back where it was.
+Each card says what to change, with the time you said it and the annotated screenshot, which a click zooms out to the whole screen. Hovering the outlined element names its component and call site, and a click on the outline opens that call site in your editor. On a touch screen the name always shows. When the element fills the screenshot, or the screenshot doesn't show it, the name and its link sit under the picture instead. A screenshot that doesn't load leaves the name, with Try again. Copy a card or dismiss it. A dismissed card leaves a Dismissed row in its place for 6 s, longer while the pointer or keyboard focus is on it, and Undo there brings the card back where it was.
 
-The panel's title says when the session was recorded, and Sessions beside it lists the others. Under the title, the agent that wrote the cards and when; its arrow opens the model and the tokens it used.
+The panel's title says when the session was recorded, and Sessions beside it lists the others. After the cards, one line names the agent that wrote the cards, when, and the tokens its last run used; hovering or pressing it shows the model and the full count.
+
+What the next run sends, the eye in the head, shows the instructions, the sentences, the elements and the screenshots the writer gets on its next run.
 
 Copy all hands the session over; once your agent has handled some cards, it becomes Copy what's left. Record more is the recorder's button, and Back to start, the arrow in the head, opens the start screen and keeps this session in Sessions.
 
@@ -161,7 +163,7 @@ Voice sessions listen in one of four ways:
 
 - **Browser** uses the browser's speech recognition, in Chrome, Edge or Safari. Chrome sends the audio to Google's speech service. Chromium forks without that service, such as Brave or Dia, aren't offered it.
 - **On this device** uses Chrome's on-device recognition, offered when Chrome can run it for the language, after downloading the language once. The audio stays on the computer.
-- **A local model**, on an Apple Silicon Mac: Local small, medium or large, downloaded once from Listening into your data folder, where its delete button in the Speech to text list deletes it. The dev route runs it and gets the audio as you speak, so the words show while you talk, and the audio stays on the computer.
+- **A local model**, on an Apple Silicon Mac: Local small, medium or large, downloaded once from Listening into your data folder, where its delete button in the Speech to text list deletes it. The dev route runs it and gets the audio as you speak, so the words show while you talk, and the audio stays on the computer. Medium and large need Node 22 or later.
 - **A speech-to-text key**, from the start screen, the environment or the `voice` options, gets one clip per sentence, cut after 1.5 s of silence or at 60 s, through the dev route, which never stores it. A Mistral key gets the same sentences as they are said, streamed through the dev route, so the words show while you talk.
 
 Recognition is primed with the page's own words, up to 60 short headings, buttons, links and labels plus the components you point at, where the browser supports it; they go nowhere else. With Browser or On this device, the microphone itself only drives the level meter.
@@ -182,7 +184,7 @@ The dev route keeps the session, its transcript and screenshots in your user dat
 | Linux   | `$XDG_DATA_HOME/retouche/` or `~/.local/share/retouche/` |
 | Windows | `%LOCALAPPDATA%\retouche\`                               |
 
-There is one folder per project (its folder name and a short hash of its path) and one per session inside it, readable by you only. `XDG_DATA_HOME`, when set, wins on every system. Sessions are kept until you delete them from Sessions; sessions saved by earlier versions in `node_modules/.cache/retouche/voice/` are not moved.
+There is one folder per project (its folder name and a short hash of its path) and one per session inside it, readable by you only. `XDG_DATA_HOME`, when set to an absolute path, wins on every system. Sessions are kept until you delete them from Sessions; sessions saved by earlier versions in `node_modules/.cache/retouche/voice/` are not moved.
 
 ### The agent run
 
@@ -205,4 +207,4 @@ Edit mode is the one run that edits. The dev route starts `retouche apply` in th
 
 Copying a card saves the annotated screenshot it shows in the session's folder, one file per card and moment, so a path you copied keeps showing that moment after a run points the card elsewhere. When the figure can't be drawn or saved, the copy names the plain screenshot, and a card that points at nothing names none.
 
-A reload in the same tab picks the recording up where it was; after more than 20 s away, the panel offers to continue it.
+A reload in the same tab picks the recording up where it was, with the words the dev server had not saved yet, so a dev server restart loses none of them; screenshots it had not saved are lost. After more than 20 s away, or in a duplicated tab, the panel offers to continue it instead.

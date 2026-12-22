@@ -19,7 +19,7 @@ import {
 import type { RouteEnv } from "../../options";
 import { readJson } from "../../request-body";
 import type { AgentRegistry } from "../agents/agent-registry";
-import { retoucheCli } from "../follow/follow-route";
+import { cliCommand, retoucheCli } from "../follow/follow-route";
 import { NO_FOLDER } from "../session-store";
 import { projectFolder, projectId } from "../user-folders";
 import type { EndpointRoutes } from "../voice-routes";
@@ -35,7 +35,7 @@ import {
   writeRun,
 } from "./apply-files";
 
-export interface ApplyContext {
+interface ApplyContext {
   agents: AgentRegistry;
   env: RouteEnv;
   isEnabled: boolean;
@@ -53,7 +53,9 @@ const NOT_RUNNING = "Edit mode is not running.";
 // The harness takes its lock and starts its log well within this, unless it failed.
 const START_WAIT_MS = 10_000;
 
-const NOT_STARTED = `Edit mode did not start within ${START_WAIT_MS / 1000} seconds.`;
+function notStarted(cli: string, project: string): string {
+  return `Edit mode did not start within ${START_WAIT_MS / 1000} seconds. To see why, run: ${cliCommand(cli)} apply --project ${project}`;
+}
 
 async function applyStatus(
   context: ApplyContext,
@@ -72,42 +74,73 @@ function spawnHarness(context: ApplyContext, cli: string): void {
   const child = spawn(
     process.execPath,
     [cli, "apply", "--project", projectId(root)],
-    { cwd: root, detached: true, env: context.spawnEnv, stdio: "ignore" }
+    {
+      cwd: root,
+      detached: true,
+      env: context.spawnEnv,
+      stdio: "ignore",
+      // Detached opens a console window on Windows otherwise.
+      windowsHide: true,
+    }
   );
   // The harness reports through apply.jsonl; a failed spawn just never starts one.
   child.on("error", () => {});
   child.unref();
 }
 
-async function hasStartedSince(
+type Started = "running" | "timed-out" | { failed: string };
+
+// A run that ended by now, as when the agent's command fails at once, is a failed start.
+async function startedSince(
   folder: string,
   since: number
-): Promise<boolean> {
-  const lock = await readLock(folder);
-  if (lock === null || lock.startedAt < since || !isLive(lock, Date.now())) {
-    return false;
+): Promise<Started | null> {
+  const lines = await readLog(folder);
+  const [first] = lines;
+  if (first?.kind !== "started" || first.at < since) {
+    return null;
   }
-  const [first] = await readLog(folder);
-  return first?.kind === "started" && first.at === lock.startedAt;
+  const exit = lines.find((line) => line.kind === "exited");
+  return exit === undefined ? "running" : { failed: exit.reason };
 }
 
 // Answers once the new run's log starts, so the page streams that run from line 0.
-async function awaitStart(folder: string, since: number): Promise<boolean> {
-  const { promise, resolve } = deferred<boolean>();
+async function awaitStart(folder: string, since: number): Promise<Started> {
+  const { promise, resolve } = deferred<Started>();
   const check = async (): Promise<void> => {
-    if (await hasStartedSince(folder, since)) {
-      resolve(true);
+    const started = await startedSince(folder, since);
+    if (started !== null) {
+      resolve(started);
     }
   };
   const unwatch = watchLog(folder, () => {
     void check();
   });
-  const timer = setTimeout(resolve, START_WAIT_MS, false);
+  const timer = setTimeout(resolve, START_WAIT_MS, "timed-out");
   await check();
-  const hasStarted = await promise;
+  const started = await promise;
   clearTimeout(timer);
   unwatch();
-  return hasStarted;
+  return started;
+}
+
+async function launchHarness(
+  context: ApplyContext,
+  folder: string,
+  cli: string
+): Promise<RouteOutcome<null>> {
+  const askedAt = Date.now();
+  spawnHarness(context, cli);
+  const started = await awaitStart(folder, askedAt);
+  if (started === "running") {
+    return { ok: true, value: null };
+  }
+  return failure(
+    started === "timed-out"
+      ? notStarted(cli, projectId(context.root))
+      : started.failed,
+    500
+  );
 }
 
 async function startApply(
@@ -151,11 +184,7 @@ async function startApply(
     session: start.session,
     workspace: context.root,
   });
-  const askedAt = Date.now();
-  spawnHarness(context, cli);
-  return (await awaitStart(folder, askedAt))
-    ? { ok: true, value: null }
-    : failure(NOT_STARTED, 500);
+  return await launchHarness(context, folder, cli);
 }
 
 async function controlApply(
@@ -182,7 +211,7 @@ async function controlApply(
 }
 
 /** Starts, steers and stops edit mode. Writes only to the project's data folder, never the repo. */
-export async function postApply(
+async function postApply(
   context: ApplyContext,
   request: Request
 ): Promise<RouteOutcome<ApplyStatus>> {
@@ -208,6 +237,23 @@ export async function postApply(
 
 function isExit(line: ApplyLine): boolean {
   return line.kind === "exited";
+}
+
+// One read takes every line written before it, so a burst of calls queues only one more.
+function coalesced(read: () => Promise<void>): () => void {
+  let reading = Promise.resolve();
+  let isQueued = false;
+  const readAfter = async (previous: Promise<void>): Promise<void> => {
+    await previous;
+    isQueued = false;
+    await read();
+  };
+  return () => {
+    if (!isQueued) {
+      isQueued = true;
+      reading = readAfter(reading);
+    }
+  };
 }
 
 /**
@@ -236,7 +282,7 @@ function logStream(
           controller.close();
         }
       };
-      const pump = async (): Promise<void> => {
+      const pump = coalesced(async () => {
         const lines = await readLog(folder);
         const fresh = lines.slice(sent > lines.length ? 0 : sent);
         sent = lines.length;
@@ -246,22 +292,16 @@ function logStream(
         if (fresh.some(isExit)) {
           close();
         }
-      };
-      const pumpAfter = async (previous: Promise<void>): Promise<void> => {
-        await previous;
-        await pump();
-      };
-      let reading = pump();
-      unwatch = watchLog(folder, () => {
-        reading = pumpAfter(reading);
       });
+      pump();
+      unwatch = watchLog(folder, pump);
       signal.addEventListener("abort", close, { once: true });
     },
   });
   return linesResponse(body);
 }
 
-export async function getApply(
+async function getApply(
   context: ApplyContext,
   request: Request
 ): Promise<Response> {

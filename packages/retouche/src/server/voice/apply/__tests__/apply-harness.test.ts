@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
@@ -10,7 +11,7 @@ import {
   type PermissionOption,
   type RequestPermissionOutcome,
 } from "@agentclientprotocol/sdk";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { REPORT_TOOL } from "../../../../voice/follow-prompt";
 import {
@@ -18,10 +19,11 @@ import {
   writeSession,
 } from "../../follow/__tests__/follow-fixture";
 import type { FollowReport } from "../../follow/follow-feed";
-import { readFollow, readFollower } from "../../follow/follow-files";
+import { BEAT_MS, readFollow, readFollower } from "../../follow/follow-files";
 import { serveReport } from "../apply-cli";
 import {
   askStop,
+  beatLock,
   readLock,
   readLog,
   writeAnswer,
@@ -43,6 +45,10 @@ import {
   RUN,
   sandbox,
 } from "./apply-fixture";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
@@ -90,6 +96,50 @@ async function reportedRun(name: string) {
   run.stop();
   return { ended: await run.ended, fake, folder };
 }
+
+describe("edit mode when something breaks", () => {
+  it("never leaves a card at working when the agent's turn fails", async () => {
+    const folder = project("failing");
+    const fake = fakeAgent(folder, async () => {
+      await cardOf(folder, "f-1");
+      throw new Error("model overloaded");
+    });
+    const run = harness(folder, fake);
+
+    await expect(run.ended).resolves.toMatchObject({ end: "failed" });
+    await expect(cardOf(folder, "f-1")).resolves.toMatchObject({
+      state: "skipped",
+    });
+  });
+
+  it("stops without touching the log once another run took its place", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const folder = project("replaced");
+    const run = harness(
+      folder,
+      fakeAgent(folder, async ({ cancelled }) => {
+        await cancelled;
+        return "cancelled";
+      })
+    );
+    await logged(folder, "turn");
+    const before = await readLog(folder);
+    const now = Date.now();
+    const other = {
+      agent: "Other",
+      beatAt: now,
+      pid: process.ppid,
+      startedAt: now,
+    };
+    await rm(join(folder, "apply-lock.json"));
+    await beatLock(folder, other);
+    vi.advanceTimersByTime(BEAT_MS);
+
+    await expect(run.ended).resolves.toMatchObject({ kind: "ended" });
+    await expect(readLock(folder)).resolves.toStrictEqual(other);
+    await expect(readLog(folder)).resolves.toStrictEqual(before);
+  });
+});
 
 describe("edit mode handing cards to a coding agent", () => {
   it("prompts the agent once per card, in the repo, with the report tool", async () => {

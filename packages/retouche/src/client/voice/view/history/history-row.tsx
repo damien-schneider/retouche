@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { VoiceSessionSummary } from "../../../../protocol";
 import { AlertIcon, TrashIcon } from "../../../shell/icons";
@@ -26,10 +26,23 @@ function factsOf(
     .join(" · ");
 }
 
+function DeleteFailed() {
+  return (
+    <span className="dt-voice-reason" role="alert">
+      <AlertIcon />
+      <span>Retouche couldn’t delete this session. Try again.</span>
+    </span>
+  );
+}
+
 function DeleteControl({ onDelete }: { onDelete: () => Promise<boolean> }) {
   const [step, setStep] = useState<DeleteStep>("idle");
+  const deleteRef = useRef<HTMLButtonElement>(null);
   const isAsking = step !== "idle";
   const discard = async () => {
+    if (step === "deleting") {
+      return;
+    }
     setStep("deleting");
     setStep((await onDelete()) ? "idle" : "failed");
   };
@@ -47,28 +60,26 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<boolean> }) {
                 setStep("confirming");
               }
         }
+        ref={deleteRef}
         title={isAsking ? undefined : DELETE_SESSION_NAME}
         type="button"
       >
         {isAsking ? <span>{CONFIRM_DELETE_NAME}</span> : <TrashIcon />}
       </button>
-      {isAsking && (
+      {/* Once the delete is on its way, there is nothing left to keep. */}
+      {isAsking && step !== "deleting" && (
         <button
           className="dt-btn"
           onClick={() => {
             setStep("idle");
+            deleteRef.current?.focus();
           }}
           type="button"
         >
           <span>{KEEP_NAME}</span>
         </button>
       )}
-      {step === "failed" && (
-        <span className="dt-voice-reason" role="alert">
-          <AlertIcon />
-          <span>Retouche couldn’t delete this session. Try again.</span>
-        </span>
-      )}
+      {step === "failed" && <DeleteFailed />}
     </span>
   );
 }
@@ -76,6 +87,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<boolean> }) {
 export function HistoryRow({
   entry,
   isCurrent,
+  isOpening,
   now,
   onDelete,
   onOpen,
@@ -83,6 +95,7 @@ export function HistoryRow({
 }: {
   entry: VoiceSessionSummary;
   isCurrent: boolean;
+  isOpening: boolean;
   now: number;
   onDelete: () => Promise<boolean>;
   onOpen: () => void;
@@ -103,7 +116,12 @@ export function HistoryRow({
       {isCurrent ? (
         <div className="dt-voice-past-main">{body}</div>
       ) : (
-        <button className="dt-voice-past-main" onClick={onOpen} type="button">
+        <button
+          aria-busy={isOpening}
+          className="dt-voice-past-main"
+          onClick={onOpen}
+          type="button"
+        >
           {body}
         </button>
       )}

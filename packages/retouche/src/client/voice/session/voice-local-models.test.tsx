@@ -90,6 +90,23 @@ describe("a local model that fails to download", () => {
     expect(voice().preferences.hearing).toBe("browser");
   });
 
+  it("says the download stopped when the dev server goes away halfway", async () => {
+    const model = await showWithModels([localModel("local-small")]);
+    await press(() => {
+      voice().actions.downloadModel("local-small");
+    });
+    model.say({ kind: "progress", received: 120, total: 480 });
+    await wait(20);
+    model.hangUp();
+    await wait(20);
+
+    expect(voice().downloads.get("local-small")).toStrictEqual({
+      error: "The download stopped before the end: try again.",
+      kind: "failed",
+    });
+    expect(voice().preferences.hearing).toBe("browser");
+  });
+
   it("says why the dev server refused to download it", async () => {
     const model = await showWithModels([localModel("local-small")]);
     model.refuseWith("Another model is downloading: wait for it to finish.");

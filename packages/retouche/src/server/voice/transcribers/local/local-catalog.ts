@@ -22,9 +22,9 @@ export interface LocalTier {
 }
 
 export const SHERPA_RUNTIME = "sherpa-node";
-export const NEMOTRON_FOLDER = "nemotron-3.5-160ms";
+const NEMOTRON_FOLDER = "nemotron-3.5-160ms";
 export const LLAMA_FOLDER = "llama-b13002";
-export const VOXTRAL_FOLDER = "voxtral";
+const VOXTRAL_FOLDER = "voxtral";
 export const VOXTRAL_AUDIO = join(VOXTRAL_FOLDER, "mmproj-Q8_0.gguf");
 const VOXTRAL_Q2 = join(VOXTRAL_FOLDER, "Q2_K.gguf");
 const VOXTRAL_Q4 = join(VOXTRAL_FOLDER, "Q4_K_M.gguf");

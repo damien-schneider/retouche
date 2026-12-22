@@ -1,6 +1,9 @@
 export const RUN_STYLES = `
 .dt-voice-run-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; margin: 0; font-variant-numeric: tabular-nums; }
-.dt-voice-run-facts > :is(span, time) + :is(span, time)::before { content: "·"; margin-inline-end: 6px; color: var(--rt-text-faint); }
+.dt-voice-run-facts > :is(span, time) + :is(span, time):not(.dt-voice-run-tokens)::before { content: "·"; margin-inline-end: 6px; color: var(--rt-text-faint); }
+/* The usage icon parts the count from the agent's name, so it takes no dot. */
+.dt-voice-run-tokens { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 2px; }
+.dt-voice-run-facts > .dt-voice-run-tokens svg { width: 12px; height: 12px; }
 .dt-voice-run { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; color: var(--rt-text-muted); font-size: 12px; line-height: 16px; }
 .dt-voice-run-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0; }
 .dt-voice-run-status { color: var(--rt-text-muted); font-size: 13px; font-weight: 500; animation: dt-voice-word 260ms var(--rt-ease) backwards; }

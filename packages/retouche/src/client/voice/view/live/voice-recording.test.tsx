@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fakeVoice } from "../voice-fixture";
+import { fakeVoice } from "../../testing/voice-fixture";
 import { VoiceRecording } from "./voice-recording";
 
 afterEach(cleanup);

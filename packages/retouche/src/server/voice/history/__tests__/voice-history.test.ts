@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
@@ -101,6 +101,30 @@ function projectFolderOf(folder: string): string {
 }
 
 describe("where sessions are kept", () => {
+  it("ignores a relative XDG_DATA_HOME, which would keep them in the project", async () => {
+    const home = join(sandbox, "home");
+    const handler = createRouteHandler(
+      { root: join(sandbox, "relative") },
+      { HOME: home, XDG_DATA_HOME: "data" }
+    );
+    const { folder } = await createSession(handler);
+
+    expect(folder.startsWith(home)).toBeTruthy();
+  });
+
+  it("still lists them when an empty one can't be cleared", async () => {
+    const handler = projectHandler("read-only");
+    const { folder, id } = await createSession(handler);
+    await end(handler, id);
+    chmodSync(folder, 0o555);
+    const listed = await history(handler);
+    chmodSync(folder, 0o755);
+
+    expect(listed.sessions).toStrictEqual([]);
+  });
+});
+
+describe("each project's sessions", () => {
   it("keeps each project's sessions in its own folder of the user's data folder, outside the project", async () => {
     const shop = await createSession(projectHandler("shop"));
     const blog = await createSession(projectHandler("blog"));

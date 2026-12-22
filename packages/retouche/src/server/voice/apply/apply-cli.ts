@@ -1,11 +1,10 @@
-import { parseArgs } from "node:util";
-
 import { z } from "zod";
 
 import { voiceIdSchema } from "../../../protocol";
 import { REPORT_TOOL } from "../../../voice/follow-prompt";
 import type { RouteEnv } from "../../options";
 import { startAgentProcess } from "../agents/acp/acp-process";
+import { cliOptions } from "../follow/follow-cli";
 import { REPORT_PROPERTIES, reportSchema } from "../follow/follow-mcp";
 import { recordReport } from "../follow/follow-next";
 import {
@@ -36,19 +35,6 @@ const REPORT_DESCRIPTION =
 function fail(message: string): number {
   process.stderr.write(`${message}\n\n${APPLY_USAGE}`);
   return 1;
-}
-
-function projectArg(args: string[]): string | null {
-  try {
-    const { values } = parseArgs({
-      args,
-      options: { project: { type: "string" } },
-    });
-    const project = voiceIdSchema.safeParse(values.project);
-    return project.success ? project.data : null;
-  } catch {
-    return null;
-  }
 }
 
 async function report(folder: string, args: McpParams): Promise<ToolReply> {
@@ -88,9 +74,13 @@ interface Target {
 }
 
 function targetOf(env: RouteEnv, args: string[]): Target | null {
-  const project = projectArg(args);
-  const folder = project === null ? null : projectFolder(env, project);
-  return project === null || folder === null ? null : { folder, project };
+  const options = cliOptions(args, z.object({ project: voiceIdSchema }));
+  if (!options.ok) {
+    return null;
+  }
+  const { project } = options.value;
+  const folder = projectFolder(env, project);
+  return folder === null ? null : { folder, project };
 }
 
 const NO_FOLDER =

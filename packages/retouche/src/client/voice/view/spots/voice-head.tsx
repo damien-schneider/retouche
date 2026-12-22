@@ -20,7 +20,7 @@ function hasSaid(voice: Voice): boolean {
   return voice.session !== null && voice.session.passages.length > 0;
 }
 
-export function VoiceTitle({ spot, voice }: { spot: VoiceSpot; voice: Voice }) {
+function VoiceTitle({ spot, voice }: { spot: VoiceSpot; voice: Voice }) {
   if (spot === "history") {
     return SESSIONS_NAME;
   }
@@ -40,7 +40,7 @@ function SessionDay({ at }: { at: number }) {
   );
 }
 
-export function VoiceHeadTools({
+function VoiceHeadTools({
   onSpot,
   spot,
   voice,
@@ -53,18 +53,24 @@ export function VoiceHeadTools({
     return null;
   }
   const { phase } = voice;
+  // The start screen spells Sessions out; inside a session the icon stands alone beside the date.
+  const isNamed = !hasSaid(voice);
   return (
     <span className="dt-crumb-tools">
       {!PHASE_TRAITS[phase].isUnderway && (
         <button
-          className="dt-voice-picker"
+          aria-label={SESSIONS_NAME}
+          className={isNamed ? "dt-voice-picker" : "icon-btn"}
           onClick={() => {
             onSpot("history");
           }}
+          title={SESSIONS_NAME}
           type="button"
         >
           <HistoryIcon />
-          <span className="dt-voice-picker-label">{SESSIONS_NAME}</span>
+          {isNamed && (
+            <span className="dt-voice-picker-label">{SESSIONS_NAME}</span>
+          )}
         </button>
       )}
       {hasNextRun(voice) && (
@@ -107,6 +113,7 @@ export function voiceCrumb(options: {
         : { name: BACK_TO_SESSION_NAME, onBack },
     isError: false,
     stepper: null,
+    tab: "session",
     title: <VoiceTitle spot={spot} voice={voice} />,
     tools: <VoiceHeadTools onSpot={onSpot} spot={spot} voice={voice} />,
   };

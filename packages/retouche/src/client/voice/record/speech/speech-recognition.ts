@@ -32,7 +32,7 @@ interface DeviceOptions {
   quality: "dictation";
 }
 
-export interface HeardResult {
+interface HeardResult {
   isFinal: boolean;
   text: string;
 }

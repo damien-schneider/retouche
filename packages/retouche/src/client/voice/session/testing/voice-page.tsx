@@ -32,7 +32,7 @@ function VoiceProbe({ first }: { first: DevRouteState }) {
   useEffect(() => {
     showSessionView = setIsShown;
   }, []);
-  const voice = useVoice({
+  const current = useVoice({
     components: ["PlanCard"],
     isOffered: true,
     isShown,
@@ -54,7 +54,7 @@ function VoiceProbe({ first }: { first: DevRouteState }) {
     };
   }, []);
   useEffect(() => {
-    shown = voice;
+    shown = current;
   });
   return null;
 }
@@ -96,6 +96,7 @@ export function readyRoute(
       catalog,
       editor: "vscode",
       follow: null,
+      isListing: false,
       marker: STATUS_MARKER,
       transcribers,
       version: RETOUCHE_VERSION,

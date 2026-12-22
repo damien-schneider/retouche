@@ -15,6 +15,28 @@ import {
 } from "./passage-queue";
 
 const TRANSCRIBING = "…";
+const RETRY_DELAYS_MS = [500, 1500, 4000];
+
+// A restarting dev server refuses connections for a moment, and the clip is the only
+// copy of what was said. `fetch` throws a TypeError for a refused connection alone.
+async function throughRestart<Answer>(
+  ask: () => Promise<Answer>,
+  signal: AbortSignal
+): Promise<Answer> {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (signal.aborted || !(error instanceof TypeError)) {
+        throw error;
+      }
+    }
+    const pause = Promise.withResolvers<null>();
+    window.setTimeout(pause.resolve, delay, null);
+    await pause.promise;
+  }
+  return await ask();
+}
 
 // The transcriber detects the spoken language itself, so a clip carries none.
 async function transcribe(
@@ -26,12 +48,16 @@ async function transcribe(
   if (audio === null) {
     throw new Error("The clip could not be read.");
   }
-  const { text, wordOffsetMs = [] } = await callDevRoute({
-    body: { audio, transcriber },
-    endpoint: ENDPOINTS.voiceTranscript,
-    schema: voiceTranscriptSchema,
-    signal,
-  });
+  const { text, wordOffsetMs = [] } = await throughRestart(
+    async () =>
+      await callDevRoute({
+        body: { audio, transcriber },
+        endpoint: ENDPOINTS.voiceTranscript,
+        schema: voiceTranscriptSchema,
+        signal,
+      }),
+    signal
+  );
   return {
     text,
     wordsAt: wordOffsetMs.map((offset) => clip.recordedAt + offset),
@@ -82,6 +108,10 @@ export class TranscriberSource implements SpeechSource {
     this.#aborter = new AbortController();
     this.#queue.clear();
     this.#showState();
+  }
+
+  get isTranscribing(): boolean {
+    return this.#queue.isWaiting;
   }
 
   async settled(): Promise<void> {

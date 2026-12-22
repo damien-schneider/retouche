@@ -13,7 +13,7 @@ export interface EndpointKey {
   value: string;
 }
 
-export interface EndpointRequest<T> {
+interface EndpointRequest<T> {
   answer: z.ZodType<T>;
   body: FormData | string;
   config: EndpointConfig;
@@ -22,9 +22,7 @@ export interface EndpointRequest<T> {
   signal: AbortSignal;
 }
 
-export type EndpointReply<T> =
-  | { body: T; ok: true }
-  | { error: string; ok: false };
+type EndpointReply<T> = { body: T; ok: true } | { error: string; ok: false };
 
 const TRAILING_SLASHES = /\/+$/;
 
@@ -136,6 +134,14 @@ async function send<T>(
     : { body: answer, ok: true };
 }
 
+// Node keeps the code on the cause, Bun on the error itself. Never the message:
+// it can quote the headers, and the key is in them.
+const codeSchema = z.object({ code: z.string() });
+const networkCodeSchema = z.union([
+  z.object({ cause: codeSchema }).transform(({ cause }) => cause.code),
+  codeSchema.transform(({ code }) => code),
+]);
+
 export async function callEndpoint<T>(
   request: EndpointRequest<T>
 ): Promise<EndpointReply<T>> {
@@ -152,10 +158,12 @@ export async function callEndpoint<T>(
     if (!signal.aborted && !timeout.signal.aborted) {
       return reply;
     }
-  } catch {
+  } catch (error) {
     if (!signal.aborted && !timeout.signal.aborted) {
+      const code = networkCodeSchema.safeParse(error);
+      const detail = code.success ? ` (${code.data})` : "";
       return {
-        error: `${config.name} could not reach ${config.baseUrl}.`,
+        error: `${config.name} could not reach ${config.baseUrl}${detail}.`,
         ok: false,
       };
     }

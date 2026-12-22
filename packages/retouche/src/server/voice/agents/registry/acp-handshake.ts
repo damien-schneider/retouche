@@ -1,12 +1,11 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { stat } from "node:fs/promises";
 
 import { deferred } from "../../../deferred";
 import type { RouteEnv } from "../../../options";
 import { cardSetup } from "../acp/acp-permission";
 import { type AcpLaunch, startAgentProcess } from "../acp/acp-process";
 import { initializeAgent } from "../acp/acp-turn";
+import { inTempFolder } from "../launch/temp-folder";
 
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 
@@ -25,9 +24,9 @@ async function binaryKey(command: string): Promise<string | null> {
 // Null when the agent took too long: a slow start says nothing about ACP.
 async function handshake(
   launch: AcpLaunch,
-  env: RouteEnv
+  env: RouteEnv,
+  workdir: string
 ): Promise<boolean | null> {
-  const workdir = await mkdtemp(join(tmpdir(), "retouche-handshake-"));
   const agentProcess = startAgentProcess(launch, { env, workdir });
   const setup = cardSetup(workdir);
   const connection = setup.connect(agentProcess.stream);
@@ -47,8 +46,33 @@ async function handshake(
     clearTimeout(timer);
     connection.close();
     await agentProcess.stop();
-    await rm(workdir, { force: true, recursive: true });
   }
+}
+
+// A computer with no room for a temp folder says nothing about ACP either, and
+// must still list its agents: starting a run is what reports it.
+async function askAcp(
+  launch: AcpLaunch,
+  env: RouteEnv
+): Promise<boolean | null> {
+  try {
+    return await inTempFolder(
+      "retouche-handshake-",
+      async (workdir) => await handshake(launch, env, workdir)
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** The answer already in, without asking or waiting. */
+export async function answeredAcp({ command }: AcpLaunch): Promise<boolean> {
+  const key = await binaryKey(command);
+  const kept = key === null ? undefined : answers.get(key);
+  if (kept === undefined) {
+    return false;
+  }
+  return (await Promise.race([kept, Promise.resolve(null)])) === true;
 }
 
 export async function speaksAcp(
@@ -63,7 +87,7 @@ export async function speaksAcp(
   if (kept !== undefined) {
     return (await kept) === true;
   }
-  const asked = handshake(launch, env);
+  const asked = askAcp(launch, env);
   answers.set(key, asked);
   const answer = await asked;
   if (answer === null) {

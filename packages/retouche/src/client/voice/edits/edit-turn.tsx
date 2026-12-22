@@ -9,7 +9,7 @@ export type LiveRun = Extract<EditRun, { kind: "live" }>;
 
 export const STOP_EDITING_NAME = "Stop editing";
 
-export interface LiveTurn {
+interface LiveTurn {
   run: LiveRun;
   turn: EditTurn;
 }
@@ -50,8 +50,11 @@ export function StopButton({ edits, run }: { edits: Edits; run: LiveRun }) {
     <button
       aria-busy={run.isStopping}
       className="dt-copy dt-voice-copy"
-      disabled={run.isStopping}
-      onClick={edits.stop}
+      onClick={() => {
+        if (!run.isStopping) {
+          edits.stop();
+        }
+      }}
       type="button"
     >
       <BusyFaces
@@ -82,20 +85,24 @@ function ApprovalAsk({
   const titleId = useId();
   const [isSent, setIsSent] = useState(false);
   const answer = async (optionId: string) => {
+    if (isSent) {
+      return;
+    }
     setIsSent(true);
     setIsSent(await edits.answer(approval.id, optionId));
   };
   return (
     <div aria-labelledby={titleId} className="dt-voice-edit-ask" role="group">
-      <p id={titleId}>
+      {/* The agent waits for this answer, so it is said at once, wherever the focus is. */}
+      <p id={titleId} role="alert">
         {agent} asks: {approval.title}
       </p>
       <div className="dt-voice-edit-options">
         {approval.options.map(({ id, kind, name }) => (
           <button
+            aria-disabled={isSent}
             className="dt-copy dt-voice-copy"
             data-variant={kind === "allow_once" ? "primary" : undefined}
-            disabled={isSent}
             key={id}
             onClick={() => {
               void answer(id);

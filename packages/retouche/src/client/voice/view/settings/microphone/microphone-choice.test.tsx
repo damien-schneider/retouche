@@ -16,9 +16,9 @@ import {
   openMicrophones,
   plugMicrophones,
 } from "../../../session/testing/voice-browser";
+import { fakeVoice } from "../../../testing/voice-fixture";
 import type { Voice } from "../../../voice";
 import { VoiceHarness } from "../../testing/voice-harness";
-import { fakeVoice } from "../../voice-fixture";
 import { LISTENING_GROUP_NAME } from "../hearing-choice";
 import { MICROPHONE_NAME, TEST_MICROPHONE_NAME } from "./microphone-choice";
 

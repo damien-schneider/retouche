@@ -16,12 +16,18 @@ const KEY_CHECK_MS = 10_000;
 
 const REFUSED = new Set([401, 403]);
 
+// Anything else can't be sent in a header, and would read as a failed connection.
+const SENDABLE = /^[\u{21}-\u{7E}]+$/u;
+
 async function keyRefusal(
   provider: TranscriberProvider,
   key: string,
   signal: AbortSignal
 ): Promise<string | null> {
   const { baseUrl, name } = presetConfig(provider);
+  if (!SENDABLE.test(key)) {
+    return "This key holds a space or a character no key has: copy it again.";
+  }
   try {
     const response = await fetch(`${baseUrl}/models`, {
       headers: { authorization: `Bearer ${key}` },

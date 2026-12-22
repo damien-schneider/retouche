@@ -32,7 +32,7 @@ export function BarCaption({ feed }: { feed: VoiceFeed }) {
   const tail = useLive(feed, (live) => heardWords(live).slice(-BAR_TAIL));
   const isInstalling = useLive(feed, (live) => live.isInstalling);
   const isHeld = useHeldSpace(true);
-  if (tail) {
+  if (tail !== "") {
     return (
       <span aria-hidden="true" className="dt-voice-ticker">
         <span>{tail}</span>

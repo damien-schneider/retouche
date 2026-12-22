@@ -22,7 +22,7 @@ import {
 } from "./analysis-output";
 import { ANALYSIS_SYSTEM, buildMaterial } from "./analysis-prompt";
 
-export interface AnalyzerContext {
+interface AnalyzerContext {
   agents: AgentRegistry;
   env: RouteEnv;
   store: SessionStore;

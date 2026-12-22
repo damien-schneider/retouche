@@ -122,8 +122,8 @@ export function attachFigure(
     ok: true,
     value: {
       ...session,
-      feedback: session.feedback.map((item) =>
-        item.id === figure.feedbackId ? { ...item, figure: figure.path } : item
+      feedback: session.feedback.map((each) =>
+        each === item ? { ...item, figure: figure.path } : each
       ),
     },
   };

@@ -2,6 +2,7 @@ import "../../../instrument";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { elementLabel } from "../../../protocol";
 import { passageRuns } from "../../../voice/spoken-timeline";
 import { timeClipWords } from "./testing/fake-media-recorder";
 import {
@@ -82,7 +83,7 @@ function pointedWhileSaying(words: string): string | null {
     text.includes(words)
   );
   const moment = session.moments.find(({ id }) => id === run?.momentId);
-  return moment?.element.text ?? null;
+  return moment ? elementLabel(moment.element) : null;
 }
 
 function elementsTiedToEachPart() {

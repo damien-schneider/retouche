@@ -20,6 +20,8 @@ export type CaptureProblem =
   | "audio-failed"
   | "interrupted"
   | "mic-denied"
+  | "mic-busy"
+  | "mic-insecure"
   | "mic-missing"
   | "speech-download"
   | "speech-failed"
@@ -44,7 +46,7 @@ export type Capture =
 
 export type RecorderPhase = (typeof RECORDER_PHASES)[number];
 
-export interface PhaseTraits {
+interface PhaseTraits {
   isHearing: boolean;
   isUnderway: boolean;
 }

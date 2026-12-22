@@ -17,6 +17,7 @@ import type { VoiceServer } from "./voice-server";
 type ListedLocal = Extract<ListedTranscriber, { source: "local" }>;
 
 export interface ModelServer {
+  hangUp: () => void;
   received: VoiceModelRequest[];
   refuseWith: (error: string) => void;
   say: (line: VoiceModelLine) => void;
@@ -69,6 +70,14 @@ interface ModelRoute extends ModelServer {
 function modelRoute(server: VoiceServer): ModelRoute {
   const encoder = new TextEncoder();
   const route: ModelRoute = {
+    hangUp: () => {
+      const { open } = route;
+      if (open !== null) {
+        setState(server, open.id, "missing");
+        open.stream.close();
+        route.open = null;
+      }
+    },
     open: null,
     received: [],
     refusal: null,

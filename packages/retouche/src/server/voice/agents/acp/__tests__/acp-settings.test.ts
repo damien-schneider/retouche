@@ -95,6 +95,17 @@ describe("choosing how an ACP agent runs", () => {
   });
 });
 
+describe("an ACP agent that stops before listing its settings", () => {
+  it("says why, from what it printed", async () => {
+    const { settings } = await fakeSettings(["--dies-opening"]);
+
+    expect(settings).toStrictEqual({
+      error: "Fake Agent stopped: Unknown option --acp",
+      kind: "failed",
+    });
+  });
+});
+
 describe("choosing a model of an ACP agent", () => {
   it("offers the efforts of the model asked about", async () => {
     const { settings } = await fakeSettings(["--config-options"], "fake-large");

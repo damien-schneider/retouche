@@ -1,9 +1,6 @@
-import { once } from "node:events";
-import { createInterface } from "node:readline";
-
 import { z } from "zod";
 
-const SERVER_VERSION = "0.1.0";
+import { RETOUCHE_VERSION } from "../../../protocol";
 
 const LATEST_VERSION = "2025-06-18";
 
@@ -30,13 +27,13 @@ export interface PropertySchema {
   type?: "object" | "string";
 }
 
-export interface ToolInput {
+interface ToolInput {
   properties: Record<string, PropertySchema>;
   required?: string[];
   type: "object";
 }
 
-export interface ToolEntry {
+interface ToolEntry {
   description: string;
   inputSchema: ToolInput;
   name: string;
@@ -48,7 +45,8 @@ export interface ToolReply {
 }
 
 export interface McpTool {
-  call: (args: McpParams) => Promise<ToolReply>;
+  /** `signal` aborts once nobody waits for the reply: the call was cancelled, or the client left. */
+  call: (args: McpParams, signal: AbortSignal) => Promise<ToolReply>;
   entry: ToolEntry;
 }
 
@@ -106,7 +104,13 @@ type McpAnswer =
   | { ok: true; result: McpResult }
   | { code: number; message: string; ok: false };
 
-type McpMethod = (params: McpParams, kit: McpKit) => Promise<McpAnswer>;
+/** What one request is answered from. */
+interface Asked {
+  kit: McpKit;
+  signal: AbortSignal;
+}
+
+type McpMethod = (params: McpParams, asked: Asked) => Promise<McpAnswer>;
 
 const rpcIdSchema = z.union([z.string(), z.number()]);
 
@@ -136,6 +140,11 @@ const callSchema = namedSchema.extend({ arguments: mcpParamsSchema });
 
 type ToolCall = z.infer<typeof callSchema>;
 
+const cancelledSchema = z.object({
+  method: z.literal("notifications/cancelled"),
+  params: z.object({ requestId: rpcIdSchema }),
+});
+
 function answer(result: McpResult): McpAnswer {
   return { ok: true, result };
 }
@@ -151,24 +160,27 @@ function toolResult({ isError, text }: ToolReply): McpAnswer {
 
 function method<T>(
   schema: z.ZodType<T>,
-  run: (params: T, kit: McpKit) => McpAnswer | Promise<McpAnswer>
+  reply: (params: T, asked: Asked) => McpAnswer | Promise<McpAnswer>
 ): McpMethod {
-  return async (params, kit) => {
+  return async (params, asked) => {
     const parsed = schema.safeParse(params);
     return parsed.success
-      ? await run(parsed.data, kit)
+      ? await reply(parsed.data, asked)
       : rpcError(RPC_ERRORS.invalidParams, z.prettifyError(parsed.error));
   };
 }
 
-async function callTool(call: ToolCall, kit: McpKit): Promise<McpAnswer> {
+async function callTool(
+  call: ToolCall,
+  { kit, signal }: Asked
+): Promise<McpAnswer> {
   const tool = kit.tools.find(({ entry }) => entry.name === call.name);
   return tool === undefined
     ? rpcError(RPC_ERRORS.invalidParams, `Unknown tool: ${call.name}`)
-    : toolResult(await tool.call(call.arguments));
+    : toolResult(await tool.call(call.arguments, signal));
 }
 
-function getPrompt({ name }: { name: string }, kit: McpKit): McpAnswer {
+function getPrompt({ name }: { name: string }, { kit }: Asked): McpAnswer {
   const prompt = kit.prompts.find((candidate) => candidate.name === name);
   if (prompt === undefined) {
     return rpcError(RPC_ERRORS.invalidParams, `Unknown prompt: ${name}`);
@@ -187,12 +199,12 @@ const METHODS = {
     return answer({
       capabilities: { prompts: {}, tools: {} },
       protocolVersion: PROTOCOL_VERSIONS.has(asked) ? asked : LATEST_VERSION,
-      serverInfo: { name: "retouche", version: SERVER_VERSION },
+      serverInfo: { name: "retouche", version: RETOUCHE_VERSION },
     });
   }),
   ping: method(mcpParamsSchema, () => answer({})),
   "prompts/get": method(namedSchema, getPrompt),
-  "prompts/list": method(mcpParamsSchema, (_params, kit) =>
+  "prompts/list": method(mcpParamsSchema, (_params, { kit }) =>
     answer({
       prompts: kit.prompts.map(({ description, name }) => ({
         description,
@@ -201,7 +213,7 @@ const METHODS = {
     })
   ),
   "tools/call": method(callSchema, callTool),
-  "tools/list": method(mcpParamsSchema, (_params, kit) =>
+  "tools/list": method(mcpParamsSchema, (_params, { kit }) =>
     answer({ tools: kit.tools.map(({ entry }) => entry) })
   ),
 } satisfies Record<string, McpMethod>;
@@ -239,7 +251,7 @@ function readMessage(line: string): Incoming {
   }
 }
 
-async function run(request: McpRequest, kit: McpKit): Promise<McpAnswer> {
+async function run(request: McpRequest, asked: Asked): Promise<McpAnswer> {
   if (!isMethod(request.method)) {
     return rpcError(
       RPC_ERRORS.methodNotFound,
@@ -247,17 +259,46 @@ async function run(request: McpRequest, kit: McpKit): Promise<McpAnswer> {
     );
   }
   try {
-    return await METHODS[request.method](request.params, kit);
+    return await METHODS[request.method](request.params, asked);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return rpcError(RPC_ERRORS.internal, message);
   }
 }
 
-async function handleLine(
-  line: string,
-  { kit, output }: { kit: McpKit; output: NodeJS.WritableStream }
+interface Served {
+  /** The requests still being answered; one the client cancelled leaves and gets no reply. */
+  calls: Map<RpcId, AbortController>;
+  kit: McpKit;
+  output: NodeJS.WritableStream;
+}
+
+async function handleRequest(
+  request: McpRequest,
+  { calls, kit, output }: Served
 ): Promise<void> {
+  const cancelled = cancelledSchema.safeParse(request);
+  if (cancelled.success) {
+    const { requestId } = cancelled.data.params;
+    const call = calls.get(requestId);
+    calls.delete(requestId);
+    call?.abort();
+    return;
+  }
+  const { id } = request;
+  if (id === undefined) {
+    return;
+  }
+  const call = new AbortController();
+  calls.set(id, call);
+  const reply = await run(request, { kit, signal: call.signal });
+  if (calls.delete(id)) {
+    send(output, id, reply);
+  }
+}
+
+async function handleLine(line: string, served: Served): Promise<void> {
+  const { output } = served;
   if (line.trim() === "") {
     return;
   }
@@ -274,10 +315,7 @@ async function handleLine(
     );
     return;
   }
-  const { id } = incoming.request;
-  if (id !== undefined) {
-    send(output, id, await run(incoming.request, kit));
-  }
+  await handleRequest(incoming.request, served);
 }
 
 async function settle(
@@ -291,15 +329,29 @@ async function settle(
   }
 }
 
+// Not node:readline: it also breaks lines at U+2028, which JSON may hold as is.
+async function* linesOf(input: NodeJS.ReadableStream): AsyncGenerator<string> {
+  input.setEncoding("utf-8");
+  let rest = "";
+  for await (const chunk of input) {
+    const lines = `${rest}${String(chunk)}`.split("\n");
+    rest = lines.pop() ?? "";
+    yield* lines;
+  }
+  yield rest;
+}
+
 /** Serves `kit` as an MCP server over newline-delimited JSON-RPC until `input` closes. */
 export async function serveKit(stdio: McpStdio, kit: McpKit): Promise<void> {
-  const lines = createInterface({ crlfDelay: Infinity, input: stdio.input });
+  const calls = new Map<RpcId, AbortController>();
   const pending = new Set<Promise<void>>();
-  lines.on("line", (line) => {
-    const handled = handleLine(line, { kit, output: stdio.output });
+  for await (const line of linesOf(stdio.input)) {
+    const handled = handleLine(line, { calls, kit, output: stdio.output });
     pending.add(handled);
     void settle(handled, pending);
-  });
-  await once(lines, "close");
+  }
+  for (const call of calls.values()) {
+    call.abort();
+  }
   await Promise.all(pending);
 }

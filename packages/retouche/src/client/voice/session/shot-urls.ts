@@ -1,11 +1,10 @@
-import { ENDPOINTS } from "../../../../protocol";
-import { fetchDevRouteBlob } from "../../../route/dev-route";
+import { ENDPOINTS } from "../../../protocol";
+import { fetchDevRouteBlob } from "../../route/dev-route";
 
 export class ShotUrls {
   readonly #onChange: () => void;
   #urls: ReadonlyMap<string, string> = new Map();
   #loading = new Map<string, Promise<string | null>>();
-  #missing = new Set<string>();
   #aborter = new AbortController();
 
   constructor(onChange: () => void) {
@@ -29,8 +28,8 @@ export class ShotUrls {
 
   async load(session: string, shot: string): Promise<string | null> {
     const known = this.#urls.get(shot);
-    if (known !== undefined || this.#missing.has(shot)) {
-      return known ?? null;
+    if (known !== undefined) {
+      return known;
     }
     const loading = this.#loading.get(shot) ?? this.#fetch(session, shot);
     this.#loading.set(shot, loading);
@@ -49,9 +48,6 @@ export class ShotUrls {
       });
       return signal.aborted ? null : this.add(shot, image);
     } catch {
-      if (!signal.aborted) {
-        this.#missing.add(shot);
-      }
       return null;
     }
   }
@@ -60,7 +56,6 @@ export class ShotUrls {
     this.#aborter.abort();
     this.#aborter = new AbortController();
     this.#loading = new Map();
-    this.#missing = new Set();
     for (const url of this.#urls.values()) {
       URL.revokeObjectURL(url);
     }

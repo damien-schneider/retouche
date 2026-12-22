@@ -1,8 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { fakeVoice } from "../../testing/voice-fixture";
 import { STOP_NAME, VoiceComposer } from "../../view/composer/voice-composer";
-import { fakeVoice } from "../../view/voice-fixture";
 import { VoiceToggle } from "../../voice-toggle";
 import { cornerOf, originOf } from "./record-wave";
 

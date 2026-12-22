@@ -6,7 +6,7 @@ import {
   wordTimes,
 } from "../../../voice/spoken-timeline";
 
-export interface LinkRequest {
+interface LinkRequest {
   moments: readonly VoiceMoment[];
   openingId: string | null;
   passage: TimedPassage;

@@ -8,7 +8,11 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { VoicePageLayer } from "../../page/voice-page-layer";
-import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
+import {
+  fakeVoice,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,

@@ -6,7 +6,7 @@ import { callEndpoint, type EndpointKey } from "../endpoint/endpoint-call";
 import type { EndpointConfig } from "../voice-options";
 import type { AudioClip } from "./audio-data-url";
 
-export interface TranscriberCall {
+interface TranscriberCall {
   audio: AudioClip;
   config: EndpointConfig;
   key: EndpointKey | null;
@@ -14,7 +14,7 @@ export interface TranscriberCall {
   timesWords: boolean;
 }
 
-export type TranscriberReply =
+type TranscriberReply =
   | { ok: true; value: VoiceTranscript }
   | { error: string; ok: false };
 

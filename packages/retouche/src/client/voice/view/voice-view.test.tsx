@@ -12,6 +12,12 @@ import { z } from "zod";
 import type { ListedAgent } from "../../../protocol";
 import { openOptions, pickOption } from "../../testing/select-field";
 import { CONVERSATION_NAME } from "../feedback/feedback-list";
+import {
+  fakeVoice,
+  voiceFeedback,
+  voicePassage,
+  voiceSession,
+} from "../testing/voice-fixture";
 import type { Voice, VoiceProblem } from "../voice";
 import { VoiceView } from "../voice-view";
 import {
@@ -25,7 +31,6 @@ import { LISTENING_GROUP_NAME as LISTENING_NAME } from "./settings/hearing-choic
 import { LANGUAGE_NAME } from "./settings/language-select";
 import { LIVE_NAME } from "./settings/writing-options";
 import { VoiceHarness } from "./testing/voice-harness";
-import { fakeVoice, voicePassage, voiceSession } from "./voice-fixture";
 import { PROBLEM_HINTS, RETRY_NAME } from "./voice-problem";
 
 const CLAUDE: ListedAgent = {
@@ -266,6 +271,25 @@ describe("when the agent fails", () => {
   });
 });
 
+describe("when the agent wrote no card", () => {
+  const NOTHING = /No change found/;
+
+  it("says that nothing was found", () => {
+    render(
+      <VoiceView editor={null} voice={fakeVoice({ session: written }).voice} />
+    );
+
+    expect(screen.getByText(NOTHING)).toBeTruthy();
+  });
+
+  it("does not say it of cards the developer dismissed", () => {
+    const session = { ...written, dismissed: [voiceFeedback("f1")] };
+    render(<VoiceView editor={null} voice={fakeVoice({ session }).voice} />);
+
+    expect(screen.queryByText(NOTHING)).toBeNull();
+  });
+});
+
 describe("with every agent installed", () => {
   it("hands a failed run over to any of the others", () => {
     const { actions, voice } = fakeVoice({
@@ -415,17 +439,5 @@ describe("the pickers while recording", () => {
       ...screen.queryAllByRole("button"),
     ].filter((offer) => offer.textContent.includes(CODEX.name));
     expect(offers).toHaveLength(1);
-  });
-
-  it("leaves re-running to after the recording", () => {
-    const { voice } = fakeVoice({ phase: "recording", session: written });
-    render(<VoiceView editor={null} voice={voice} />);
-
-    expect(
-      screen.queryByRole("button", {
-        expanded: false,
-        name: new RegExp(CLAUDE.name),
-      })
-    ).toBeNull();
   });
 });

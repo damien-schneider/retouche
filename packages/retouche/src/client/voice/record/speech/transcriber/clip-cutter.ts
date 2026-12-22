@@ -8,7 +8,7 @@ export interface CutClip {
   startAt: number;
 }
 
-export interface CutterEvents {
+interface CutterEvents {
   onClip: (clip: CutClip) => void;
   onLost: () => void;
   onSpeech: () => void;
@@ -35,7 +35,9 @@ function record(stream: MediaStream): Take {
   });
   recorder.addEventListener("stop", () => {
     audio.resolve(
-      new Blob(chunks, { type: recorder.mimeType || FALLBACK_TYPE })
+      new Blob(chunks, {
+        type: recorder.mimeType === "" ? FALLBACK_TYPE : recorder.mimeType,
+      })
     );
   });
   recorder.start();

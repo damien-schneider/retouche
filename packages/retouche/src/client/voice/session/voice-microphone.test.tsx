@@ -1,13 +1,31 @@
 import "../../../instrument";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  breakAudioGraph,
+  isMicrophoneOpen,
   listening,
+  openAudioContexts,
   openMicrophones,
   plugMicrophones,
+  seizeMicrophone,
 } from "./testing/voice-browser";
-import { chooseHearing, clickStart } from "./testing/voice-listening";
-import { press, setUpVoicePage, voice } from "./testing/voice-page";
+import {
+  chooseHearing,
+  clickStart,
+  passages,
+  startListening,
+} from "./testing/voice-listening";
+import {
+  press,
+  readyRoute,
+  setUpVoicePage,
+  showVoicePage,
+  startRecording,
+  TRANSCRIBER,
+  voice,
+  wait,
+} from "./testing/voice-page";
 
 setUpVoicePage();
 
@@ -42,5 +60,57 @@ describe("the microphone a session records from", () => {
 
     expect(openMicrophones()).toStrictEqual(["default"]);
     expect(voice().problem).toBeNull();
+  });
+});
+
+describe("a microphone the browser will not hand over", () => {
+  it("is told apart from a missing one when another app holds it", async () => {
+    seizeMicrophone();
+    await startRecording();
+
+    expect(voice()).toMatchObject({ phase: "idle", problem: "mic-busy" });
+  });
+
+  it("is told apart from a missing one on a page served over plain HTTP", async () => {
+    Reflect.deleteProperty(navigator, "mediaDevices");
+    showVoicePage();
+    await wait(0);
+
+    expect(voice().problem).toBe("mic-insecure");
+  });
+});
+
+describe("a microphone whose sound cannot be measured", () => {
+  it("stops a transcriber from listening to nothing", async () => {
+    breakAudioGraph();
+    await startListening("transcriber", readyRoute(undefined, [TRANSCRIBER]));
+
+    expect(voice()).toMatchObject({ phase: "idle", problem: "audio-failed" });
+    expect(isMicrophoneOpen()).toBeFalsy();
+    expect(openAudioContexts()).toBe(0);
+  });
+
+  it("still lets the browser listen, which needs no level", async () => {
+    breakAudioGraph();
+    await startRecording();
+    listening().conclude("the logo is blurry");
+    await wait(1500);
+
+    expect(passages()).toStrictEqual(["the logo is blurry"]);
+    expect(voice()).toMatchObject({ phase: "recording", problem: null });
+  });
+
+  it("frees the browser's audio when a streamed key cannot tap it", async () => {
+    vi.stubGlobal("AudioWorkletNode", null);
+    await startListening(
+      "transcriber",
+      readyRoute(undefined, [
+        { id: "mistral", name: "Mistral", source: "saved" },
+      ])
+    );
+    await wait(100);
+
+    expect(voice().problem).toBe("audio-failed");
+    expect(openAudioContexts()).toBe(0);
   });
 });

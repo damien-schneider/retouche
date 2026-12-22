@@ -26,7 +26,7 @@ export const ANALYSIS_SYSTEM = [
   "Each item:",
   "- One per distinct need: revise the current item a passage repeats or corrects rather than adding one; split a passage asking for two unrelated things.",
   "- title: imperative, specific, at most 12 words.",
-  "- detail: 1 to 2 sentences on what to change and where, only from what was said and seen. Never invent requirements.",
+  "- detail: 1 to 2 sentences on what to change and where on the page, only from what was said and seen. Never invent requirements. No file paths or line numbers: the moment already carries its element's source.",
   "- quote: the author's exact supporting words, at most 30.",
   "- passages: the P# it comes from, at least one; a revised item keeps its own and adds the new ones.",
   "- moment: the M# of the mark just before the quoted words, even if another element was held longer; without a mark, the passage's candidates. For an element next to the pointed one, the pointed one. null: no particular place.",

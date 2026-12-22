@@ -1,7 +1,6 @@
-import { useEffect } from "react";
-
 import type { VoiceAnalysisPreview } from "../../../../protocol";
 import { AlertIcon, RetryIcon } from "../../../shell/icons";
+import { useShotImage } from "../../feedback/figure/use-shot";
 import { PreviewText } from "../../follow/follow-tray";
 import type { Voice } from "../../voice";
 import { counted } from "../counted";
@@ -19,21 +18,12 @@ function SentShot({
   index: number;
   voice: Voice;
 }) {
-  const url = voice.shotUrls.get(id);
-  const missing = url === undefined ? id : null;
-  const { loadShot } = voice.actions;
-
-  useEffect(() => {
-    if (missing !== null) {
-      void loadShot(missing);
-    }
-  }, [loadShot, missing]);
-
+  const { isLost, url } = useShotImage(voice, id);
+  const name = `Screenshot ${index + 1}`;
   return (
     <li>
-      {url !== undefined && (
-        <img alt={`Screenshot ${index + 1}`} decoding="async" src={url} />
-      )}
+      {isLost && <span>{name} didn’t load</span>}
+      {url !== undefined && <img alt={name} decoding="async" src={url} />}
     </li>
   );
 }
@@ -84,7 +74,7 @@ function SentBody({
   if (answer.kind === "failed") {
     return (
       <div className="dt-voice-analysis" data-state="failed">
-        <p className="dt-error">
+        <p className="dt-error" role="alert">
           <AlertIcon />
           <span>{answer.error}</span>
         </p>
@@ -120,6 +110,7 @@ export function NextRunTray({ voice }: { voice: Voice }) {
       className="dt-voice-sent-body"
       data-busy={isBusy}
       ref={ref}
+      tabIndex={-1}
     >
       <SentBody answer={answer} isBusy={isBusy} onRetry={retry} voice={voice} />
     </section>

@@ -8,7 +8,7 @@ import {
   followCardSchema,
   followModeSchema,
 } from "../../../voice/follow-cards";
-import { readSessionFile } from "../session-store";
+import { readSessionFile, sessionChangedAt } from "../session-store";
 import { replacePrivateFile } from "../user-folders";
 
 const FOLLOW_FILE = "follow.json";
@@ -137,43 +137,80 @@ export async function writeFollowMode(
   );
 }
 
-async function newestSession(
-  projectFolder: string
-): Promise<VoiceSession | null> {
-  const names = await readdir(projectFolder).catch((): string[] => []);
-  const [newest] = names
-    .filter((name) => VOICE_ID.test(name))
-    .toSorted()
-    .toReversed();
-  return newest === undefined
-    ? null
-    : await readSessionFile(join(projectFolder, newest));
+interface StoredSession {
+  changedAt: number;
+  folder: string;
 }
 
+/** Newest first. A folder whose session file is gone is left out. */
+async function storedSessions(projectFolder: string): Promise<StoredSession[]> {
+  const names = await readdir(projectFolder).catch((): string[] => []);
+  const stored = await Promise.all(
+    names
+      .filter((name) => VOICE_ID.test(name))
+      .toSorted()
+      .toReversed()
+      .map(async (name) => {
+        const folder = join(projectFolder, name);
+        const changedAt = await sessionChangedAt(folder);
+        return changedAt === null ? null : { changedAt, folder };
+      })
+  );
+  return stored.filter((session) => session !== null);
+}
+
+// One session file that can't be read must not hide the sessions before it.
+async function firstReadable(
+  stored: readonly StoredSession[]
+): Promise<VoiceSession | null> {
+  for (const { folder } of stored) {
+    const session = await readSessionFile(folder);
+    if (session !== null) {
+      return session;
+    }
+  }
+  return null;
+}
+
+async function isFeedOpen(session: VoiceSession | null): Promise<boolean> {
+  if (session === null) {
+    return false;
+  }
+  if (session.endedAt === null) {
+    return true;
+  }
+  const follow = await readFollow(session.folder);
+  return follow?.closedAt === null;
+}
+
+/**
+ * The session to follow: the one that changed last while its feed is open, as
+ * an older one is after Record more, else the newest.
+ */
 export async function followedSession(
   projectFolder: string
 ): Promise<VoiceSession | null> {
-  const newest = await newestSession(projectFolder);
-  if (newest === null) {
-    return null;
+  const stored = await storedSessions(projectFolder);
+  const latest = await firstReadable(
+    stored.toSorted((first, second) => second.changedAt - first.changedAt)
+  );
+  if (await isFeedOpen(latest)) {
+    return latest;
   }
-  if (newest.endedAt === null) {
-    return newest;
-  }
-  const follow = await readFollow(newest.folder);
-  return follow?.closedAt === null ? newest : null;
+  const newest = await firstReadable(stored);
+  return (await isFeedOpen(newest)) ? newest : null;
 }
 
 /**
  * Opens the feed of session `id` when it is the newest and ended before anyone
- * followed it, so a follower started on it still gets its cards. An older
- * session never reopens: a follower only takes the newest.
+ * followed it, so a follower started on it still gets its cards. An older one
+ * reopens only once Record more resumes it.
  */
 export async function openEndedFeed(
   projectFolder: string,
   id: string
 ): Promise<void> {
-  const newest = await newestSession(projectFolder);
+  const newest = await firstReadable(await storedSessions(projectFolder));
   if (newest?.id !== id || newest.endedAt === null) {
     return;
   }

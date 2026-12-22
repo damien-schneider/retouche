@@ -16,6 +16,7 @@ import { missingTranscriber } from "../transcript-route";
 import {
   type HeardStream,
   MistralStream,
+  NO_SOCKET,
   socketClass,
   type StreamHearing,
 } from "./mistral-stream";
@@ -29,9 +30,7 @@ interface OpenStream {
   stream: HeardStream;
 }
 
-export type StreamRoute = (
-  request: Request
-) => Promise<RouteOutcome<VoiceStream>>;
+type StreamRoute = (request: Request) => Promise<RouteOutcome<VoiceStream>>;
 
 function answer(
   stream: string,
@@ -65,7 +64,7 @@ async function openStream(
   }
   const Socket = socketClass();
   if (Socket === null) {
-    return failure("Streaming speech needs Node 22 or later.", 501);
+    return failure(NO_SOCKET, 501);
   }
   const { phrases, sampleRate } = opening;
   try {

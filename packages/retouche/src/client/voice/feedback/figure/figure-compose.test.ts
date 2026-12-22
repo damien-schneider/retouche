@@ -13,7 +13,7 @@ afterEach(() => {
 
 const SHOT = { height: 800, width: 1280 };
 const PLAN = planFigure({
-  rect: { height: 40, width: 120, x: 460, y: 290 },
+  moment: { rect: { height: 40, width: 120, x: 460, y: 290 } },
   seed: "f1",
   shot: SHOT,
 });
@@ -24,7 +24,6 @@ function recordingContext() {
     drawn.push(name);
   };
   const context = {
-    beginPath: step("beginPath"),
     drawImage: step("drawImage"),
     fill: step("fill"),
     fillStyle: "",
@@ -33,7 +32,6 @@ function recordingContext() {
     lineJoin: "miter",
     lineWidth: 1,
     restore: step("restore"),
-    roundRect: step("roundRect"),
     save: step("save"),
     scale: step("scale"),
     stroke: step("stroke"),
@@ -58,8 +56,8 @@ describe("drawing the figure", () => {
 
     expect(PLAN.arrow).not.toBeNull();
     expect(drawn[0]).toBe("drawImage");
-    expect(drawn.indexOf("roundRect")).toBeLessThan(drawn.indexOf("translate"));
-    expect(drawn.filter((name) => name === "stroke")).toHaveLength(5);
+    expect(drawn.indexOf("fill")).toBeLessThan(drawn.indexOf("translate"));
+    expect(drawn.filter((name) => name === "stroke")).toHaveLength(2);
     expect(drawn.at(-1)).toBe("restore");
   });
 });

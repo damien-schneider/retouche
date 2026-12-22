@@ -54,7 +54,7 @@ export function optionValues(args: string[], option: string): string[] {
   );
 }
 
-export interface CliRunResult {
+interface CliRunResult {
   reply: BackendReply;
   spawned: Spawn;
   steps: VoiceRunStep[];

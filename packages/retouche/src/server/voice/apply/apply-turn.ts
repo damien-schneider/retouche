@@ -14,7 +14,7 @@ import type { ApplyLog } from "./apply-files";
 
 type TurnEvent = Exclude<FollowEvent, { kind: "ended" }>;
 
-export const UNREPORTED = "ended without a report";
+const UNREPORTED = "ended without a report";
 
 const INTRO = `You are editing this repository while the developer reviews their running app by voice. Retouche sends you one request per turn: make the change it asks for in the code, nothing beyond it, then report the card with the \`${REPORT_TOOL}\` tool as the request says, and end your turn.`;
 
@@ -27,7 +27,7 @@ const MEDIA_TYPES = new Map(
   } satisfies Record<string, string>)
 );
 
-export interface EditTurn {
+interface EditTurn {
   folder: string;
   imagesInline: boolean;
   isFirst: boolean;
@@ -66,7 +66,7 @@ async function imageBlock(
 }
 
 /** The event as the agent reads it, with the screenshots it names attached when the agent takes images. */
-export async function editBlocks(
+async function editBlocks(
   turn: Pick<EditTurn, "imagesInline" | "isFirst" | "workspace">,
   handed: { event: TurnEvent; session: VoiceSession }
 ): Promise<ContentBlock[]> {

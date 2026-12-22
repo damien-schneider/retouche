@@ -63,7 +63,7 @@ function cubicBezier(x1: number, y1: number, x2: number): Ease {
 const TRAVEL_EASE = cubicBezier(0.22, 1, 0.36);
 const CLEAR_EASE = cubicBezier(0.42, 0, 0.58);
 
-export function smoothstep(from: number, to: number, value: number): number {
+function smoothstep(from: number, to: number, value: number): number {
   const t = clamped((value - from) / (to - from));
   return t * t * (3 - 2 * t);
 }

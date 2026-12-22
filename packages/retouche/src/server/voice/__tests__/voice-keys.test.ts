@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -178,6 +179,54 @@ describe("keys saved side by side", () => {
 
     const saved = statSync(join(own, "keys.json"));
     expect(saved.mode.toString(8)).toMatch(/600$/);
+  });
+});
+
+function keysFile(text: string) {
+  const config = folder("config");
+  const file = join(config, "retouche", "keys.json");
+  mkdirSync(join(config, "retouche"));
+  writeFileSync(file, text);
+  return { env: { XDG_CONFIG_HOME: config }, file };
+}
+
+describe("saving a key into a file that holds more", () => {
+  it("keeps the keys it doesn't know and the ones beside a broken one", async () => {
+    await providersAnswering(HEARD);
+    const { env, file } = keysFile(
+      JSON.stringify({ groq: "", newcomer: "nk-1", openai: "sk-old" })
+    );
+    const handler = handlerFor(env);
+    const before = await keyedTranscribersOf(handler);
+    await handler(keyRequest({ key: "gsk-saved", provider: "groq" }));
+
+    expect(before.map(({ id }) => id)).toStrictEqual(["openai"]);
+    expect(JSON.parse(readFileSync(file, "utf-8"))).toStrictEqual({
+      groq: "gsk-saved",
+      newcomer: "nk-1",
+      openai: "sk-old",
+    });
+  });
+
+  it("leaves a file it can't read alone, and names it", async () => {
+    await providersAnswering(HEARD);
+    const broken = '{ "openai": "sk-old", }';
+    const { env, file } = keysFile(broken);
+    const refused = await handlerFor(env)(
+      keyRequest({ key: "gsk-saved", provider: "groq" })
+    );
+
+    await expect(errorFrom(refused)).resolves.toContain(file);
+    expect(readFileSync(file, "utf-8")).toBe(broken);
+  });
+
+  it("asks to copy a key again when it picked up a hidden character", async () => {
+    await providersAnswering(HEARD);
+    const refused = await handlerFor({ XDG_CONFIG_HOME: folder("config") })(
+      keyRequest({ key: "gsk-\u200Bsaved", provider: "groq" })
+    );
+
+    await expect(errorFrom(refused)).resolves.toContain("copy it again");
   });
 });
 

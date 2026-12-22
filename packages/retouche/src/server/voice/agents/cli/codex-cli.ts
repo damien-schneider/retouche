@@ -217,11 +217,21 @@ function read(stdout: string): AgentReply {
     const parsed = eventSchema.safeParse(line);
     return parsed.success ? [parsed.data] : [];
   });
-  const answer = events.findLast((event) => event.type === "item.completed");
+  const answeredAt = events.findLastIndex(
+    ({ type }) => type === "item.completed"
+  );
+  const answer = events[answeredAt];
   if (answer?.type === "item.completed") {
-    return parseJson(answer.item.text, usage);
+    const reply = parseJson(answer.item.text, usage);
+    if (reply.ok) {
+      return reply;
+    }
   }
-  const error = events.map(eventError).findLast((message) => message !== null);
+  // Codex also says what it is about to do, then can fail before answering.
+  const error = events
+    .slice(answeredAt + 1)
+    .map(eventError)
+    .findLast((message) => message !== null);
   return { error: error ?? null, ok: false, usage };
 }
 

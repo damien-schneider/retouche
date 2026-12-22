@@ -6,7 +6,7 @@ import type { AgentImage, AgentPrompt } from "../agent-backend";
 import { jsonAnswerInstruction } from "../text-answer";
 import { copiedImagesInstruction, copyImagesInto } from "../workdir-images";
 
-export interface PromptRequest {
+interface PromptRequest {
   imagesInline: boolean;
   prompt: AgentPrompt;
   workdir: string;

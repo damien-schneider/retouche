@@ -13,7 +13,7 @@ export type HistoryState =
   | { kind: "loading" }
   | { kind: "ready"; sessions: VoiceSessionSummary[] };
 
-export interface SessionHistory {
+interface SessionHistory {
   reload: () => Promise<void>;
   remove: (id: string) => Promise<boolean>;
   state: HistoryState;
@@ -48,6 +48,10 @@ export function useSessionHistory(): SessionHistory {
   }, []);
   return {
     reload: async () => {
+      // A list that failed has nothing to keep on screen, so its retry shows as one.
+      setState((current) =>
+        current.kind === "failed" ? { kind: "loading" } : current
+      );
       setState(await fetchHistory());
     },
     remove: async (id) => {

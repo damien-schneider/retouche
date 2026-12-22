@@ -1,21 +1,34 @@
-import type {
-  VoiceMoment,
-  VoicePassage,
-  VoiceSession,
+import type { z } from "zod";
+
+import {
+  type VoiceMoment,
+  type VoicePassage,
+  type VoiceSession,
+  type VoiceSessionRequest,
+  voiceSessionSchema,
 } from "../../../../protocol";
 
-export interface LocalRecord {
+export type SessionChange =
+  Exclude<VoiceSessionRequest, { kind: "create" }> extends infer Change
+    ? Change extends unknown
+      ? Omit<Change, "id">
+      : never
+    : never;
+
+interface LocalRecord {
   dismissing: ReadonlyMap<string, unknown>;
   moments: readonly VoiceMoment[];
   passages: readonly VoicePassage[];
   restoring: ReadonlySet<string>;
 }
 
-export interface SessionDraft {
-  language: string;
-  origin: string;
-  startedAt: number;
-}
+export const sessionDraftSchema = voiceSessionSchema.pick({
+  language: true,
+  origin: true,
+  startedAt: true,
+});
+
+export type SessionDraft = z.infer<typeof sessionDraftSchema>;
 
 export function draftSession(draft: SessionDraft): VoiceSession {
   return {
@@ -34,9 +47,27 @@ export function draftSession(draft: SessionDraft): VoiceSession {
     id: "",
     moments: [],
     passages: [],
+    revision: 0,
     shots: [],
     undoAsked: [],
   };
+}
+
+// The moments these passages link to, each with its screenshot only where that one was saved.
+export function linkedMoments(
+  passages: readonly VoicePassage[],
+  moments: readonly VoiceMoment[],
+  saved: VoiceSession | null
+): VoiceMoment[] {
+  const linked = new Set(passages.flatMap(({ momentIds }) => momentIds));
+  const shots = new Set(saved?.shots.map(({ id }) => id));
+  return moments
+    .filter(({ id }) => linked.has(id))
+    .map((moment) =>
+      moment.shotId === null || shots.has(moment.shotId)
+        ? moment
+        : { ...moment, shotId: null }
+    );
 }
 
 function overlaid<Item extends { id: string }>(
@@ -77,21 +108,15 @@ export function mergeSession(
   };
 }
 
-export function newerAnalysis(
+// Answers can arrive out of order: a screenshot's upload outlasts the dismissal sent after it.
+export function newerSession(
   current: VoiceSession | null,
   incoming: VoiceSession
 ): VoiceSession {
-  const isStale =
-    current !== null &&
+  return current !== null &&
     current.id === incoming.id &&
-    (current.analysis.at ?? 0) > (incoming.analysis.at ?? 0);
-  return isStale
-    ? {
-        ...incoming,
-        analysis: current.analysis,
-        dismissed: current.dismissed,
-        feedback: current.feedback,
-      }
+    current.revision > incoming.revision
+    ? current
     : incoming;
 }
 

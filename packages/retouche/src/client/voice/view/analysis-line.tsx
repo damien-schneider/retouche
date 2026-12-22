@@ -1,13 +1,17 @@
-import { useId, useRef, useState } from "react";
+import { useId } from "react";
 
-import type { VoiceAgent } from "../../../protocol";
+import type {
+  VoiceAgent,
+  VoiceAnalysisRun,
+  VoiceSession,
+} from "../../../protocol";
 import { pendingPassages } from "../../../voice/session-items";
-import { glideIn } from "../../motion/height-glide";
-import { AlertIcon, ChevronDownIcon, RetryIcon } from "../../shell/icons";
+import { AlertIcon, RetryIcon, UsageIcon } from "../../shell/icons";
+import { InfoTip } from "../../shell/info-tip";
 import { PHASE_TRAITS, type Voice } from "../voice";
 import { timeAgo, useNow } from "./history/time-ago";
 import { RunActivityView } from "./run/run-activity";
-import { RunUsage } from "./sent/run-usage";
+import { RunUsage, runTokens } from "./sent/run-usage";
 import { ModelTag } from "./settings/agent/model/model-tag";
 import { RETRY_NAME } from "./voice-problem";
 
@@ -43,9 +47,10 @@ function FailedLine({
   voice: Voice;
 }) {
   const recorded = voice.session?.analysis;
+  const hasUsage = Boolean(recorded?.runs.at(-1)?.usage);
   return (
     <div className="dt-voice-analysis" data-state="failed">
-      <p className="dt-error">
+      <p className="dt-error" role="alert">
         <AlertIcon />
         <span>{failure.error}</span>
       </p>
@@ -54,7 +59,7 @@ function FailedLine({
         <span>{RETRY_NAME}</span>
       </button>
       <OtherAgents agent={failure.agent} voice={voice} />
-      {recorded !== undefined && recorded.error !== null && (
+      {recorded !== undefined && recorded.error !== null && hasUsage && (
         <p className="dt-voice-usage">
           <RunUsage runs={recorded.runs} />
         </p>
@@ -63,84 +68,99 @@ function FailedLine({
   );
 }
 
-function RunFacts({ agent, at }: { agent: VoiceAgent; at: number }) {
-  const now = useNow();
+function RunFacts({
+  agent,
+  tokens,
+}: {
+  agent: VoiceAgent;
+  tokens: string | null;
+}) {
   return (
     <span className="dt-voice-run-facts">
       <span>{agent.name}</span>
-      <time dateTime={new Date(at).toISOString()}>{timeAgo(at, now)}</time>
+      {tokens !== null && (
+        <span className="dt-voice-run-tokens">
+          <UsageIcon />
+          {tokens}
+        </span>
+      )}
     </span>
   );
 }
 
-function RunDetails({
-  agent,
-  id,
-  voice,
-}: {
-  agent: VoiceAgent;
-  id: string;
-  voice: Voice;
-}) {
-  const runs = voice.session?.analysis.runs ?? [];
-  const model = runs.at(-1)?.model ?? null;
+function WrittenAt({ at }: { at: number }) {
+  const now = useNow();
   return (
-    <div className="dt-voice-fold-body dt-voice-run-details" id={id}>
-      {runs.length > 0 && (
-        <p className="dt-voice-usage">
-          {model !== null && (
-            <span className="dt-voice-usage-line">
-              <ModelTag agentId={agent.id} id={model} />
-            </span>
-          )}
-          <RunUsage runs={runs} />
-        </p>
-      )}
-    </div>
+    <p className="dt-voice-written">
+      <time dateTime={new Date(at).toISOString()}>{timeAgo(at, now)}</time>
+    </p>
   );
 }
 
-function DoneLine({
+// The model and every count, behind the run line.
+function RunDetails({
   agent,
-  at,
-  voice,
+  runs,
 }: {
   agent: VoiceAgent;
-  at: number;
-  voice: Voice;
+  runs: VoiceAnalysisRun[];
 }) {
-  const bodyId = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const facts = <RunFacts agent={agent} at={at} />;
-  if (PHASE_TRAITS[voice.phase].isUnderway) {
-    return (
-      <div className="dt-voice-analysis" data-state="done">
-        {facts}
-      </div>
-    );
-  }
+  const model = runs.at(-1)?.model ?? null;
   return (
-    <div
-      className="dt-voice-fold dt-voice-run-done"
-      data-open={isOpen}
-      ref={ref}
-    >
-      <button
-        aria-controls={bodyId}
-        aria-expanded={isOpen}
-        className="dt-voice-link dt-voice-fold-toggle dt-voice-run-toggle"
-        onClick={() => {
-          glideIn(ref, () => {
-            setIsOpen(!isOpen);
-          });
-        }}
-        type="button"
-      >
-        {facts}
-        <ChevronDownIcon />
-      </button>
-      {isOpen && <RunDetails agent={agent} id={bodyId} voice={voice} />}
+    <span className="dt-voice-run-details">
+      {model !== null && (
+        <span className="dt-voice-usage-line">
+          <ModelTag agentId={agent.id} id={model} />
+        </span>
+      )}
+      <RunUsage runs={runs} />
+    </span>
+  );
+}
+
+interface WrittenRun {
+  agent: VoiceAgent;
+  at: number;
+  // It read what was said and no card is left of it, not even a dismissed one.
+  isEmpty: boolean;
+  runs: VoiceAnalysisRun[];
+}
+
+// The last run that wrote feedback, or null while none has, or when it failed.
+export function writtenRun({
+  analysis,
+  dismissed,
+  feedback,
+}: VoiceSession): WrittenRun | null {
+  const { agent, at, error, runs } = analysis;
+  const isEmpty = feedback.length === 0 && dismissed.length === 0;
+  return agent === null || at === null || error !== null
+    ? null
+    : { agent, at, isEmpty, runs };
+}
+
+// Sits in the conversation under the replies the run wrote, so what is said afterwards lands below it.
+export function WrittenRunLine({ run }: { run: WrittenRun }) {
+  const { agent, at, isEmpty, runs } = run;
+  const tipId = useId();
+  const facts = (
+    <RunFacts agent={agent} tokens={runTokens(runs.at(-1)?.usage ?? null)} />
+  );
+  return (
+    <div className="dt-voice-written-run">
+      {isEmpty && (
+        <p className="dt-voice-note">No change found in what you said.</p>
+      )}
+      <div className="dt-voice-analysis" data-state="done">
+        {runs.length === 0 ? (
+          facts
+        ) : (
+          <InfoTip about={agent.name} id={tipId} label={facts}>
+            <RunDetails agent={agent} runs={runs} />
+          </InfoTip>
+        )}
+      </div>
+      <WrittenAt at={at} />
     </div>
   );
 }
@@ -171,7 +191,7 @@ function WriteButton({ voice }: { voice: Voice }) {
 }
 
 export function AnalysisLine({ voice }: { voice: Voice }) {
-  const { agents, analysis, phase, preferences, session } = voice;
+  const { agents, analysis, phase, session } = voice;
   if (agents === null || agents.length === 0 || session === null) {
     return null;
   }
@@ -182,15 +202,10 @@ export function AnalysisLine({ voice }: { voice: Voice }) {
   if (failure) {
     return <FailedLine failure={failure} voice={voice} />;
   }
-  const hasPending = pendingPassages(session).length > 0;
-  const { isUnderway } = PHASE_TRAITS[phase];
-  if (isUnderway && hasPending && !preferences.isLive) {
-    return null;
-  }
-  const { agent, at } = session.analysis;
-  if (at !== null && agent !== null) {
-    return <DoneLine agent={agent} at={at} voice={voice} />;
-  }
-  const isAskable = hasPending && !isUnderway && !voice.isSettling;
+  const isAskable =
+    writtenRun(session) === null &&
+    !PHASE_TRAITS[phase].isUnderway &&
+    !voice.isSettling &&
+    pendingPassages(session).length > 0;
   return isAskable ? <WriteButton voice={voice} /> : null;
 }

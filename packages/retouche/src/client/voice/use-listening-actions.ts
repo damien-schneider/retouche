@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ENDPOINTS,
@@ -13,13 +13,10 @@ import {
   type VoiceModelRequest,
   voiceTranscribersSchema,
 } from "../../voice/transcription-wire";
-import {
-  callDevRoute,
-  DevRouteError,
-  streamDevRoute,
-} from "../route/dev-route";
+import { callDevRoute, streamDevRoute } from "../route/dev-route";
 import type { RefreshRoute } from "../route/use-dev-route";
-import { transcriberKeyActions } from "./transcriber-keys";
+import { useLatestEvent } from "../use-latest-event";
+import { refusalOf, transcriberKeyActions } from "./transcriber-keys";
 import type {
   ListeningActions,
   ModelDownload,
@@ -33,45 +30,39 @@ interface Listening {
   downloads: Downloads;
 }
 
-const UNREACHABLE = "Retouche couldn’t reach the dev server.";
 const CUT_SHORT = "The download stopped before the end: try again.";
 
 async function followDownload(
   model: LocalModel,
   onProgress: (download: ModelDownload) => void
 ): Promise<VoiceModelLine> {
-  let last: VoiceModelLine = { error: CUT_SHORT, kind: "failed" };
-  try {
-    await streamDevRoute({
+  let end: VoiceModelLine = { error: CUT_SHORT, kind: "failed" };
+  const refusal = await refusalOf(
+    streamDevRoute({
       body: { action: "download", model } satisfies VoiceModelRequest,
       endpoint: ENDPOINTS.voiceModel,
       onLine: (line) => {
-        last = line;
         if (line.kind === "progress") {
           const { received, total } = line;
           onProgress({ kind: "downloading", received, total });
+        } else {
+          end = line;
         }
       },
       schema: voiceModelLineSchema,
-    });
-  } catch (error) {
-    const reason = error instanceof DevRouteError ? error.message : UNREACHABLE;
-    return { error: reason, kind: "failed" };
-  }
-  return last;
+    })
+  );
+  return refusal === null ? end : { error: refusal, kind: "failed" };
 }
 
 async function askModel(request: VoiceModelRequest): Promise<string | null> {
-  try {
-    await callDevRoute({
+  return await refusalOf(
+    callDevRoute({
       body: request,
       endpoint: ENDPOINTS.voiceModel,
       schema: voiceTranscribersSchema,
-    });
-    return null;
-  } catch (error) {
-    return error instanceof DevRouteError ? error.message : UNREACHABLE;
-  }
+    })
+  );
 }
 
 function downloadingOnServer(transcribers: readonly ListedTranscriber[]) {
@@ -136,7 +127,7 @@ export function useListeningActions(options: {
       choose({ hearing: "transcriber", transcriber: model });
     }
   };
-  const rejoin = useEffectEvent((listed: string) => {
+  const rejoin = useLatestEvent((listed: string) => {
     const away = listed.split(" ");
     for (const model of LOCAL_MODELS) {
       if (away.includes(model) && !followed.current.has(model)) {
@@ -147,7 +138,7 @@ export function useListeningActions(options: {
   const onServer = downloadingOnServer(transcribers);
   useEffect(() => {
     rejoin(onServer);
-  }, [onServer]);
+  }, [onServer, rejoin]);
   return {
     actions: {
       ...transcriberKeyActions({ choose, refreshRoute }),

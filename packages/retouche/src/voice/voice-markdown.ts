@@ -1,11 +1,12 @@
 import { clock, recordedMs } from "../clock";
 import { headingOf, locationText } from "../element-markdown";
-import type {
-  VoiceElement,
-  VoiceMoment,
-  VoicePassage,
-  VoiceSession,
-  VoiceStoredShot,
+import {
+  elementLabel,
+  type VoiceElement,
+  type VoiceMoment,
+  type VoicePassage,
+  type VoiceSession,
+  type VoiceStoredShot,
 } from "../protocol";
 import type { ReviewItem } from "./review-items";
 import { passageRuns, type SpokenRun } from "./spoken-timeline";
@@ -20,6 +21,14 @@ const OPENING =
 
 function itemHeading(item: ReviewItem): string {
   return item.kind === "feedback" ? item.title : `"${item.quote}"`;
+}
+
+function elementHeading(element: VoiceElement): string {
+  return headingOf({
+    component: element.component,
+    tag: element.tag,
+    text: elementLabel(element),
+  });
 }
 
 function siteLines(element: VoiceElement | null): string[] {
@@ -38,11 +47,11 @@ function factLines(item: ReviewItem): string[] {
   const screenshot =
     isFeedback && item.figure !== null ? item.figure : item.screenshot;
   return [
-    isFeedback && item.detail && `Change: ${item.detail}`,
+    isFeedback && item.detail !== "" && `Change: ${item.detail}`,
     isFeedback ? `${said}: "${item.quote}"` : said,
-    element && `Element: ${headingOf(element)}`,
+    element && `Element: ${elementHeading(element)}`,
     ...siteLines(element),
-    item.page && `Page: ${item.page}`,
+    item.page !== "" && `Page: ${item.page}`,
     screenshot !== null && `Screenshot: ${screenshot}`,
   ].filter((line): line is string => Boolean(line));
 }
@@ -67,7 +76,7 @@ function runLines(run: SpokenRun, session: VoiceSession): string[] {
     ...(shot === undefined ? [] : [shotLine(moment, shot)]),
   ];
   return [
-    `${said}, pointing at ${headingOf(moment.element)}`,
+    `${said}, pointing at ${elementHeading(moment.element)}`,
     ...facts.map((line) => `  - ${line}`),
   ];
 }

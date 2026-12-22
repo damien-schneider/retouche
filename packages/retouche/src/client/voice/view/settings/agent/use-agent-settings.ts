@@ -8,7 +8,7 @@ import {
 } from "../../../../../voice/analysis-wire";
 import { callDevRoute, DevRouteError } from "../../../../route/dev-route";
 
-export interface AgentSettingsState {
+interface AgentSettingsState {
   fields: AgentSetting[] | null;
   isSettled: boolean;
   problem: string | null;
@@ -40,8 +40,10 @@ async function fetchSettings(
       signal,
     });
   } catch (error) {
-    const told = error instanceof DevRouteError ? error.message : "";
-    return { error: told || UNREACHABLE, kind: "failed" };
+    return {
+      error: error instanceof DevRouteError ? error.message : UNREACHABLE,
+      kind: "failed",
+    };
   }
 }
 

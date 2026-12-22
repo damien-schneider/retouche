@@ -1,16 +1,23 @@
-import { storeSession } from "./voice-storage";
+import {
+  type StoredSession,
+  storeSession,
+  type UnsentRecord,
+} from "./voice-storage";
 
-export interface BeatHost {
+interface BeatHost {
   elapsedMs: () => number;
   id: () => string | null;
   isRecording: () => boolean;
+  unsent: () => UnsentRecord | null;
 }
 
 const BEAT_MS = 2000;
 const FRESH_BEAT_MS = 20_000;
 
-export function isFreshBeat(beatAt: number): boolean {
-  return Date.now() - beatAt < FRESH_BEAT_MS;
+export function isResumable(
+  stored: Pick<StoredSession, "beatAt" | "isHandedOver">
+): boolean {
+  return stored.isHandedOver && Date.now() - stored.beatAt < FRESH_BEAT_MS;
 }
 
 export class RecordingBeat {
@@ -21,35 +28,57 @@ export class RecordingBeat {
     this.#host = host;
   }
 
+  attach(): void {
+    window.addEventListener("pagehide", this.#pageHidden);
+  }
+
+  detach(): void {
+    window.removeEventListener("pagehide", this.#pageHidden);
+    this.#handOver(null);
+    this.stop();
+  }
+
   start(): void {
     this.store(true);
     window.clearInterval(this.#timer);
     this.#timer = window.setInterval(() => {
       this.store(true);
     }, BEAT_MS);
-    window.addEventListener("pagehide", this.#pageHidden);
   }
 
   stop(): void {
     window.clearInterval(this.#timer);
-    window.removeEventListener("pagehide", this.#pageHidden);
   }
 
   store(isRecording: boolean): void {
+    this.#write({ isHandedOver: false, isRecording, unsent: null });
+  }
+
+  // The page or the overlay is going away: whatever loads next in this tab takes over from here.
+  #handOver(unsent: UnsentRecord | null): void {
+    const isRecording = this.#host.isRecording();
+    if (isRecording || unsent !== null) {
+      this.#write({ isHandedOver: true, isRecording, unsent });
+    }
+  }
+
+  #write(beat: {
+    isHandedOver: boolean;
+    isRecording: boolean;
+    unsent: UnsentRecord | null;
+  }): void {
     const id = this.#host.id();
-    if (id !== null) {
+    if (id !== null || beat.unsent !== null) {
       storeSession({
+        ...beat,
         beatAt: Date.now(),
         elapsedMs: this.#host.elapsedMs(),
         id,
-        isRecording,
       });
     }
   }
 
   readonly #pageHidden = (): void => {
-    if (this.#host.isRecording()) {
-      this.store(true);
-    }
+    this.#handOver(this.#host.unsent());
   };
 }

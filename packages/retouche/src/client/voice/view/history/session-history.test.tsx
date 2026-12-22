@@ -4,11 +4,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ENDPOINTS, type VoiceSession } from "../../../../protocol";
 import type { RefreshRoute } from "../../../route/use-dev-route";
+import { focusedIn } from "../../../testing/layer-page";
 import {
   readyRoute,
   setUpVoicePage,
   wait,
 } from "../../session/testing/voice-page";
+import {
+  voiceFeedback,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
 import { useVoice } from "../../use-voice";
 import { COPY_ALL_NAME } from "../session-actions";
 import {
@@ -17,7 +23,6 @@ import {
   SESSIONS_NAME,
 } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
-import { voiceFeedback, voicePassage, voiceSession } from "../voice-fixture";
 import {
   DELETE_SESSION_NAME,
   CONFIRM_DELETE_NAME,
@@ -124,6 +129,31 @@ describe("reopening a past session", () => {
         .every(({ method }) => method === "GET")
     ).toBeTruthy();
   });
+});
+
+describe("a saved session that can't open right away", () => {
+  it("opens one session at a time, the first one pressed", async () => {
+    await showPlace(HEADER, BUTTON);
+    await openHistory();
+    const other = within(rowSaying("the save button is grey")).getByRole(
+      "button",
+      { name: /the save button is grey/ }
+    );
+    fireEvent.click(
+      within(rowSaying("the header feels heavy")).getByRole("button", {
+        name: /the header feels heavy/,
+      })
+    );
+    fireEvent.click(other);
+    await wait(200);
+
+    expect(screen.getByText("Fix: the header feels heavy")).toBeTruthy();
+    expect(
+      route
+        .server()
+        .calls.some(({ search }) => search.get("session") === BUTTON.id)
+    ).toBeFalsy();
+  });
 
   it("says when a session's files are gone and drops it from the list", async () => {
     await showPlace(HEADER, BUTTON);
@@ -160,9 +190,42 @@ describe("deleting from the history", () => {
 
     expect(route.server().sessions.size).toBe(2);
     expect(savedRows()).toHaveLength(2);
+    expect(focusedIn(row) ?? document.activeElement).toBe(
+      within(row).getByRole("button", { name: DELETE_SESSION_NAME })
+    );
   });
+});
 
-  it("removes only the chosen session", async () => {
+describe("a delete on its way", () => {
+  it("asks the server once when pressed twice, with no Keep left to press", async () => {
+    await showPlace(HEADER, BUTTON);
+    await openHistory();
+    const row = rowSaying("the header feels heavy");
+    fireEvent.click(
+      within(row).getByRole("button", { name: DELETE_SESSION_NAME })
+    );
+    const confirm = within(row).getByRole("button", {
+      name: CONFIRM_DELETE_NAME,
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(within(row).queryByRole("button", { name: KEEP_NAME })).toBeNull();
+    await wait(50);
+
+    expect(
+      route
+        .server()
+        .calls.filter(
+          ({ method, path }) =>
+            method === "POST" && path === ENDPOINTS.voiceHistory
+        )
+    ).toHaveLength(1);
+    expect(savedRows()).toHaveLength(1);
+  });
+});
+
+describe("a deleted session", () => {
+  it("is the only one removed", async () => {
     await showPlace(HEADER, BUTTON);
     await openHistory();
     const row = rowSaying("the header feels heavy");

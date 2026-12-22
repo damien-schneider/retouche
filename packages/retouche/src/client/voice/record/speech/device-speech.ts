@@ -49,6 +49,10 @@ export class DeviceSpeech implements SpeechSource {
     this.start(language);
   }
 
+  flush(): void {
+    this.#stream.flush();
+  }
+
   stop(): void {
     this.#generation++;
     this.#stream.stop();

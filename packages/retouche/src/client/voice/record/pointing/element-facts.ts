@@ -5,6 +5,10 @@ import {
   type SiteLocation,
 } from "../../../picker/notes/element-context";
 
+// A pointed page container can hold megabytes of text, resent with every moment, and a record
+// past the dev route's body limit would never save. Views and prompts read its first 80 characters.
+const MAX_TEXT_CHARS = 1000;
+
 const INTERACTIVE = [
   "a",
   "button",
@@ -17,9 +21,6 @@ const INTERACTIVE = [
     (role) => `[role="${role}"]`
   ),
 ].join(", ");
-
-const TEXT_LENGTH = 80;
-const WHITESPACE = /\s+/g;
 
 const IMPLICIT_ROLES = new Map(
   Object.entries({
@@ -92,17 +93,6 @@ function roleOf(element: Element): string | null {
   return IMPLICIT_ROLES.get(element.localName) ?? null;
 }
 
-function textOf(element: Element): string {
-  const named =
-    element.getAttribute("aria-label") ??
-    element.getAttribute("placeholder") ??
-    element.textContent;
-  const text = named.replaceAll(WHITESPACE, " ").trim();
-  return text.length > TEXT_LENGTH
-    ? `${text.slice(0, TEXT_LENGTH - 1).trimEnd()}…`
-    : text;
-}
-
 function siteOf(location: SiteLocation | null | undefined): VoiceSite | null {
   return location
     ? {
@@ -116,11 +106,13 @@ function siteOf(location: SiteLocation | null | undefined): VoiceSite | null {
 export function elementFacts(element: Element): VoiceElement {
   const sites = locatedSites(element);
   return {
+    ariaLabel: element.getAttribute("aria-label"),
     callSite: siteOf(sites?.callSite),
     component: componentOf(element),
     componentSite: siteOf(sites?.component),
+    placeholder: element.getAttribute("placeholder"),
     role: roleOf(element),
     tag: element.localName,
-    text: textOf(element),
+    textContent: element.textContent.slice(0, MAX_TEXT_CHARS),
   };
 }

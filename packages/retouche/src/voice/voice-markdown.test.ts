@@ -6,7 +6,7 @@ import {
   voicePassage,
   voiceSession,
   voiceShot,
-} from "../client/voice/view/voice-fixture";
+} from "../client/voice/testing/voice-fixture";
 import { clock } from "../clock";
 import { reviewItems } from "./review-items";
 import { sessionMarkdown } from "./voice-markdown";

@@ -18,6 +18,8 @@ const FRESH_MS = 24 * 60 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 5000;
 
+const RETRY_MS = 5 * 60 * 1000;
+
 const NO_ENTRIES: RegistryEntry[] = [];
 
 const launchFields = {
@@ -156,13 +158,19 @@ export function createRegistrySource(env: RouteEnv): RegistrySource {
   }
   const cached = readCache(location);
   let fetched: RegistryEntry[] | null = null;
-  const refreshing = async (): Promise<void> => {
+  let askedAt = 0;
+  const ask = async (): Promise<void> => {
+    askedAt = Date.now();
     fetched = await refresh(location, cached);
   };
-  void refreshing();
+  void ask();
   return {
     entries: async () => {
       const cache = await cached;
+      // A dev server started offline gets the registry once it is back online.
+      if (fetched === null && Date.now() - askedAt >= RETRY_MS) {
+        void ask();
+      }
       return fetched ?? cache?.entries ?? NO_ENTRIES;
     },
   };

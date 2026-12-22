@@ -67,6 +67,15 @@ function partsOf(shown: Shown): string[] {
   ].filter((part) => part !== null);
 }
 
+// One count for the run line: what the last run read and wrote.
+export function runTokens(usage: VoiceUsage | null): string | null {
+  const counted = [usage?.inputTokens ?? null, usage?.outputTokens ?? null];
+  const reported = counted.filter((count) => count !== null);
+  return reported.length === 0
+    ? null
+    : `${COMPACT.format(reported.reduce((sum, count) => sum + count))} tokens`;
+}
+
 export function RunUsage({ runs }: { runs: VoiceAnalysisRun[] }) {
   const last = runs.at(-1);
   if (last === undefined) {

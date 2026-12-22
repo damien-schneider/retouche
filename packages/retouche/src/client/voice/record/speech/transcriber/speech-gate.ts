@@ -5,7 +5,7 @@ export interface SpokenSpan {
   startAt: number;
 }
 
-export interface GateEvents {
+interface GateEvents {
   onClose: (span: SpokenSpan) => void;
   onIdle: (now: number) => void;
   onLost: () => void;

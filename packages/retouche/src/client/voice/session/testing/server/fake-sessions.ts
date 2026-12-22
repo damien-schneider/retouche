@@ -35,6 +35,7 @@ export function created(
     moments: [],
     origin: request.origin,
     passages: [],
+    revision: 0,
     shots: [],
     startedAt: request.startedAt,
     undoAsked: [],

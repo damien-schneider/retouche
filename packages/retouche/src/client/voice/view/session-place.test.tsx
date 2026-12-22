@@ -9,18 +9,18 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
 import { CONVERSATION_NAME } from "../feedback/feedback-list";
-import { VoiceView } from "../voice-view";
-import { WRITE_NAME } from "./analysis-line";
-import { COPY_ALL_NAME } from "./session-actions";
-import { BACK_TO_START_NAME } from "./spots/voice-head";
-import { VoiceHarness } from "./testing/voice-harness";
 import {
   fakeVoice,
   voiceFeedback,
   voicePassage,
   voiceRun,
   voiceSession,
-} from "./voice-fixture";
+} from "../testing/voice-fixture";
+import { VoiceView } from "../voice-view";
+import { WRITE_NAME } from "./analysis-line";
+import { COPY_ALL_NAME } from "./session-actions";
+import { BACK_TO_START_NAME } from "./spots/voice-head";
+import { VoiceHarness } from "./testing/voice-harness";
 
 const CLAUDE: ListedAgent = {
   id: "claude",
@@ -54,10 +54,7 @@ const written = voiceSession({
 });
 
 function writerLine(): HTMLElement {
-  return screen.getByRole("button", {
-    expanded: false,
-    name: new RegExp(CLAUDE.name),
-  });
+  return screen.getByRole("button", { name: new RegExp(CLAUDE.name) });
 }
 
 describe("after recording", () => {
@@ -92,17 +89,39 @@ describe("after recording", () => {
     ]);
   });
 
-  it("names the agent that wrote the feedback after the conversation, and its model behind the arrow", () => {
+  it("names the agent that wrote the feedback under its replies, and its model in the line's tip", () => {
     const { voice } = fakeVoice({ session: written });
     render(<VoiceView editor={null} voice={voice} />);
 
-    const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
-    expect(conversation.compareDocumentPosition(writerLine())).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
-    expect(screen.queryByText("Claude Sonnet 5.5")).toBeNull();
+    expect(
+      screen.getByText("Make Save blue").compareDocumentPosition(writerLine())
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(writerLine().textContent).not.toContain("Claude Sonnet 5.5");
+    expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.click(writerLine());
-    expect(screen.getByText("Claude Sonnet 5.5")).toBeTruthy();
+    expect(screen.getByRole("tooltip").textContent).toContain(
+      "Claude Sonnet 5.5"
+    );
+  });
+});
+
+describe("recording again after feedback", () => {
+  it("keeps the agent's line between its replies and what is said next", () => {
+    const more = voiceSession({
+      ...written,
+      passages: [
+        ...written.passages,
+        voicePassage("p3", { startMs: 20_000, text: "Move the link lower" }),
+      ],
+    });
+    const { voice } = fakeVoice({ phase: "recording", session: more });
+    render(<VoiceView editor={null} voice={voice} />);
+
+    expect(
+      writerLine().compareDocumentPosition(
+        screen.getByText("Move the link lower")
+      )
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });
 
@@ -122,7 +141,7 @@ describe("the session afterwards", () => {
     expect(screen.getAllByText("The header feels heavy")).toHaveLength(1);
   });
 
-  it("copies the feedback from after the conversation", () => {
+  it("copies the feedback from above the conversation", () => {
     const { voice } = fakeVoice({ session: written });
     render(<VoiceView editor={null} voice={voice} />);
 
@@ -130,7 +149,7 @@ describe("the session afterwards", () => {
     const copyAll = screen.getByRole("button", { name: COPY_ALL_NAME });
     expect(conversation.contains(copyAll)).toBeFalsy();
     expect(conversation.compareDocumentPosition(copyAll)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_PRECEDING
     );
   });
 

@@ -12,7 +12,6 @@ import { z } from "zod";
 import { EDITOR_NAME } from "../../code/code-panel";
 import { editorUrl } from "../../code/editor-url";
 import { captureClipboard } from "../../testing/layer-page";
-import { COPY_ALL_NAME } from "../view/session-actions";
 import {
   type FakeVoice,
   fakeVoice,
@@ -21,11 +20,13 @@ import {
   voicePassage,
   voiceSession,
   voiceShot,
-} from "../view/voice-fixture";
+} from "../testing/voice-fixture";
+import { COPY_ALL_NAME } from "../view/session-actions";
 import { VoiceView } from "../voice-view";
 import { COPY_NAME, DISMISS_NAME } from "./feedback-card";
 import { FULL_SCREEN_NAME } from "./figure/feedback-figure";
 import { CLOSE_SHOT_NAME, SHOT_NAME } from "./figure/shot-viewer";
+import { POINTED_NAME } from "./pointed-attachments";
 
 afterEach(() => {
   cleanup();
@@ -133,7 +134,7 @@ describe("a feedback card", () => {
     expect(card.textContent).toContain("SaveButton");
   });
 
-  it("opens the call site in the editor", () => {
+  it("opens the call site in the editor from the outlined element", () => {
     const { voice } = fakeVoice({ session: reviewed });
     render(<VoiceView editor="vscode" voice={voice} />);
 
@@ -180,7 +181,6 @@ describe("a card's tools", () => {
     const card = feedbackCard();
     const tools = [
       within(card).getByRole("button", { name: COPY_NAME }),
-      within(card).getByRole("link", { name: EDITOR_NAME }),
       within(card).getByRole("button", { name: DISMISS_NAME }),
     ];
 
@@ -209,6 +209,28 @@ describe("a card's tools", () => {
     const row = rowHolding(copy, "1:15");
     expect(row).toBeTruthy();
     expect(row?.contains(within(card).getByRole("heading"))).toBeFalsy();
+  });
+});
+
+describe("what a passage pointed at", () => {
+  it("opens its call site in the editor", () => {
+    const { voice } = fakeVoice({
+      session: voiceSession({
+        moments: [voiceMoment("m1")],
+        passages: [voicePassage("p1", { momentIds: ["m1"] })],
+      }),
+    });
+    render(<VoiceView editor="vscode" voice={voice} />);
+
+    const pointed = screen.getByRole("list", { name: POINTED_NAME });
+
+    expect(within(pointed).getByRole("link").getAttribute("href")).toBe(
+      editorUrl("vscode", {
+        absolutePath: "/repo/src/App.tsx",
+        column: null,
+        line: 12,
+      })
+    );
   });
 });
 
@@ -305,6 +327,37 @@ describe("copying the review", () => {
       );
     });
     expect(actions.uploadFigure).not.toHaveBeenCalled();
+  });
+});
+
+describe("copying twice in a row", () => {
+  it("leaves the clipboard to the last press when the first is still saving its figure", async () => {
+    const writeText = captureClipboard();
+    stubCanvas();
+    const { actions, voice } = fakeVoice({
+      session: reviewed,
+      shotUrls: new Map([["h1", SHOT_URL]]),
+    });
+    const slow = Promise.withResolvers<string | null>();
+    actions.uploadFigure
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(FIGURE_PATH);
+    render(<VoiceView editor={null} voice={voice} />);
+
+    fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
+    await waitFor(() => {
+      expect(actions.uploadFigure).toHaveBeenCalledOnce();
+    });
+    fireEvent.click(
+      within(feedbackCard()).getByRole("button", { name: COPY_NAME })
+    );
+    await screen.findByRole("button", { name: "Copied" });
+    slow.resolve(FIGURE_PATH);
+    await slow.promise;
+    await Promise.resolve();
+
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: COPY_ALL_NAME })).toBeTruthy();
   });
 });
 

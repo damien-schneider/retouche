@@ -8,7 +8,7 @@ import {
   type Readiness,
   settled,
 } from "../../../page/wave/gl/wave-program";
-import type { FigureFocus } from "../figure-geometry";
+import type { FigureFocus } from "../outline-place";
 import { DEVELOP_FRAGMENT } from "./develop-shader";
 
 export interface DevelopFrame {
@@ -21,7 +21,7 @@ export interface DevelopRenderer {
   draw: (frame: DevelopFrame) => Readiness;
 }
 
-export interface DevelopScene {
+interface DevelopScene {
   focus: FigureFocus;
   image: ImageBitmap;
   tones: WaveTones;

@@ -13,7 +13,7 @@ import type { EditLog } from "./edit-log";
 import { type LiveRun, BusyFaces, StopButton } from "./edit-turn";
 import type { EditRun, Edits } from "./use-edits";
 
-export const EDITOR_NAME = "Edited by";
+const EDITOR_NAME = "Edited by";
 export const START_EDITING_NAME = "Start editing";
 
 const NEEDS_ADAPTER = "Needs its ACP adapter";
@@ -128,9 +128,10 @@ export function StartButton({
       aria-busy={isStarting}
       className="dt-copy dt-voice-copy"
       data-variant="primary"
-      disabled={isStarting}
       onClick={() => {
-        edits.start(agent.id, editAgent.choices);
+        if (!isStarting) {
+          edits.start(agent.id, editAgent.choices);
+        }
       }}
       type="button"
     >

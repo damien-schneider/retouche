@@ -78,6 +78,16 @@ export class StreamSource implements SpeechSource {
     this.#showState();
   }
 
+  flush(): void {
+    if (this.#live) {
+      this.#keepWords(this.#live);
+    }
+  }
+
+  get isTranscribing(): boolean {
+    return this.#queue.isWaiting;
+  }
+
   async settled(): Promise<void> {
     await this.#queue.settled();
   }
@@ -155,32 +165,43 @@ export class StreamSource implements SpeechSource {
       return;
     }
     this.#live = null;
-    this.#events.endUtterance();
+    this.#keepWords(live);
     this.#queue.fail();
     this.#showState();
+  }
+
+  #keepWords(live: LiveStream): void {
+    const hear = this.#queue.hold({
+      endAt: Date.now(),
+      openingId: this.#events.endUtterance(),
+      startAt: live.openedAt - LEAD_MS,
+    });
+    hear(live.takeWords());
   }
 
   async #hear(live: LiveStream, hear: HearPassage): Promise<void> {
     const { signal } = this.#aborter;
     const said = live.text;
-    const heard = await live.end(this.#tap?.take() ?? "");
+    const isWhole = await live.end(this.#tap?.take() ?? "");
     if (!signal.aborted) {
       if (this.#ending === said) {
         this.#ending = "";
       }
-      hear(heard);
+      hear(live.takeWords());
+      if (!isWhole) {
+        this.#queue.fail();
+      }
       this.#showState();
     }
   }
 
   #showState(): void {
     const live = this.#live;
-    if (live) {
-      this.#events.onInterim(live.text || LISTENING);
-    } else {
-      this.#events.onInterim(
-        this.#queue.isWaiting ? this.#ending || LISTENING : ""
-      );
+    if (live === null && !this.#queue.isWaiting) {
+      this.#events.onInterim("");
+      return;
     }
+    const heard = live?.text ?? this.#ending;
+    this.#events.onInterim(heard === "" ? LISTENING : heard);
   }
 }

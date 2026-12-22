@@ -11,7 +11,9 @@ import {
   notSignedIn,
   tookTooLong,
 } from "../agent-backend";
+import { oneLine } from "../launch/failure-reason";
 import { jsonAnswer } from "../text-answer";
+import { lenient } from "../usage";
 import { cardSetup } from "./acp-permission";
 import {
   type AcpLaunch,
@@ -24,10 +26,15 @@ import { type StopReason, takeTurn, type TurnOutcome } from "./acp-turn";
 
 const AUTH_REQUIRED = -32_000;
 
+const INTERNAL_ERROR = -32_603;
+
 const caughtSchema = z.object({
   code: z.number().optional(),
+  data: lenient(z.object({ details: z.string().min(1) })),
   message: z.string(),
 });
+
+type Caught = z.infer<typeof caughtSchema>;
 
 const CANCEL_GRACE_MS = 2000;
 
@@ -78,9 +85,15 @@ function deadline(signal: AbortSignal): Deadline {
   };
 }
 
-export interface AcpFailure {
+interface AcpFailure {
   message: string;
   signedOut: boolean;
+}
+
+// An agent on the ACP SDK answers its own errors as "Internal error", with what
+// went wrong beside it.
+function reasonOf({ code, data, message }: Caught): string {
+  return code === INTERNAL_ERROR ? (data?.details ?? message) : message;
 }
 
 export function acpFailure(config: AcpLaunch, cause: unknown): AcpFailure {
@@ -91,8 +104,11 @@ export function acpFailure(config: AcpLaunch, cause: unknown): AcpFailure {
       signedOut: true,
     };
   }
-  const reason = caught.success ? caught.data.message : String(cause);
-  return { message: `${config.name} failed: ${reason}`, signedOut: false };
+  const reason = caught.success ? reasonOf(caught.data) : String(cause);
+  return {
+    message: `${config.name} failed: ${oneLine(reason)}`,
+    signedOut: false,
+  };
 }
 
 async function exitReply(

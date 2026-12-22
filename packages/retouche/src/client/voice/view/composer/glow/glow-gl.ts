@@ -11,14 +11,14 @@ import {
 import type { GlowPlace } from "./glow-place";
 import { GLOW_FRAGMENT } from "./glow-shader";
 
-export interface GlowFrame {
+interface GlowFrame {
   level: number;
   on: number;
   place: GlowPlace;
   time: number;
 }
 
-export interface GlowRenderer {
+interface GlowRenderer {
   dispose: () => void;
   draw: (frame: GlowFrame) => Readiness;
 }

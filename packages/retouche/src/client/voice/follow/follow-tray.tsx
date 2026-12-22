@@ -20,7 +20,7 @@ import { ChoiceName } from "../view/settings/choice";
 import type { Voice } from "../voice";
 import { FollowContext, useFollowContext } from "./follow-context";
 
-export const FOLLOW_GROUP_NAME = "Apply as you talk";
+const FOLLOW_GROUP_NAME = "Apply as you talk";
 export const COPY_PROMPT_NAME = "Copy prompt";
 export const FOLLOWING_NAME = "Agent following";
 export const WAITING_NAME = "Waiting for your agent";
@@ -70,8 +70,11 @@ function handingOut(copier: ReviewCopy, onCopied: () => void): ReviewCopy {
   return {
     ...copier,
     copy: async (request) => {
-      await copier.copy(request);
-      onCopied();
+      const isCopied = await copier.copy(request);
+      if (isCopied) {
+        onCopied();
+      }
+      return isCopied;
     },
   };
 }

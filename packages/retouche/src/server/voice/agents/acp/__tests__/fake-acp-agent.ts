@@ -11,9 +11,11 @@ export type FakeFlag =
   | "--auth"
   | "--config-options"
   | "--crash"
+  | "--dies-opening"
   | "--hang"
   | "--ignore-term"
   | "--image-prompts"
+  | "--internal-error"
   | "--only-allow"
   | "--model"
   | "--modes"
@@ -81,6 +83,10 @@ async function prompt() {
   if (has("--hang")) {
     return;
   }
+  if (has("--internal-error")) {
+    send({ id: promptId, error: { code: -32603, message: "Internal error", data: { details: "Your plan has no credit left" } } });
+    return;
+  }
   if (has("--permission")) {
     const permit = (toolCall) => ask("session/request_permission", { sessionId: "s1", toolCall, options: permissionOptions });
     const here = [{ path: process.cwd() }];
@@ -126,6 +132,10 @@ const models = { currentModelId: "fake-model-1", availableModels: [{ modelId: "f
 const handlers = {
   initialize: (message) => send({ id: message.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: has("--image-prompts") } }, authMethods: [] } }),
   "session/new": (message) => {
+    if (has("--dies-opening")) {
+      process.stderr.write("Unknown option --acp\n");
+      process.exit(2);
+    }
     if (has("--auth")) {
       send({ id: message.id, error: { code: -32000, message: "Authentication required" } });
       return;

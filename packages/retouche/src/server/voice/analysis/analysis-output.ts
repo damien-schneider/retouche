@@ -36,8 +36,8 @@ export const agentFeedbackSchema = z.object({
   items: z.array(
     z.object({
       detail: z.string(),
-      id: z.string().nullable(),
-      moment: z.string().nullable(),
+      id: z.string().nullable().default(null),
+      moment: z.string().nullable().default(null),
       passages: z.array(z.string()),
       quote: z.string(),
       title: z.string(),
@@ -46,7 +46,7 @@ export const agentFeedbackSchema = z.object({
   removed: z.array(z.string()).default([]),
 });
 
-export type AgentFeedback = z.infer<typeof agentFeedbackSchema>;
+type AgentFeedback = z.infer<typeof agentFeedbackSchema>;
 
 export type AgentAnswer = z.input<typeof agentFeedbackSchema>;
 
@@ -60,17 +60,6 @@ export interface FeedbackChanges {
 interface MappingContext {
   material: AnalysisMaterial;
   session: VoiceSession;
-}
-
-const NUMBERED_ID = /^f-(?<number>\d+)$/;
-
-function highestNumber(session: VoiceSession): number {
-  return Math.max(
-    0,
-    ...[...session.feedback, ...session.dismissed].map(({ id }) =>
-      Number(NUMBERED_ID.exec(id)?.groups?.number ?? 0)
-    )
-  );
 }
 
 function idsOf(
@@ -113,7 +102,9 @@ export function mapFeedback(
   const { material, session } = context;
   const byStart = passageOrder(session);
   const revised = revisedIds(feedback.items, material.feedbackIds);
-  let next = highestNumber(session);
+  // Numbered by run, so a card never takes the id of one an earlier run removed:
+  // the agent applying the cards would take it for the old one and skip it.
+  const run = session.analysis.runs.length + 1;
   const items = feedback.items.flatMap((item, index): VoiceFeedback[] => {
     const passageIds = idsOf(item.passages, material.passageIds).toSorted(
       byStart
@@ -127,7 +118,7 @@ export function mapFeedback(
       {
         detail: item.detail.trim(),
         figure: null,
-        id: revised[index] ?? `f-${++next}`,
+        id: revised[index] ?? `f-${run}-${index + 1}`,
         momentId,
         passageIds,
         quote: item.quote.trim(),

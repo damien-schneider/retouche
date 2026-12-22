@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { type MicMeter, openMic } from "../../../record/mic-level";
+import { type MicMeter, openMeteredMic } from "../../../record/mic-level";
 import type { CaptureProblem } from "../../../voice";
 
-export interface Microphone {
+interface Microphone {
   id: string;
   label: string;
 }
@@ -86,7 +86,7 @@ function useOpenedMic({
     let isCurrent = true;
     let meter: MicMeter | null = null;
     const open = async () => {
-      const opening = await openMic(microphone, () => {
+      const opening = await openMeteredMic(microphone, () => {
         setOpened({ meter: null, problem: "mic-missing" });
       });
       if (opening.kind === "open") {

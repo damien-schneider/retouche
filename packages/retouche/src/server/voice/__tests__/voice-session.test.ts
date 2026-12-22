@@ -10,6 +10,7 @@ import {
   ROUTE_BASE,
   statusSchema,
   type VoicePassage,
+  type VoiceSession,
 } from "../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../handler";
 import {
@@ -99,6 +100,86 @@ describe("voice sessions", () => {
     await expect(sessionFrom(await end(null))).resolves.toMatchObject({
       endedAt: null,
     });
+  });
+});
+
+async function askForOneRecording(): Promise<VoiceSession> {
+  return await sessionFrom(
+    await handler(
+      routeRequest("/voice/session", {
+        kind: "create",
+        language: "fr-FR",
+        origin: "http://localhost:3000",
+        startedAt: 1_600_000_000_000,
+      })
+    )
+  );
+}
+
+describe("answers the page may miss or get late", () => {
+  it("answers a recording asked for twice with one session", async () => {
+    const [first, atOnce] = await Promise.all([
+      askForOneRecording(),
+      askForOneRecording(),
+    ]);
+    const later = await askForOneRecording();
+
+    expect(atOnce.id).toBe(first.id);
+    expect(later.id).toBe(first.id);
+  });
+
+  it("counts each write, so a late answer is told from a newer one", async () => {
+    const created = await createSession(handler);
+    const first = await sessionFrom(
+      await record(created.id, [passage("p1", 1000)])
+    );
+    const second = await sessionFrom(
+      await record(created.id, [passage("p2", 5000)])
+    );
+
+    expect(first.revision).toBeGreaterThan(created.revision);
+    expect(second.revision).toBeGreaterThan(first.revision);
+  });
+});
+
+describe("a session two dev servers of one project share", () => {
+  const other = createRouteHandler({ root: sandbox }, env);
+
+  it("reads and keeps what the other one wrote", async () => {
+    const { id } = await createSession(handler);
+    await record(id, [passage("p1", 1000)]);
+    await other(
+      routeRequest("/voice/session", {
+        id,
+        kind: "record",
+        moments: [],
+        passages: [passage("p2", 2000)],
+      })
+    );
+    const session = await sessionFrom(await record(id, [passage("p3", 3000)]));
+
+    expect(passageIds(session)).toStrictEqual(["p1", "p2", "p3"]);
+  });
+
+  it("stays deleted once the other one deleted it", async () => {
+    const { id } = await createSession(handler);
+    await other(routeRequest("/voice/history", { delete: id }));
+
+    const recorded = await record(id, [passage("p1", 1000)]);
+    expect(recorded.status).toBe(404);
+  });
+});
+
+describe("a transcriber address pasted without http://", () => {
+  it("stops the dev server with what the address starts with", () => {
+    const transcriber = {
+      baseUrl: "localhost:11434/v1",
+      model: "whisper",
+      name: "Local",
+    };
+    expect(() =>
+      createRouteHandler({ root: sandbox, voice: { transcriber } }, env)
+    ).toThrow("starts with http:// or https://");
   });
 });
 

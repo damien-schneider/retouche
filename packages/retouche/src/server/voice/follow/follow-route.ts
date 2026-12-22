@@ -40,11 +40,17 @@ export function retoucheCli(root: string): string | null {
   }
 }
 
+/** How a shell runs the CLI at `cli`, with the runtime this process proves is installed. */
+export function cliCommand(cli: string): string {
+  const runtime = process.versions.bun === undefined ? "node" : "bun";
+  return `${runtime} ${JSON.stringify(cli)}`;
+}
+
 export function followSetup(root: string): FollowSetup | null {
   const cli = retoucheCli(root);
   return cli === null
     ? null
-    : { command: `node ${JSON.stringify(cli)}`, project: projectId(root) };
+    : { command: cliCommand(cli), project: projectId(root) };
 }
 
 export async function getFollow(

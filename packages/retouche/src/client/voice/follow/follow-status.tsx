@@ -22,7 +22,7 @@ const IS_HANDLED: Record<FollowState, boolean> = {
   working: false,
 };
 
-export function cardFollow(
+function cardFollow(
   card: FollowCard | undefined,
   isUndoAsked: boolean
 ): CardFollow | null {

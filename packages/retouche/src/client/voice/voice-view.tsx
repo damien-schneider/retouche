@@ -3,7 +3,7 @@ import { reviewItems } from "../../voice/review-items";
 import { Conversation } from "./feedback/feedback-list";
 import { useReviewCopy } from "./feedback/use-review-copy";
 import { warmCapture } from "./record/screens/snapdom-capture";
-import { AnalysisLine } from "./view/analysis-line";
+import { AnalysisLine, WrittenRunLine, writtenRun } from "./view/analysis-line";
 import { counted } from "./view/counted";
 import { VoiceRecording } from "./view/live/voice-recording";
 import { CopyFeedback } from "./view/session-actions";
@@ -41,6 +41,7 @@ export function VoiceView({
   const copier = useReviewCopy(voice);
   const { followed, phase, session } = voice;
   const { isUnderway } = PHASE_TRAITS[phase];
+  const run = session && writtenRun(session);
   return (
     <div className="dt-voice" ref={warmCapture}>
       <p aria-live="polite" className="dt-sr-only">
@@ -49,26 +50,29 @@ export function VoiceView({
       {showsStart(voice) ? (
         <VoiceStart />
       ) : (
-        <div className="dt-voice-session" ref={stickToBottom}>
-          <Conversation
-            copier={copier}
-            editor={editor}
-            follow={followed}
-            tail={isUnderway ? <VoiceRecording voice={voice} /> : null}
-            voice={voice}
-          />
-          <div className="dt-voice-params">
-            <AnalysisLine voice={voice} />
-            {session && (
-              <CopyFeedback
-                copier={copier}
-                follow={followed}
-                items={reviewItems(session)}
-                voice={voice}
-              />
-            )}
+        <>
+          {session && (
+            <CopyFeedback
+              copier={copier}
+              follow={followed}
+              items={reviewItems(session)}
+              voice={voice}
+            />
+          )}
+          <div className="dt-voice-session" ref={stickToBottom}>
+            <Conversation
+              copier={copier}
+              editor={editor}
+              follow={followed}
+              tail={isUnderway ? <VoiceRecording voice={voice} /> : null}
+              voice={voice}
+              written={run && <WrittenRunLine run={run} />}
+            />
+            <div className="dt-voice-params">
+              <AnalysisLine voice={voice} />
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

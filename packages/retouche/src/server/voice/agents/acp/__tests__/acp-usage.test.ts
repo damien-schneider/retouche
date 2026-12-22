@@ -37,6 +37,17 @@ async function run(flags: FakeFlag[]) {
   return await createAcpBackend(agent.config).run(callFor());
 }
 
+describe("an ACP agent whose own error came back as an internal one", () => {
+  it("fails with what went wrong", async () => {
+    const reply = await run(["--internal-error"]);
+
+    expect(reply).toMatchObject({
+      error: "Fake Agent failed: Your plan has no credit left",
+      ok: false,
+    });
+  });
+});
+
 describe("the tokens an ACP agent reports for a run", () => {
   it("come from its prompt answer, with the session's latest cost in dollars", async () => {
     const reply = await run(["--usage"]);

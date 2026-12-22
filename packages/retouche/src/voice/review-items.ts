@@ -1,4 +1,9 @@
-import type { VoiceMoment, VoicePassage, VoiceSession } from "../protocol";
+import {
+  elementLabel,
+  type VoiceMoment,
+  type VoicePassage,
+  type VoiceSession,
+} from "../protocol";
 import { pendingPassages } from "./session-items";
 import { spokenWords, wordTimes } from "./spoken-timeline";
 
@@ -118,8 +123,9 @@ function distinctElements(
     if (!moment) {
       return [];
     }
-    const { callSite, component, tag, text } = moment.element;
-    const element = JSON.stringify([component, tag, callSite, text]);
+    const { callSite, component, tag } = moment.element;
+    const label = elementLabel(moment.element);
+    const element = JSON.stringify([component, tag, callSite, label]);
     if (seen.has(element)) {
       return [];
     }
@@ -157,8 +163,8 @@ export function conversationItems(session: VoiceSession): ReviewItem[] {
     order: 1,
   }));
   return [...said, ...written]
-    .toSorted(
-      (first, second) => first.at - second.at || first.order - second.order
+    .toSorted((first, second) =>
+      first.at === second.at ? first.order - second.order : first.at - second.at
     )
     .map(({ item }) => item);
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { cssPixels } from "../../../css-pixels";
 import { REDUCED_MOTION } from "../../../styles/tokens";
 import type { Point } from "../../../surface/dock-geometry";
 import { RECORDING_MARKS } from "../../view/live/live-styles";
@@ -25,9 +26,7 @@ export function originOf(canvas: HTMLCanvasElement): Point {
 
 export function cornerOf(canvas: HTMLCanvasElement): number {
   const stage = canvas.closest(".dt")?.querySelector(".dt-stage");
-  return stage
-    ? Number.parseFloat(getComputedStyle(stage).getPropertyValue("--r")) || 0
-    : 0;
+  return stage ? cssPixels(getComputedStyle(stage).getPropertyValue("--r")) : 0;
 }
 
 export type WaveState = "ending" | "launched" | "waiting";

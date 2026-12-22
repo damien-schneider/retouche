@@ -1,6 +1,6 @@
 import { deferred } from "../deferred";
 
-export type KeyedQueue = <T>(key: string, task: () => Promise<T>) => Promise<T>;
+type KeyedQueue = <T>(key: string, task: () => Promise<T>) => Promise<T>;
 
 export function createKeyedQueue(): KeyedQueue {
   const tails = new Map<string, Promise<null>>();

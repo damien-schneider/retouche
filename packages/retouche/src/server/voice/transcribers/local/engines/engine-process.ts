@@ -11,7 +11,7 @@ const KEPT_LINES = 6;
 
 const addressSchema = z.object({ port: z.number().int().positive() });
 
-export interface ProcessCommand {
+interface ProcessCommand {
   args: readonly string[];
   command: string;
   cwd: string;

@@ -140,6 +140,7 @@ const usageSchema = z.object({
 });
 
 const resultSchema = z.object({
+  errors: lenient(z.array(z.string())),
   is_error: z.boolean(),
   result: z.string().optional(),
   structured_output: z.unknown().optional(),
@@ -190,6 +191,11 @@ async function userMessage(prompt: AgentPrompt): Promise<string> {
   })}\n`;
 }
 
+function errorOf({ errors, result, subtype }: ClaudeResult): string | null {
+  const reasons = [result, errors?.join(" "), subtype];
+  return reasons.find((reason) => (reason ?? "").trim() !== "") ?? null;
+}
+
 function read(stdout: string): AgentReply {
   const result = jsonLines(stdout)
     .map((line) => resultSchema.safeParse(line))
@@ -199,11 +205,7 @@ function read(stdout: string): AgentReply {
   }
   const usage = resultUsage(result);
   if (result.is_error) {
-    return {
-      error: result.result ?? result.subtype ?? null,
-      ok: false,
-      usage,
-    };
+    return { error: errorOf(result), ok: false, usage };
   }
   if (result.structured_output !== undefined) {
     return { ok: true, output: result.structured_output, usage };

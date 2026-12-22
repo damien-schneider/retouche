@@ -1,16 +1,18 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import type { ClientContext } from "@agentclientprotocol/sdk";
+import type { ClientConnection } from "@agentclientprotocol/sdk";
 
 import type { AgentChoices } from "../../../../protocol";
 import type { AgentSettings } from "../../../../voice/analysis-wire";
 import { deferred } from "../../../deferred";
 import type { RouteEnv } from "../../../options";
+import { inTempFolder } from "../launch/temp-folder";
 import { acpFailure } from "./acp-backend";
 import { cardSetup } from "./acp-permission";
-import { type AcpLaunch, exitMessage, startAgentProcess } from "./acp-process";
+import {
+  type AcpLaunch,
+  type AgentExit,
+  exitMessage,
+  startAgentProcess,
+} from "./acp-process";
 import {
   prepareSession,
   type SessionSetup,
@@ -21,7 +23,8 @@ import { openSession } from "./acp-turn";
 const PROBE_TIMEOUT_MS = 30_000;
 
 interface SettingsRead {
-  agent: ClientContext;
+  connection: ClientConnection;
+  exited: Promise<AgentSettings>;
   launch: AcpLaunch;
   model: string | undefined;
   setup: SessionSetup<"cards">;
@@ -39,7 +42,8 @@ function probeChoices(
 }
 
 async function readSettings(read: SettingsRead): Promise<AgentSettings> {
-  const { agent, launch, model } = read;
+  const { connection, launch, model } = read;
+  const { agent } = connection;
   try {
     const { session } = await openSession(agent, read.setup);
     const prepared = await prepareSession({
@@ -56,6 +60,9 @@ async function readSettings(read: SettingsRead): Promise<AgentSettings> {
           kind: "failed",
         };
   } catch (error) {
+    if (connection.signal.aborted) {
+      return await read.exited;
+    }
     const failure = acpFailure(launch, error);
     return failure.signedOut
       ? { kind: "signed-out", message: failure.message }
@@ -63,13 +70,25 @@ async function readSettings(read: SettingsRead): Promise<AgentSettings> {
   }
 }
 
-export async function probeSettings(
-  launch: AcpLaunch,
-  env: RouteEnv,
-  model: string | undefined
+async function exitSettings(
+  name: string,
+  exiting: Promise<AgentExit>
 ): Promise<AgentSettings> {
-  const workdir = await mkdtemp(join(tmpdir(), "retouche-settings-"));
+  return { error: exitMessage(name, await exiting), kind: "failed" };
+}
+
+interface Probe {
+  env: RouteEnv;
+  model: string | undefined;
+  workdir: string;
+}
+
+async function probe(
+  launch: AcpLaunch,
+  { env, model, workdir }: Probe
+): Promise<AgentSettings> {
   const agentProcess = startAgentProcess(launch, { env, workdir });
+  const exited = exitSettings(launch.name, agentProcess.exit);
   const setup = cardSetup(workdir);
   const connection = setup.connect(agentProcess.stream);
   const late = deferred<AgentSettings>();
@@ -81,17 +100,24 @@ export async function probeSettings(
   }, PROBE_TIMEOUT_MS);
   try {
     return await Promise.race([
-      readSettings({ agent: connection.agent, launch, model, setup }),
-      agentProcess.exit.then((exit) => ({
-        error: exitMessage(launch.name, exit),
-        kind: "failed" as const,
-      })),
+      readSettings({ connection, exited, launch, model, setup }),
+      exited,
       late.promise,
     ]);
   } finally {
     clearTimeout(timer);
     connection.close();
     await agentProcess.stop();
-    await rm(workdir, { force: true, recursive: true });
   }
+}
+
+export async function probeSettings(
+  launch: AcpLaunch,
+  env: RouteEnv,
+  model: string | undefined
+): Promise<AgentSettings> {
+  return await inTempFolder(
+    "retouche-settings-",
+    async (workdir) => await probe(launch, { env, model, workdir })
+  );
 }

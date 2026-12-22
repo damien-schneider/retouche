@@ -24,8 +24,10 @@ import {
   type FakeReply,
   feedbackItem as item,
   recordedSession,
+  refusalFrom,
   routeRequest,
 } from "../../__tests__/voice-fixture";
+import { analysisResponse } from "../analysis-stream";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-analysis-runs-"));
 
@@ -142,6 +144,39 @@ describe("the cards an answer changes", () => {
     expect(after.dismissed.map((entry) => entry.id)).toStrictEqual([
       feedbackId,
     ]);
+  });
+});
+
+describe("the id of a new card", () => {
+  it("is never one an earlier card had, so an agent applying cards sees it", async () => {
+    const first = handlerWith("codex", codexReply({ items: [item({})] }));
+    const recorded = await recordedSession(first.handler);
+    const before = await analyze(first.handler, recorded.id);
+    const second = handlerWith(
+      "codex",
+      codexReply({ items: [], removed: ["F1"] })
+    );
+    await saidLater(second.handler, recorded);
+    const emptied = await analyze(second.handler, recorded.id);
+    const third = handlerWith("codex", codexReply({ items: [item({})] }));
+    const after = await analyze(third.handler, recorded.id);
+
+    expect(emptied.feedback).toStrictEqual([]);
+    expect(after.feedback).toHaveLength(1);
+    expect(after.feedback[0]?.id).not.toBe(before.feedback[0]?.id);
+  });
+});
+
+describe("a run that breaks", () => {
+  it("ends with a line saying why", async () => {
+    const response = analysisResponse(async (onStep) => {
+      onStep({ kind: "model", model: "sonnet" });
+      throw new Error("ENOSPC: no space left on device");
+    });
+
+    await expect(refusalFrom(response, 500)).resolves.toContain(
+      "no space left on device"
+    );
   });
 });
 

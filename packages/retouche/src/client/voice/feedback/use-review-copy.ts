@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ReviewItem } from "../../../voice/review-items";
+import { copyText } from "../../shell/copy/copy-text";
 import { COPY_FEEDBACK_MS } from "../../shell/prompt-button";
 import type { Voice } from "../voice";
 import { composeFigure } from "./figure/figure-compose";
@@ -16,7 +17,8 @@ export interface CopyRequest {
 }
 
 export interface ReviewCopy {
-  copy: (request: CopyRequest) => Promise<void>;
+  // Resolves true once the text is on the clipboard.
+  copy: (request: CopyRequest) => Promise<boolean>;
   stateOf: (key: string) => CopyState | null;
 }
 
@@ -39,7 +41,7 @@ async function withFigure(options: {
   if (imageUrl === null) {
     return item;
   }
-  const plan = planFigure({ rect: moment.rect, seed: item.id, shot });
+  const plan = planFigure({ moment, seed: item.id, shot });
   const png = await composeFigure({ accent, imageUrl, plan, shot });
   const figure =
     png === null
@@ -64,24 +66,13 @@ async function markdownOf(options: {
   return request.format(items);
 }
 
-async function textBlob(text: Promise<string>): Promise<Blob> {
-  return new Blob([await text], { type: "text/plain" });
+interface ShownCopy {
+  key: string;
+  state: CopyState;
 }
 
-async function writeClipboard(text: Promise<string>): Promise<void> {
-  if (typeof ClipboardItem === "undefined") {
-    await navigator.clipboard.writeText(await text);
-    return;
-  }
-  const item = new ClipboardItem({ "text/plain": textBlob(text) });
-  await navigator.clipboard.write([item]);
-}
-
-export function useReviewCopy(voice: Voice): ReviewCopy {
-  const [shown, setShown] = useState<{ key: string; state: CopyState } | null>(
-    null
-  );
-
+function useShownCopy() {
+  const [shown, setShown] = useState<ShownCopy | null>(null);
   useEffect(() => {
     if (!shown || shown.state === "working") {
       return;
@@ -93,17 +84,45 @@ export function useReviewCopy(voice: Voice): ReviewCopy {
       window.clearTimeout(timer);
     };
   }, [shown]);
+  return [shown, setShown] as const;
+}
+
+// The clipboard holds one text and the buttons share one state, so the last press owns both.
+export function useReviewCopy(voice: Voice): ReviewCopy {
+  const presses = useRef(0);
+  const [shown, setShown] = useShownCopy();
 
   const copy = async (request: CopyRequest) => {
-    setShown({ key: request.key, state: "working" });
+    const { key } = request;
+    if (shown?.key === key && shown.state === "working") {
+      return false;
+    }
+    presses.current += 1;
+    const press = presses.current;
+    const show = (state: CopyState) => {
+      if (presses.current === press) {
+        setShown({ key, state });
+      }
+    };
+    show("working");
     const accent = getComputedStyle(request.anchor)
       .getPropertyValue("--rt-accent")
       .trim();
+    // A figure can take a while to save; by then a later press may have filled the clipboard.
+    const latestText = async () => {
+      const text = await markdownOf({ accent, request, voice });
+      if (presses.current !== press) {
+        throw new Error("A later copy took the clipboard.");
+      }
+      return text;
+    };
     try {
-      await writeClipboard(markdownOf({ accent, request, voice }));
-      setShown({ key: request.key, state: "copied" });
+      await copyText(latestText());
+      show("copied");
+      return true;
     } catch {
-      setShown({ key: request.key, state: "failed" });
+      show("failed");
+      return false;
     }
   };
 

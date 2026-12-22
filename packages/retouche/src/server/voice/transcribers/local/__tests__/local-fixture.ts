@@ -89,7 +89,7 @@ const sentSchema = z.object({ audio: z.string().optional(), type: z.string() });
 
 const voxtral = { sockets: new Array<FakeVoxtralSocket>() };
 
-export class FakeVoxtralSocket extends EventTarget {
+class FakeVoxtralSocket extends EventTarget {
   readonly url: string;
   readonly ready: Promise<null>;
   isClosed = false;

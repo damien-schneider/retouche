@@ -1,10 +1,11 @@
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join } from "node:path";
+import { basename, delimiter, join, resolve } from "node:path";
 
 import type { BuiltInAgentId } from "../../../protocol";
 import type { RouteEnv } from "../../options";
+import { windowsCommandNames } from "./launch/shims";
 
 const OVERRIDES: Record<BuiltInAgentId, string> = {
   claude: "RETOUCHE_CLAUDE_PATH",
@@ -43,9 +44,15 @@ async function isExecutable(path: string): Promise<boolean> {
 }
 
 async function firstExecutable(paths: string[]): Promise<string | null> {
-  for (const path of paths) {
-    if (await isExecutable(path)) {
-      return path;
+  // Absolute, since an agent is started from a folder of its own.
+  const files = paths
+    .map((path) => resolve(path))
+    .flatMap((path) =>
+      process.platform === "win32" ? windowsCommandNames(path) : [path]
+    );
+  for (const file of files) {
+    if (await isExecutable(file)) {
+      return file;
     }
   }
   return null;
@@ -64,10 +71,9 @@ export async function findCommand(
   command: string,
   env: RouteEnv
 ): Promise<string | null> {
-  if (isAbsolute(command)) {
-    return (await isExecutable(command)) ? command : null;
-  }
-  return await firstExecutable(searchPaths(command, env));
+  return await firstExecutable(
+    command === basename(command) ? searchPaths(command, env) : [command]
+  );
 }
 
 export function agentOverride(agent: BuiltInAgentId, env: RouteEnv): string {
@@ -80,7 +86,7 @@ export async function findBuiltInAgent(
 ): Promise<string | null> {
   const override = agentOverride(agent, env);
   if (override !== "") {
-    return (await isExecutable(override)) ? override : null;
+    return await firstExecutable([override]);
   }
   return await firstExecutable([
     ...searchPaths(agent, env),

@@ -3,7 +3,7 @@ import { linkPassage } from "../../record/passage-links";
 import type { MomentLog } from "../../record/pointing/moment-log";
 import type { SpokenPassage } from "../../record/voice-recorder";
 
-export interface PassageEvents {
+interface PassageEvents {
   moments: () => MomentLog;
   onSettled: () => void;
 }
@@ -31,6 +31,14 @@ export class PassageQueue {
       const passage = this.#passages.get(id);
       return passage ? [passage] : [];
     });
+  }
+
+  get unposted(): VoicePassage[] {
+    return this.all
+      .filter(({ id }) => !this.#posted.has(id))
+      .map((passage) =>
+        this.#ready.has(passage.id) ? passage : this.#linked(passage)
+      );
   }
 
   get referencedMoments(): Set<string> {
@@ -61,6 +69,13 @@ export class PassageQueue {
         this.#settle(passage.id);
       }, SETTLE_MS)
     );
+  }
+
+  adopt(passages: readonly VoicePassage[]): void {
+    for (const passage of passages) {
+      this.#passages.set(passage.id, passage);
+      this.#ready.add(passage.id);
+    }
   }
 
   settleAll(): void {

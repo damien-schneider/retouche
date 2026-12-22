@@ -3,7 +3,6 @@ import {
   type VoiceAnalysisPreview,
   type VoiceFigureUpload,
   type VoiceSession,
-  type VoiceSessionRequest,
   type VoiceShot,
   voiceAnalysisPreviewSchema,
   voiceSessionSchema,
@@ -13,28 +12,25 @@ import { callDevRoute, DevRouteError } from "../../../route/dev-route";
 import type { MomentLog } from "../../record/pointing/moment-log";
 import type { SpokenPassage } from "../../record/voice-recorder";
 import { type AnalysisAsk, streamAnalysis } from "./analysis-run";
+import { CardChanges } from "./card-changes";
 import { PassageQueue } from "./passage-queue";
 import {
   draftSession,
+  linkedMoments,
   mergeSession,
-  newerAnalysis,
+  newerSession,
+  type SessionChange,
   type SessionDraft,
 } from "./session-view";
+import type { UnsentRecord } from "./voice-storage";
 
-export interface SyncEvents {
+interface SyncEvents {
   moments: () => MomentLog;
   onChange: () => void;
   onCreated: (id: string) => void;
   onRecorded: () => void;
   onSaved: (isSaved: boolean) => void;
 }
-
-type SessionChange =
-  Exclude<VoiceSessionRequest, { kind: "create" }> extends infer Change
-    ? Change extends unknown
-      ? Omit<Change, "id">
-      : never
-    : never;
 
 interface SessionCall {
   body: object;
@@ -53,6 +49,7 @@ export type SessionLoad = "failed" | "found" | "missing";
 export class SessionSync {
   readonly #events: SyncEvents;
   readonly #queue: PassageQueue;
+  readonly cards: CardChanges;
   #draft: SessionDraft | null = null;
   #id: string | null = null;
   #creating: Promise<string | null> | null = null;
@@ -60,8 +57,6 @@ export class SessionSync {
   #unsentShots = new Map<string, UnsentShot>();
   #unsentEnd: { endedAt: number | null } | null = null;
   #failed = new Set<string>();
-  #dismissing = new Map<string, Promise<unknown>>();
-  #restoring = new Set<string>();
   #flushing: Promise<void> | null = null;
   #requests = 0;
   #pending = new Set<Promise<unknown>>();
@@ -69,6 +64,10 @@ export class SessionSync {
 
   constructor(events: SyncEvents) {
     this.#events = events;
+    this.cards = new CardChanges({
+      onChange: events.onChange,
+      post: async (change) => await this.post(change),
+    });
     this.#queue = new PassageQueue({
       moments: events.moments,
       onSettled: () => {
@@ -87,12 +86,27 @@ export class SessionSync {
     return (
       base &&
       mergeSession(base, {
-        dismissing: this.#dismissing,
+        dismissing: this.cards.dismissing,
         moments: this.#events.moments().all,
         passages: this.#queue.all,
-        restoring: this.#restoring,
+        restoring: this.cards.restoring,
       })
     );
+  }
+
+  get unsent(): UnsentRecord | null {
+    const passages = this.#queue.unposted;
+    const isCreated = this.#id !== null;
+    if (passages.length === 0 && !(isCreated && this.#unsentEnd)) {
+      return null;
+    }
+    const moments = this.#events.moments().all;
+    return {
+      draft: isCreated ? null : this.#draft,
+      end: this.#unsentEnd,
+      moments: linkedMoments(passages, moments, this.#server),
+      passages,
+    };
   }
 
   begin(draft: SessionDraft): void {
@@ -111,8 +125,7 @@ export class SessionSync {
     this.#unsentShots = new Map();
     this.#unsentEnd = null;
     this.#failed = new Set();
-    this.#dismissing = new Map();
-    this.#restoring = new Set();
+    this.cards.clear();
     this.#flushing = null;
     this.#pending = new Set();
   }
@@ -138,8 +151,15 @@ export class SessionSync {
     }
   }
 
+  adopt({ draft, end, moments, passages }: UnsentRecord): void {
+    this.#draft = draft;
+    this.#unsentEnd = end;
+    this.#events.moments().adopt(moments);
+    this.#queue.adopt(passages);
+  }
+
   apply(session: VoiceSession): void {
-    this.#server = newerAnalysis(this.#server, session);
+    this.#server = newerSession(this.#server, session);
     this.#events.onChange();
   }
 
@@ -248,37 +268,18 @@ export class SessionSync {
     upload: Omit<VoiceFigureUpload, "session">
   ): Promise<string | null> {
     const { signal } = this.#aborter;
-    const id = this.#id;
+    const sessionId = this.#id;
     const session =
-      id === null
+      sessionId === null
         ? null
         : await this.#call({
-            body: { ...upload, session: id },
+            body: { ...upload, session: sessionId },
             endpoint: ENDPOINTS.voiceFigure,
             save: null,
             signal,
           });
     const item = session?.feedback.find(({ id }) => id === upload.feedback);
     return item?.figure ?? null;
-  }
-
-  async dismiss(feedbackId: string): Promise<void> {
-    const posted = this.post({ feedbackId, kind: "dismiss" });
-    this.#dismissing.set(feedbackId, posted);
-    this.#events.onChange();
-    await posted;
-    this.#dismissing.delete(feedbackId);
-    this.#events.onChange();
-  }
-
-  async restore(feedbackId: string): Promise<void> {
-    this.#restoring.add(feedbackId);
-    this.#events.onChange();
-    // A restore that overtook its dismiss would be undone by it.
-    await this.#dismissing.get(feedbackId);
-    await this.post({ feedbackId, kind: "restore" });
-    this.#restoring.delete(feedbackId);
-    this.#events.onChange();
   }
 
   async #resend(): Promise<void> {

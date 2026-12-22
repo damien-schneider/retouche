@@ -17,7 +17,10 @@ const nameSchema = z.string().trim().min(1);
 
 const endpointSchema = z.object({
   apiKeyEnv: z.string().trim().min(1).optional(),
-  baseUrl: z.url(),
+  baseUrl: z.url({
+    error: "The base URL starts with http:// or https://.",
+    protocol: /^https?$/,
+  }),
   model: z.string().trim().min(1),
   name: nameSchema,
 });

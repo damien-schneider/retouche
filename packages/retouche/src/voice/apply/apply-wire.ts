@@ -3,13 +3,7 @@ import { z } from "zod";
 import { agentChoicesSchema, voiceIdSchema } from "../../protocol";
 import { voiceRunStepSchema } from "../analysis-wire";
 
-export const APPLY_EVENTS = [
-  "new",
-  "revised",
-  "said",
-  "taken-back",
-  "undo",
-] as const;
+const APPLY_EVENTS = ["new", "revised", "said", "taken-back", "undo"] as const;
 
 const PERMISSION_KINDS = [
   "allow_always",

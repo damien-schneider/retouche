@@ -1,5 +1,5 @@
-import { realpath } from "node:fs/promises";
-import { basename, join, sep } from "node:path";
+import { open, realpath } from "node:fs/promises";
+import { basename, dirname, join, sep } from "node:path";
 
 import type { BuiltInAgentId, CatalogAgent } from "../../../../protocol";
 import type { RouteEnv } from "../../../options";
@@ -8,6 +8,7 @@ import {
   MASTRACODE_ACP_ARGS,
   MASTRACODE_MODE,
 } from "../cli/settings/mastracode-settings";
+import { shimTarget } from "../launch/shims";
 import type { RegistryEntry } from "./registry-source";
 
 export interface DetectedLaunch {
@@ -17,7 +18,7 @@ export interface DetectedLaunch {
 }
 
 /** An agent that speaks ACP itself: its own binary, plus these arguments. */
-export interface SelfAdapter {
+interface SelfAdapter {
   args: string[];
   mode?: string;
   signInCommand: string;
@@ -35,6 +36,8 @@ const ARCH_NAMES: Partial<Record<NodeJS.Architecture, string>> = {
 };
 
 const PACKAGE_VERSION = /(?<=.)@[^@/]*$/;
+
+const SHIM_MAX_BYTES = 16 * 1024;
 
 const BIN_SUFFIX = /-(?:cli|code)$/;
 
@@ -67,13 +70,32 @@ function packageNameOf(spec: string): string {
   return spec.replace(PACKAGE_VERSION, "");
 }
 
+async function startOf(file: string): Promise<string> {
+  const handle = await open(file);
+  try {
+    const { buffer, bytesRead } = await handle.read({
+      buffer: Buffer.alloc(SHIM_MAX_BYTES),
+    });
+    return buffer.toString("utf-8", 0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+
+// npm links a command to its package, except on Windows, where it writes a
+// script that starts it. pnpm writes one everywhere.
 async function insidePackage(
   command: string,
   packageName: string
 ): Promise<boolean> {
+  const folder = `${sep}${join("node_modules", packageName)}${sep}`;
   try {
     const real = await realpath(command);
-    return real.includes(`${sep}${join("node_modules", packageName)}${sep}`);
+    if (real.includes(folder)) {
+      return true;
+    }
+    const target = shimTarget(await startOf(real));
+    return target !== null && join(dirname(real), target).includes(folder);
   } catch {
     return false;
   }

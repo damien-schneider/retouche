@@ -226,6 +226,74 @@ describe("an agent following a session", () => {
   });
 });
 
+const SETTLED = {
+  analysis: { agent: null, at: 0, error: null, passageCount: 1, runs: [] },
+  feedback: [card("f-1", "Make the price bigger", "p-1")],
+  passages: [passage("p-1", 0)],
+};
+
+const WAITING = JSON.stringify({
+  id: 7,
+  jsonrpc: "2.0",
+  method: "tools/call",
+  params: { arguments: {}, name: FOLLOW_TOOL },
+});
+
+async function handedNow(project: string): Promise<string | undefined> {
+  const client = connect(project);
+  const response = await client.request("tools/call", {
+    arguments: {},
+    name: FOLLOW_TOOL,
+  });
+  await client.close();
+  return toolResult(response).content[0]?.text;
+}
+
+describe("an agent that stops waiting for feedback", () => {
+  it("gets no reply to the call it cancelled, and the next card goes to its next call", async () => {
+    const client = connect("cancelled");
+    client.send(WAITING);
+    client.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+        params: { requestId: 7 },
+      })
+    );
+    await expect(client.request("ping")).resolves.toMatchObject({ id: 1 });
+    writeSession(env.XDG_DATA_HOME, "cancelled", SETTLED);
+    await client.close();
+
+    await expect(handedNow("cancelled")).resolves.toContain(
+      "Make the price bigger"
+    );
+  });
+
+  it("leaves the next card for whoever follows after it quit", async () => {
+    const client = connect("quit");
+    client.send(WAITING);
+    await client.request("ping");
+    const closed = client.close();
+    writeSession(env.XDG_DATA_HOME, "quit", SETTLED);
+    await closed;
+
+    await expect(handedNow("quit")).resolves.toContain("Make the price bigger");
+  });
+
+  it("is still answered when its words hold a line separator", async () => {
+    writeSession(env.XDG_DATA_HOME, "separator", {});
+    const client = connect("separator");
+    const response = await client.request("tools/call", {
+      arguments: {
+        report: { id: "f-99", note: "one\u2028two", outcome: "applied" },
+      },
+      name: FOLLOW_TOOL,
+    });
+    expect(response.id).toBe(1);
+    await client.close();
+  });
+});
+
 describe("an agent reporting a card it handled", () => {
   it("leaves a blank note out of what the panel shows", async () => {
     const project = projectId(realpathSync(sandbox));

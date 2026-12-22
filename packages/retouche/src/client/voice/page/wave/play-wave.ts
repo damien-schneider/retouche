@@ -1,3 +1,4 @@
+import { cssPixels } from "../../../css-pixels";
 import type { Point, Viewport } from "../../../surface/dock-geometry";
 import {
   createWaveRenderer,
@@ -16,7 +17,7 @@ import {
 import { type PageShot, pageTake, pageView } from "./wave-page";
 import type { WaveTuning } from "./wave-tuning";
 
-export interface WaveOptions {
+interface WaveOptions {
   onEnd: () => void;
   kept: () => Element[];
   origin: () => Point;
@@ -59,7 +60,7 @@ function fitCanvas(canvas: HTMLCanvasElement, screen: Viewport) {
 function pageFrame(screen: Viewport): FrameBox {
   const root = getComputedStyle(document.documentElement);
   const margin = (side: string) =>
-    Number.parseFloat(root.getPropertyValue(`margin-${side}`)) || 0;
+    cssPixels(root.getPropertyValue(`margin-${side}`));
   return {
     bottom: screen.height - margin("bottom"),
     left: margin("left"),

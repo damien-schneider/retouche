@@ -26,25 +26,32 @@ const BLUR_RAMP = "38px";
 
 export const COMPOSER_STYLES = `
 /* The dock rides the bottom of the conversation's scroll area: the conversation passes under it, and a wheel over it scrolls the conversation.
-   Its own top padding replaces the body's bottom fade, so no blank band opens between the two. */
+   Its own top padding replaces the body's bottom fade, so no blank band opens between the two.
+   Its sides sit inside the panel's edge but outside the conversation's, so an open tray covers the conversation from side to side. */
 .dt-body:has(> .dt-voice-composer) { --pad-bottom: 0px; }
 .dt-voice-composer {
   position: sticky; bottom: 0; z-index: 2; display: flex; flex: none; flex-direction: column; gap: 8px;
-  margin: auto -12px 0; padding: ${BLUR_RAMP} 16px 14px; pointer-events: none;
+  margin: auto -12px 0; padding: ${BLUR_RAMP} 8px 14px; pointer-events: none;
 }
 .dt-voice-composer > * { pointer-events: auto; }
 .dt-voice-composer::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); mask-image: linear-gradient(transparent, #000 ${BLUR_RAMP});
 }
-.dt-panel [data-ghost] .dt-voice-composer { visibility: hidden; }
-.dt-surface[data-state="panel"] .dt-panel .dt-body > .dt-voice-composer { animation: none; }
+/* The dock fades in with Session and out with its leaving view. Between two voice views it stays put instead:
+   the leaving view's dock hides, and the arriving one shows at once. Its fade stays listed at no length,
+   so it does not replay once the leaving view is gone. */
+.dt-surface[data-state="panel"] .dt-panel .dt-body > .dt-voice-composer { animation: rt-fade 160ms var(--rt-ease) backwards; }
+.dt-panel:has(> .dt-body[data-ghost] > .dt-voice-composer) > .dt-body:not([data-ghost]) > .dt-voice-composer { animation-duration: 0s; }
+.dt-panel:has(> .dt-body:not([data-ghost]) > .dt-voice-composer) > .dt-body[data-ghost] > .dt-voice-composer { visibility: hidden; }
 /* No fade mask on this body: Chrome leaves part of a masked scroller out of the dock's backdrop, so some text passed sharp under the blur.
    The head floats over its top the way the dock rides its bottom: the conversation runs on to the panel's edge, and the body's top blur
    covers the head and ramps out below it. --head-height comes from the panel, since the head's height depends on its rows.
-   A leaving body's ghost keeps its composer, so only the live body decides: leaving Session must not lift Review's content under the head. */
+   A leaving body's ghost keeps its composer, so only the live body lifts the head: leaving Session must not pull Review's content under it.
+   The head still stays above the ghost, which fades out under it with its blur and mask. */
 @supports (animation-timeline: scroll()) {
-  .dt-panel:has(> .dt-body:not([data-ghost]) > .dt-voice-composer) > .dt-head { position: absolute; inset: 0 0 auto; z-index: 3; }
+  .dt-panel:has(> .dt-body > .dt-voice-composer) > .dt-head { z-index: 3; }
+  .dt-panel:has(> .dt-body:not([data-ghost]) > .dt-voice-composer) > .dt-head { position: absolute; inset: 0 0 auto; }
   .dt-body:has(> .dt-voice-composer) { --pad-top: calc(var(--head-height) + 4px); mask: none; scroll-padding-top: var(--head-height); }
   .dt-body:has(> .dt-voice-composer)::before {
     height: calc(var(--head-height) + ${BLUR_RAMP}); margin-bottom: calc(-1 * (var(--head-height) + ${BLUR_RAMP} + var(--gap)));
@@ -53,20 +60,17 @@ export const COMPOSER_STYLES = `
   .dt-body:has(> .dt-voice-composer)::after { display: none; }
   /* Behind the head, the conversation also fades out toward the panel's edge: gone under the tabs, back by the head's bottom.
      The mask sits on the content, a sibling of the dock rather than its ancestor, and slides with the scroll:
-     its top stays on the panel's edge while its ramp ends on the head's bottom. */
+     its top stays on the panel's edge while its ramp ends on the head's bottom.
+     It tracks position rather than moving anything, so neither reduced motion nor a leaving ghost's frozen animations may stop it.
+     A mask also cuts what paints outside its box, like a card's ring: a transparent border carries the box out to the body's edge,
+     and the content stays where it was. */
   .dt-body:has(> .dt-voice-composer) :is(.dt-voice-session, .dt-voice-history > *) {
+    margin-inline: -12px; border-inline: 12px solid transparent;
     mask: linear-gradient(transparent calc(var(--head-height) / 2), #000 var(--head-height)) 0 100% / 100% calc(100% + var(--head-height)) no-repeat;
-    animation: dt-under-head linear both; animation-timeline: view(block var(--head-height) 0px);
-    animation-range: exit-crossing 0% exit-crossing calc(100% + var(--head-height));
+    animation: dt-under-head linear both !important; animation-timeline: view(block var(--head-height) 0px) !important;
+    animation-range: exit-crossing 0% exit-crossing calc(100% + var(--head-height)) !important;
   }
   @keyframes dt-under-head { to { mask-size: 100% 0%; } }
-  /* The fade tracks position rather than moving anything, so reduced motion keeps it. */
-  @media ${REDUCED_MOTION} {
-    .dt-body:has(> .dt-voice-composer) :is(.dt-voice-session, .dt-voice-history > *) {
-      animation: dt-under-head linear both !important; animation-timeline: view(block var(--head-height) 0px) !important;
-      animation-range: exit-crossing 0% exit-crossing calc(100% + var(--head-height)) !important;
-    }
-  }
 }
 .dt-voice-composer-controls > .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
 /* The dock: a bar with the orb set in a notch cut into its top edge. Closed, it hugs the controls; an open tray widens it and raises the edge, notch and orb together.
@@ -86,11 +90,15 @@ export const COMPOSER_STYLES = `
   position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 24px;
   top: ${DOCK_TOP}; left: ${besideBar("left")}; right: ${besideBar("right")};
   -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK};
-  background: radial-gradient(circle 64px at 50% 0, ${ORB_LIGHT}, transparent), linear-gradient(var(--rt-dock-edge), var(--rt-dock-edge)), linear-gradient(var(--rt-glass-highlight), var(--rt-glass-rim));
+  background:
+    radial-gradient(circle 64px at 50% 0, ${ORB_LIGHT}, transparent), linear-gradient(var(--rt-dock-edge), var(--rt-dock-edge)),
+    linear-gradient(var(--rt-glass-highlight), transparent 24px), var(--rt-dock);
 }
-/* The fill sits 1px under the rim, so light catches the top edge and the notch. */
+/* The fill sits 1px under the dock's top and a hairline inside its sides, concentric at the bottom. Between them, light catches the top edge
+   and the notch, and thins around the corners like the tab's inset highlight. It lies over the dock's own color, the way an inset shadow
+   lies over its box, and is gone by the end of the corners' curve. */
 .dt-voice-dock-fill {
-  position: absolute; inset: 1px var(--hairline) var(--hairline); border-radius: 23px;
+  position: absolute; inset: 1px var(--hairline) var(--hairline); border-radius: calc(24px - var(--hairline));
   -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK}; background: var(--rt-dock);
 }
 .dt-voice-composer-bar > .dt-voice-orb { position: absolute; top: -28px; top: calc(${DOCK_TOP} - 28px); left: calc(50% - 28px); }
@@ -126,26 +134,35 @@ export const COMPOSER_STYLES = `
 /* The tray already pads each line, so a link's text lines up with the labels without pulling into the gutter. */
 .dt-voice-tray .dt-voice-add-key { margin-inline-start: 0; }
 .dt-voice-tray .dt-voice-choice, .dt-voice-tray .dt-voice-listening { gap: 10px; padding-bottom: 4px; }
-.dt-voice-orb { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.dt-voice-orb {
+  display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer;
+  transition: scale 220ms var(--rt-ease);
+}
 /* The layers are paint only: the live blob spreads into the bottom light, and must not carry the stop button's hit area there. */
 .dt-voice-orb > * { grid-area: 1 / 1; pointer-events: none; }
 .dt-voice-orb svg { position: relative; width: 22px; height: 22px; transition: opacity 160ms 80ms var(--rt-ease), scale 200ms 80ms var(--rt-ease); }
-/* The glyph sits on the ball: it leans toward the cursor with the light, and its shadow falls away from the light. */
+/* The glyph is printed on the ball's front, 28px out from its center: it rides the surface as the ball turns, and foreshortens with it. */
 .dt-voice-orb > svg {
   width: 24px; height: 24px;
-  translate: calc(var(--orb-tilt-x, 0) * 4px) calc(var(--orb-tilt-y, 0) * -4px);
-  filter: drop-shadow(calc((.45 - var(--orb-tilt-x, 0)) * 1.4px) calc((.75 + var(--orb-tilt-y, 0)) * 1.4px) 1.2px rgb(110 30 0 / 50%));
+  transform:
+    translate(calc(var(--orb-face-x, 0) * 28px), calc(var(--orb-face-y, 0) * -28px))
+    rotateY(atan2(var(--orb-face-x, 0), var(--orb-face-z, 1))) rotateX(asin(var(--orb-face-y, 0)));
+  filter: drop-shadow(.5px 1px 1px rgb(90 25 0 / 35%));
 }
-.dt-voice-orb-ball { display: block; width: 100%; height: 100%; color: var(--rt-accent); }
+.dt-voice-orb-ball { display: block; width: 100%; height: 100%; border-radius: 50%; color: var(--rt-accent); }
 .dt-voice-orb[data-drawn="true"]:not(:disabled) .dt-voice-orb-blob { background: none; }
 .dt-voice-orb:disabled .dt-voice-orb-ball { display: none; }
 .dt-voice-orb-blob {
   width: 56px; height: 56px; border-radius: 50%;
+  /* Until the shader draws, the edge glow's palette in CSS: amber under the lamp, rose on the far side. */
   background:
-    radial-gradient(70% 70% at 34% 26%, color-mix(in oklab, var(--rt-accent) 45%, #ffe2c2), transparent 72%),
-    radial-gradient(80% 80% at 74% 86%, color-mix(in oklab, var(--rt-accent) 80%, var(--rt-error)), transparent 70%),
+    radial-gradient(60% 60% at 32% 24%, color-mix(in oklab, oklch(from var(--rt-accent) calc(l * 1.12) calc(c * .85) calc(h + 22)) 70%, #fff5eb), transparent 80%),
+    radial-gradient(90% 90% at 80% 88%, oklch(from var(--rt-accent) calc(l * 1.02) c calc(h - 37)), transparent 75%),
     var(--rt-accent);
-  box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--rt-accent) 75%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%);
+  /* The ball rises off the dock as the cursor nears: its shadow falls further and softer. */
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 14%),
+    0 calc(6px + var(--orb-near, 0) * 4px) calc(14px + var(--orb-near, 0) * 8px) -6px color-mix(in srgb, var(--rt-accent) 40%, rgb(0 0 0 / 35%));
   transition: translate 240ms var(--rt-ease), scale 240ms var(--rt-ease), filter 240ms var(--rt-ease), opacity 120ms var(--rt-ease);
 }
 .dt-voice-orb-stop {
@@ -200,7 +217,11 @@ export const COMPOSER_STYLES = `
 }
 ${HOVER_CAPABLE} {
   .dt-voice-picker:enabled:hover { background: var(--rt-bg-hover); color: var(--rt-text); }
-  .dt-voice-orb:not(:disabled, .dt-voice-live-stop):hover .dt-voice-orb-blob { box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--rt-accent) 90%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%); }
+  /* Under reduced motion the ball doesn't follow the cursor, so hover alone lifts its shadow. */
+  .dt-voice-orb:not(:disabled, .dt-voice-live-stop):hover .dt-voice-orb-blob { --orb-near: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .dt-voice-orb:not(:disabled, .dt-voice-live-stop):hover:not(:active) { scale: 1.05; }
+  }
   .dt-voice-live-stop:hover .dt-voice-orb-stop { background-color: color-mix(in oklab, var(--rt-error) 88%, #000); }
 }
 `;

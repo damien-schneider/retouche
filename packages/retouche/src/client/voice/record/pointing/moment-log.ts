@@ -1,16 +1,17 @@
 import type { VoiceMoment } from "../../../../protocol";
 import { LOOK_BEHIND_MS } from "../passage-links";
+import { elementBoxes, isOnScreen } from "./element-boxes";
 import { elementFacts } from "./element-facts";
 
 type MomentKind = VoiceMoment["kind"];
 
-export interface MomentContext {
+interface MomentContext {
   now: () => number;
   onChange: () => void;
   shot: () => string | null;
 }
 
-export interface MomentRequest {
+interface MomentRequest {
   element: Element;
   kind: MomentKind;
 }
@@ -45,6 +46,12 @@ export class MomentLog {
     return this.#active ? (this.#elements.get(this.#active.id) ?? null) : null;
   }
 
+  adopt(moments: readonly VoiceMoment[]): void {
+    for (const moment of moments) {
+      this.#put(moment);
+    }
+  }
+
   record(request: MomentRequest): string {
     const reused = this.#reusable(request);
     const id = reused ?? this.#create(request);
@@ -73,6 +80,15 @@ export class MomentLog {
       });
     }
     active.since = now;
+  }
+
+  // A screenshot asked too soon after the last is refused: what is still pointed at gets the next one.
+  illustrate(): void {
+    const active = this.#active;
+    const element = this.activeElement;
+    if (active && element && this.#lendShot(active.id, element)) {
+      this.#context.onChange();
+    }
   }
 
   leave(): void {
@@ -155,7 +171,6 @@ export class MomentLog {
   #create(request: MomentRequest): string {
     const { element, kind } = request;
     const id = crypto.randomUUID();
-    const { height, width, x, y } = element.getBoundingClientRect();
     this.#elements.set(id, element);
     this.#scope[kind].set(element, id);
     this.#put({
@@ -165,7 +180,7 @@ export class MomentLog {
       id,
       kind,
       page: `${location.pathname}${location.search}`,
-      rect: { height, width, x, y },
+      ...elementBoxes(element),
       shotId: this.#context.shot(),
     });
     return id;
@@ -195,13 +210,19 @@ export class MomentLog {
     this.#lendShot(id, element);
   }
 
-  #lendShot(id: string, element: Element): void {
+  #lendShot(id: string, element: Element): boolean {
     const moment = this.#moments.get(id);
     const shotId = moment?.shotId === null ? this.#context.shot() : null;
-    if (moment && shotId !== null) {
-      const { height, width, x, y } = element.getBoundingClientRect();
-      this.#put({ ...moment, rect: { height, width, x, y }, shotId });
+    if (!moment || shotId === null) {
+      return false;
     }
+    const boxes = elementBoxes(element);
+    // An element that left the page or scrolled away is not in the picture, and the picture would outline nothing.
+    const isPictured = isOnScreen(boxes.rect);
+    if (isPictured) {
+      this.#put({ ...moment, ...boxes, shotId });
+    }
+    return isPictured;
   }
 
   #put(moment: VoiceMoment): void {

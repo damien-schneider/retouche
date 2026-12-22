@@ -1,23 +1,26 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 
 import { deferred } from "../../deferred";
 import type { RouteEnv } from "../../options";
 import { AGENT_TIMEOUT_MS } from "./agent-backend";
+import { killAgent, spawnAgent } from "./launch/spawn-agent";
 
 export const STDERR_TAIL_BYTES = 4096;
 
 export const KILL_GRACE_MS = 3000;
 
-export function lastLine(text: string): string {
-  return text.trim().split("\n").at(-1)?.trim() ?? "";
-}
+// Far past any answer: an agent that prints this much is looping, and a longer
+// string would take the dev server down.
+const STDOUT_MAX_CHARS = 64 * 1024 * 1024;
 
-const NESTED_SESSION_VARIABLES = new Set([
-  "CLAUDECODE",
-  "CLAUDE_CODE_ENTRYPOINT",
-]);
+const CLAUDE_SESSION = /^CLAUDE(?:CODE$|_CODE_)/;
 
-export interface ProcessCall {
+// What signs Claude Code in and lets it start, against the variables that tell
+// it it runs inside another session.
+const CLAUDE_ACCOUNT =
+  /^CLAUDE_CODE_(?:CLIENT_\w+|GIT_BASH_PATH|OAUTH_TOKEN|SKIP_\w+_AUTH|USE_\w+)$/;
+
+interface ProcessCall {
   args: string[];
   command: string;
   cwd: string;
@@ -27,7 +30,7 @@ export interface ProcessCall {
   stdin: string;
 }
 
-export type ProcessEnding = "aborted" | "exited" | "timeout";
+export type ProcessEnding = "aborted" | "exited" | "flooded" | "timeout";
 
 export interface ProcessResult {
   code: number | null;
@@ -40,8 +43,7 @@ export interface ProcessResult {
 export function agentEnv(env: RouteEnv): RouteEnv {
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([name]) =>
-        !NESTED_SESSION_VARIABLES.has(name) && !name.startsWith("CLAUDE_CODE_")
+      ([name]) => !CLAUDE_SESSION.test(name) || CLAUDE_ACCOUNT.test(name)
     )
   );
 }
@@ -78,9 +80,9 @@ function createStopper(child: ChildProcessWithoutNullStreams): ProcessStopper {
         release();
         return;
       }
-      child.kill("SIGTERM");
+      killAgent(child, "SIGTERM");
       killTimer = setTimeout(() => {
-        child.kill("SIGKILL");
+        killAgent(child, "SIGKILL");
       }, KILL_GRACE_MS);
     },
   };
@@ -110,16 +112,13 @@ function splitLines(onLine: (line: string) => void): LineSplitter {
   };
 }
 
-export async function runProcess(call: ProcessCall): Promise<ProcessResult> {
+async function finished(
+  child: ChildProcessWithoutNullStreams,
+  call: ProcessCall
+): Promise<ProcessResult> {
   const { promise, resolve } = deferred<ProcessResult>();
-  const child = spawn(call.command, call.args, {
-    cwd: call.cwd,
-    env: agentEnv(call.env),
-    stdio: ["pipe", "pipe", "pipe"],
-  });
   let stdout = "";
   let stderr = "";
-  let startError: string | null = null;
   const stopper = createStopper(child);
   const lines = splitLines(call.onLine ?? (() => {}));
   const timer = setTimeout(() => {
@@ -130,28 +129,49 @@ export async function runProcess(call: ProcessCall): Promise<ProcessResult> {
   };
   call.signal.addEventListener("abort", onAbort, { once: true });
   child.stdout.setEncoding("utf-8").on("data", (chunk: string) => {
+    if (stdout.length + chunk.length > STDOUT_MAX_CHARS) {
+      stopper.stop("flooded");
+      return;
+    }
     stdout += chunk;
     lines.push(chunk);
   });
   child.stderr.setEncoding("utf-8").on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-STDERR_TAIL_BYTES);
   });
-  const finish = (code: number | null): void => {
+  child.stdin.on("error", () => {});
+  child.stdin.end(call.stdin);
+  child.once("close", (code) => {
     lines.flush();
     clearTimeout(timer);
     stopper.clear();
     call.signal.removeEventListener("abort", onAbort);
-    resolve({ code, ending: stopper.ending(), startError, stderr, stdout });
-  };
-  child.stdin.on("error", () => {});
-  child.stdin.end(call.stdin);
-  child.once("error", (error) => {
-    startError = error.message;
-    finish(null);
+    const ending = stopper.ending();
+    resolve({
+      code,
+      ending,
+      startError: null,
+      stderr,
+      stdout: ending === "flooded" ? "" : stdout,
+    });
   });
-  child.once("close", finish);
   if (call.signal.aborted) {
     stopper.stop("aborted");
   }
   return await promise;
+}
+
+export async function runProcess(call: ProcessCall): Promise<ProcessResult> {
+  const { args, command, cwd, env, signal } = call;
+  const spawned = spawnAgent({ args, command, cwd, env: agentEnv(env) });
+  if (spawned.kind === "started") {
+    return await finished(spawned.child, call);
+  }
+  return {
+    code: null,
+    ending: signal.aborted ? "aborted" : "exited",
+    startError: await spawned.reason,
+    stderr: "",
+    stdout: "",
+  };
 }

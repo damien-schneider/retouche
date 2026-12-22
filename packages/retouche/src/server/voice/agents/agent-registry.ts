@@ -1,5 +1,6 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import {
-  type AgentState,
   BUILT_IN_AGENTS,
   type BuiltInAgentId,
   type CatalogAgent,
@@ -26,8 +27,12 @@ import { createCliBackend } from "./cli/cli-backend";
 import { codexCli } from "./cli/codex-cli";
 import { mastracodeCli } from "./cli/mastracode-cli";
 import { cliSettings } from "./cli/settings/cli-settings";
-import { signInState } from "./cli/sign-in-state";
-import { speaksAcp } from "./registry/acp-handshake";
+import {
+  keepSignIns,
+  type SignInKeeper,
+  type SignInReader,
+} from "./cli/sign-in-state";
+import { answeredAcp, speaksAcp } from "./registry/acp-handshake";
 import {
   ADAPTERS,
   type DetectedLaunch,
@@ -42,23 +47,29 @@ export interface RegisteredAgent {
   adapter?: string;
   agent: VoiceAgent;
   backend: AgentBackend;
-  checkSignIn: (() => Promise<AgentState>) | null;
+  checkSignIn: SignInReader | null;
   kind: ListedAgent["kind"];
   settings: SettingsReader | null;
+}
+
+export interface AgentListing {
+  agents: ListedAgent[];
+  // An agent was still answering when the time was up.
+  isListing: boolean;
 }
 
 export interface AgentRegistry {
   available: () => Promise<RegisteredAgent[]>;
   catalog: () => Promise<CatalogAgent[]>;
   known: VoiceAgent[];
-  listed: () => Promise<ListedAgent[]>;
+  listed: () => Promise<AgentListing>;
   settings: (
     id: string,
     model: string | undefined
   ) => Promise<AgentSettings | null>;
 }
 
-export interface RegistrySetting {
+interface RegistrySetting {
   agents: ResolvedVoiceOptions["agents"];
   env: RouteEnv;
   registry: RegistrySource;
@@ -74,12 +85,29 @@ type AgentConfig = ResolvedVoiceOptions["agents"][number];
 
 type RememberSettings = (id: string, read: SettingsReader) => SettingsReader;
 
-interface Reach {
-  env: RouteEnv;
+interface Kept {
   remember: RememberSettings;
+  signIn: SignInKeeper;
+}
+
+interface Reach extends Kept {
+  env: RouteEnv;
+  speaks: typeof speaksAcp;
+}
+
+interface Search {
+  at: number;
+  // Waits for every agent asked whether it speaks ACP.
+  complete: Promise<Found>;
+  entries: RegistryEntry[];
+  // Goes by the answers already in, so it only takes as long as the disk does.
+  soFar: Promise<Found>;
 }
 
 const CACHE_MS = 30_000;
+
+// The page shows nothing from the dev server until its agents are listed.
+const LIST_BUDGET_MS = 800;
 
 const SETTINGS_CACHE_MS = 5 * 60_000;
 
@@ -111,15 +139,15 @@ function acpAgent(
 interface AcpRoute {
   adapter: DetectedLaunch | undefined;
   command: string | null;
-  env: RouteEnv;
   name: string;
+  reach: Reach;
 }
 
 // A separate adapter wins unless the agent is pinned to a path; an agent that
 // speaks ACP itself counts only once it answers the handshake.
 async function builtInLaunch(
   id: BuiltInAgentId,
-  { adapter, command, env, name }: AcpRoute
+  { adapter, command, name, reach: { env, speaks } }: AcpRoute
 ): Promise<AcpLaunch | null> {
   if (adapter !== undefined && agentOverride(id, env) === "") {
     return { ...adapter, kind: "acp", name, signInCommand: id };
@@ -129,22 +157,21 @@ async function builtInLaunch(
     return null;
   }
   const launch: AcpLaunch = { ...self, command, kind: "acp", name };
-  return (await speaksAcp(launch, env)) ? launch : null;
+  return (await speaks(launch, env)) ? launch : null;
 }
 
 async function builtInAgent(
   { id, name }: (typeof BUILT_IN_AGENTS)[number],
   { adapter, reach }: { adapter: DetectedLaunch | undefined; reach: Reach }
 ): Promise<RegisteredAgent | null> {
-  const { env, remember } = reach;
+  const { env, remember, signIn } = reach;
   const command = await findBuiltInAgent(id, env);
   const agent = { id, name };
   const cli = BUILT_IN_CLIS[id];
+  const check = cli?.signIn ?? null;
   const checkSignIn =
-    command === null || cli === undefined
-      ? null
-      : async () => await signInState(command, cli.signIn, env);
-  const launch = await builtInLaunch(id, { adapter, command, env, name });
+    command === null || check === null ? null : signIn(command, check, env);
+  const launch = await builtInLaunch(id, { adapter, command, name, reach });
   if (launch !== null) {
     const launched = acpAgent(
       agent,
@@ -203,13 +230,10 @@ function knownAgents(setting: RegistrySetting): VoiceAgent[] {
 
 async function findAvailable(
   setting: RegistrySetting,
-  {
-    entries,
-    remember,
-  }: { entries: RegistryEntry[]; remember: RememberSettings }
+  { entries, ...kept }: Omit<Reach, "env"> & { entries: RegistryEntry[] }
 ): Promise<Found> {
   const { agents, env, spawnEnv } = setting;
-  const reach = { env: spawnEnv, remember };
+  const reach = { ...kept, env: spawnEnv };
   const scan = await scanRegistry(entries, spawnEnv);
   const found = await Promise.all([
     ...BUILT_IN_AGENTS.map(
@@ -240,26 +264,36 @@ async function findAvailable(
   };
 }
 
-async function listedAgent({
-  adapter,
-  agent,
-  checkSignIn,
-  kind,
-  settings,
-}: RegisteredAgent): Promise<ListedAgent> {
+async function listedAgent(
+  { adapter, agent, checkSignIn, kind, settings }: RegisteredAgent,
+  spent: Promise<null>
+): Promise<ListedAgent> {
   const listed: ListedAgent = {
     ...agent,
     hasSettings: settings !== null,
     kind,
-    state: checkSignIn ? await checkSignIn() : "unchecked",
+    state: checkSignIn ? await checkSignIn(spent) : "unchecked",
   };
   return adapter === undefined ? listed : { ...listed, adapter };
 }
 
-async function listAgents(
-  registered: RegisteredAgent[]
-): Promise<ListedAgent[]> {
-  return await Promise.all(registered.map(listedAgent));
+// What takes longer than the budget goes on, and the next status shows it.
+async function listAgents({ complete, soFar }: Search): Promise<AgentListing> {
+  const startedAt = performance.now();
+  const spent = sleep(LIST_BUDGET_MS, null, { ref: false });
+  const listOf = async (found: Promise<Found>): Promise<ListedAgent[]> => {
+    const { agents } = await found;
+    return await Promise.all(
+      agents.map(async (agent) => await listedAgent(agent, spent))
+    );
+  };
+  // Started at once, so the sign-in checks don't wait for a slow handshake.
+  const listedSoFar = listOf(soFar);
+  const inTime = await Promise.race([complete, spent]);
+  return {
+    agents: inTime === null ? await listedSoFar : await listOf(complete),
+    isListing: performance.now() - startedAt >= LIST_BUDGET_MS,
+  };
 }
 
 function settingsCache(): RememberSettings {
@@ -275,53 +309,75 @@ function settingsCache(): RememberSettings {
     }
     const settings = read(model);
     cache.set(key, { at: Date.now(), settings });
-    const answer = await settings;
-    if (answer.kind !== "ready") {
-      cache.delete(key);
+    let isReady = false;
+    try {
+      const answer = await settings;
+      isReady = answer.kind === "ready";
+      return answer;
+    } finally {
+      if (!isReady) {
+        cache.delete(key);
+      }
     }
-    return answer;
   };
 }
 
-function foundCache(setting: RegistrySetting): () => Promise<Found> {
-  const remember = settingsCache();
-  let cached: {
-    at: number;
-    entries: RegistryEntry[];
-    found: Promise<Found>;
-  } | null = null;
-  const found = async (): Promise<Found> => {
+function searchCache(setting: RegistrySetting): () => Promise<Search> {
+  const kept: Kept = { remember: settingsCache(), signIn: keepSignIns() };
+  let cached: Search | null = null;
+  // Its reader hears why a search failed. Nobody may be reading, and Node ends
+  // the dev server on a rejection left alone.
+  const forgetOnFailure = async (search: Promise<Found>): Promise<void> => {
+    try {
+      await search;
+    } catch {
+      cached = null;
+    }
+  };
+  return async () => {
     const entries = await setting.registry.entries();
     if (
       cached === null ||
       cached.entries !== entries ||
       Date.now() - cached.at > CACHE_MS
     ) {
+      const complete = findAvailable(setting, {
+        ...kept,
+        entries,
+        speaks: speaksAcp,
+      });
+      void forgetOnFailure(complete);
       cached = {
         at: Date.now(),
+        complete,
         entries,
-        found: findAvailable(setting, { entries, remember }),
+        soFar: findAvailable(setting, {
+          ...kept,
+          entries,
+          speaks: answeredAcp,
+        }),
       };
     }
-    return await cached.found;
+    return cached;
   };
-  return found;
 }
 
 export function createAgentRegistry(setting: RegistrySetting): AgentRegistry {
-  const found = foundCache(setting);
+  const search = searchCache(setting);
   const available = async (): Promise<RegisteredAgent[]> => {
-    const { agents } = await found();
+    const { complete } = await search();
+    const { agents } = await complete;
     return agents;
   };
   return {
     available,
     catalog: async () => {
-      const { catalog } = await found();
+      const { soFar } = await search();
+      const { catalog } = await soFar;
       return catalog;
     },
     known: knownAgents(setting),
-    listed: async () => await listAgents(await available()),
+    listed: async () => await listAgents(await search()),
     settings: async (id, model) => {
       const agents = await available();
       const registered = agents.find(({ agent }) => agent.id === id);

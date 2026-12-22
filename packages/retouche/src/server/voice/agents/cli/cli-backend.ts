@@ -9,10 +9,11 @@ import {
   tookTooLong,
   unreadableAnswer,
 } from "../agent-backend";
-import { lastLine, type ProcessResult, runProcess } from "../agent-process";
+import { type ProcessResult, runProcess } from "../agent-process";
+import { failureReason, oneLine } from "../launch/failure-reason";
 import type { AgentCli, AgentReply } from "./agent-cli";
 
-export interface CliAgent {
+interface CliAgent {
   agent: VoiceAgent;
   cli: AgentCli;
   command: string;
@@ -20,7 +21,7 @@ export interface CliAgent {
 }
 
 const SIGN_IN =
-  /not logged in|log ?in|sign ?in|unauthori[sz]ed|\b401\b|api key/i;
+  /not logged in|\blog ?in\b|\bsign ?in\b|unauthori[sz]ed|\b401\b|api key/i;
 
 function processError(
   agent: VoiceAgent,
@@ -34,15 +35,18 @@ function processError(
   if (result.ending === "timeout") {
     return tookTooLong(name);
   }
+  if (result.ending === "flooded") {
+    return `${name} was stopped: it printed far more than an answer.`;
+  }
   if (result.startError !== null) {
     return `${name} could not start: ${result.startError}`;
   }
-  const failed = reply.ok ? null : reply.error;
-  const reason = lastLine(failed ?? result.stderr);
+  const failed = reply.ok ? "" : oneLine(reply.error ?? "");
+  const reason = failed === "" ? failureReason(result.stderr) : failed;
   if (SIGN_IN.test(reason)) {
     return notSignedIn(name, id);
   }
-  if (failed !== null) {
+  if (failed !== "") {
     return `${name} failed: ${reason}`;
   }
   if (result.code !== 0) {

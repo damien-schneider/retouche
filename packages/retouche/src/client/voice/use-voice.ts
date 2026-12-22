@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import {
@@ -17,6 +12,7 @@ import {
   type StoredPreference,
   useStoredPreference,
 } from "../shell/stored-preference";
+import { useLatestEvent } from "../use-latest-event";
 import { useEdits } from "./edits/use-edits";
 import { useFollow } from "./follow/use-follow";
 import { useMicBlocker } from "./record/use-mic-blocker";
@@ -54,9 +50,9 @@ const VOICE_PREFERENCES: StoredPreference<VoicePreferences> = {
     images: VOICE_MAX_IMAGES,
     isLive: true,
     language:
-      typeof navigator === "undefined"
+      typeof navigator === "undefined" || navigator.language === ""
         ? DEFAULT_LANGUAGE
-        : navigator.language || DEFAULT_LANGUAGE,
+        : navigator.language,
     microphone: null,
     transcriber: null,
   },
@@ -220,12 +216,12 @@ function useNewSessionOnReturn(
   isShown: boolean,
   startOver: () => void
 ): void {
-  const onReturn = useEffectEvent(() => {
+  const onReturn = useLatestEvent(() => {
     if (isLeftBehind(controller.read())) {
       startOver();
     }
   });
-  const markSeen = useEffectEvent(() => {
+  const markSeen = useLatestEvent(() => {
     const id = controller.read().session?.id;
     if (id !== undefined) {
       markSessionSeen(id);
@@ -241,7 +237,7 @@ function useNewSessionOnReturn(
     return () => {
       window.clearInterval(timer);
     };
-  }, [isShown]);
+  }, [isShown, markSeen, onReturn]);
 }
 
 function useVoiceController(settings: VoiceSettings) {
@@ -253,25 +249,28 @@ function useVoiceController(settings: VoiceSettings) {
     controller.read,
     controller.read
   );
+  // Two sessions opened in a row can load out of order: only the last one asked for may show.
+  const latestChoice = useRef(0);
   const sessionActions = {
     newSession: () => {
+      latestChoice.current++;
       void controller.leave();
       setController(new VoiceController(settings));
     },
     openSession: async (id: string) => {
-      const kept = readStoredSession();
+      const choice = ++latestChoice.current;
       const opened = {
         beatAt: Date.now(),
         elapsedMs: 0,
         id,
+        isHandedOver: false,
         isRecording: false,
+        unsent: null,
       };
-      storeSession(opened);
       const next = new VoiceController(settings);
-      const outcome = (await next.restore()) ?? "failed";
-      if (outcome !== "found") {
+      const outcome = await next.show(opened);
+      if (outcome !== "found" || choice !== latestChoice.current) {
         next.dispose();
-        storeSession(kept);
         return outcome;
       }
       void controller.leave();

@@ -21,8 +21,10 @@ const MAX_PHRASES = 60;
 const WHITESPACE = /\s+/g;
 
 function labelOf(element: Element): string {
-  const named = element.getAttribute("aria-label") ?? element.textContent;
-  return named.replaceAll(WHITESPACE, " ").trim();
+  const named = element.getAttribute("aria-label") ?? "";
+  // Browsers read the text of an element whose `aria-label` is blank.
+  const spoken = named.trim() === "" ? element.textContent : named;
+  return spoken.replaceAll(WHITESPACE, " ").trim();
 }
 
 function pagePhrases(components: readonly string[]): string[] {

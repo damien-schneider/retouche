@@ -16,20 +16,20 @@ import {
 } from "../../../protocol";
 import type { VoiceFollow } from "../../../voice/follow-cards";
 import type { DevRouteState, RefreshRoute } from "../../route/use-dev-route";
-import { captureClipboard } from "../../testing/layer-page";
+import { captureClipboard, focusedIn } from "../../testing/layer-page";
 import { UNDO_NAME } from "../feedback/feedback-card";
 import { storeSession } from "../session/sync/voice-storage";
 import { setUpVoicePage, wait } from "../session/testing/voice-page";
+import {
+  voiceFeedback,
+  voicePassage,
+  voiceSession,
+} from "../testing/voice-fixture";
 import { useVoice } from "../use-voice";
 import { START_NAME } from "../view/composer/voice-composer";
 import { COPY_LEFT_NAME } from "../view/session-actions";
 import { AGENT_NAME } from "../view/settings/agent/agent-choice";
 import { VoiceHarness } from "../view/testing/voice-harness";
-import {
-  voiceFeedback,
-  voicePassage,
-  voiceSession,
-} from "../view/voice-fixture";
 import { CONTEXT_NAME } from "./follow-context";
 import { UNDO_ASKED_NAME } from "./follow-status";
 import {
@@ -58,6 +58,7 @@ const FOLLOWABLE: DevRouteState = {
     catalog: [],
     editor: "vscode",
     follow: { command: "node retouche", project: "app" },
+    isListing: false,
     marker: STATUS_MARKER,
     transcribers: [],
     version: RETOUCHE_VERSION,
@@ -141,6 +142,16 @@ describe("following a session from the developer's coding agent", () => {
     expect(screen.getByText(WAITING_NAME)).toBeTruthy();
   });
 
+  it("does not wait for an agent when the prompt never reached the clipboard", async () => {
+    captureClipboard().mockRejectedValue(new Error("Denied"));
+    await showWriterTray();
+    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await wait(50);
+
+    expect(screen.getByRole("button", { name: "Copy failed" })).toBeTruthy();
+    expect(screen.queryByText(WAITING_NAME)).toBeNull();
+  });
+
   it("previews exactly what Copy prompt copies", async () => {
     const writeText = captureClipboard();
     await showWriterTray();
@@ -197,6 +208,17 @@ describe("showing whether the agent still follows", () => {
 });
 
 describe("choosing what the following agent gets", () => {
+  it("goes back to the mode the server kept when the switch can't be saved", async () => {
+    await showWriterTray();
+    route.server().goDown();
+    const fast = screen.getByRole("button", { name: FAST_NAME });
+    fireEvent.click(fast);
+    expect(fast.getAttribute("aria-pressed")).toBe("true");
+    await wait(100);
+
+    expect(fast.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("switches the agent to fast mode", async () => {
     route.server().follow = { cards: {}, isFast: false, isFollowing: true };
     await showWriterTray();
@@ -275,6 +297,20 @@ describe("the cards a following agent works on", () => {
     const asked = cardTitled("Make Save primary");
     expect(within(asked).getByText(UNDO_ASKED_NAME)).toBeTruthy();
     expect(within(asked).queryByRole("button", { name: UNDO_NAME })).toBeNull();
+  });
+
+  it("keeps the keyboard on the card once the undo button is gone", async () => {
+    route.server().follow = APPLIED_F1;
+    await showPlace(REVIEWED);
+    const card = cardTitled("Make Save primary");
+    const undo = within(card).getByRole("button", { name: UNDO_NAME });
+    undo.focus();
+    fireEvent.click(undo);
+    await wait(50);
+
+    expect(
+      card.contains(focusedIn(card) ?? document.activeElement)
+    ).toBeTruthy();
   });
 
   it("copies only the feedback the agent has not applied", async () => {

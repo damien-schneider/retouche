@@ -4,7 +4,7 @@ import { deferred } from "../../../deferred";
 import type { EndpointKey } from "../../endpoint/endpoint-call";
 import type { EndpointConfig } from "../../voice-options";
 
-export interface StreamSettings {
+interface StreamSettings {
   phrases: readonly string[];
   sampleRate: number;
 }
@@ -64,6 +64,8 @@ function isSocketClass(value: unknown): value is StreamSocketClass {
 const socketGlobalsSchema = z.object({
   WebSocket: z.custom<StreamSocketClass>(isSocketClass).nullish(),
 });
+
+export const NO_SOCKET = "Streaming speech needs Node 22 or later.";
 
 export function socketClass(): StreamSocketClass | null {
   const globals = socketGlobalsSchema.safeParse(globalThis);

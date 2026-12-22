@@ -20,6 +20,9 @@ export interface SpeechEvents {
 
 export interface SpeechSource {
   abort: () => void;
+  // Delivers what was heard so far, for a page about to go away.
+  flush?: () => void;
+  readonly isTranscribing?: boolean;
   setLanguage?: (language: string) => void;
   settled?: () => Promise<void>;
   start: (language: string) => void;

@@ -1,17 +1,20 @@
 import type { VoiceAgent, VoiceSession } from "../../../../protocol";
 import type { VoiceRunStep } from "../../../../voice/analysis-wire";
 import { DevRouteError } from "../../../route/dev-route";
-import type { VoiceAnalysis } from "../../voice";
-import { RunActivityStore } from "./analysis-run";
+import type { VoiceAnalysis, VoicePreferences } from "../../voice";
+import { type AnalysisAsk, RunActivityStore } from "./analysis-run";
 
-export interface AnalysisHost {
-  agent: () => VoiceAgent | null;
+interface AnalysisHost {
   analyze: (
-    agent: VoiceAgent,
+    ask: AnalysisAsk,
     onStep: (step: VoiceRunStep) => void
   ) => Promise<VoiceSession | null>;
   hasNews: () => boolean;
   onState: (analysis: VoiceAnalysis) => void;
+  settings: () => {
+    agents: readonly VoiceAgent[];
+    preferences: VoicePreferences;
+  };
 }
 
 const LIVE_DELAY_MS = 1500;
@@ -45,7 +48,7 @@ export class AnalysisRunner {
   run(): void {
     window.clearTimeout(this.#timer);
     this.#isPaused = false;
-    const agent = this.#host.agent();
+    const agent = this.#agent();
     if (!agent) {
       return;
     }
@@ -65,14 +68,22 @@ export class AnalysisRunner {
     this.activity.end();
   }
 
+  #agent(): VoiceAgent | null {
+    const { agents, preferences } = this.#host.settings();
+    return agents.find(({ id }) => id === preferences.agent) ?? null;
+  }
+
   async #start(agent: VoiceAgent): Promise<void> {
     const running = Symbol("analysis");
     this.#running = running;
     this.#host.onState({ agent, kind: "running" });
     this.activity.begin(agent);
+    const { agentSettings, images } = this.#host.settings().preferences;
+    const settings = agentSettings[agent.id] ?? {};
+    const ask = { agent: agent.id, images, settings };
     let outcome: VoiceAnalysis;
     try {
-      const session = await this.#host.analyze(agent, (step) => {
+      const session = await this.#host.analyze(ask, (step) => {
         if (this.#running === running) {
           this.activity.step(step);
         }
@@ -81,15 +92,21 @@ export class AnalysisRunner {
       outcome =
         error === null ? { kind: "idle" } : { agent, error, kind: "failed" };
     } catch (error) {
-      const told = error instanceof DevRouteError ? error.message : "";
-      outcome = { agent, error: told || unreachableFor(agent), kind: "failed" };
+      outcome = {
+        agent,
+        error:
+          error instanceof DevRouteError
+            ? error.message
+            : unreachableFor(agent),
+        kind: "failed",
+      };
     }
     if (this.#running !== running) {
       return;
     }
     this.#running = null;
     this.#isPaused = outcome.kind === "failed";
-    const next = this.#isQueued && !this.#isPaused ? this.#host.agent() : null;
+    const next = this.#isQueued && !this.#isPaused ? this.#agent() : null;
     this.#isQueued = false;
     if (next && this.#host.hasNews()) {
       void this.#start(next);

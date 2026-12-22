@@ -1,11 +1,12 @@
 import { clock } from "../../../clock";
-import type {
-  VoiceElement,
-  VoiceFeedback,
-  VoiceMoment,
-  VoicePassage,
-  VoiceShot,
-  VoiceSite,
+import {
+  elementLabel,
+  type VoiceElement,
+  type VoiceFeedback,
+  type VoiceMoment,
+  type VoicePassage,
+  type VoiceShot,
+  type VoiceSite,
 } from "../../../protocol";
 import { passageRuns } from "../../../voice/spoken-timeline";
 import { inertUntrustedTags } from "../untrusted-text";
@@ -66,7 +67,7 @@ function elementText(element: VoiceElement): string {
     ...(element.role === null ? [] : [`role ${pageName(element.role)}`]),
   ];
   const details = facts.length > 0 ? ` (${facts.join(", ")})` : "";
-  const text = plain(element.text);
+  const text = plain(elementLabel(element));
   const shown = text === "" ? "" : ` ${untrusted(`"${text}"`)}`;
   return `${elementName(element)}${details}${shown}`;
 }

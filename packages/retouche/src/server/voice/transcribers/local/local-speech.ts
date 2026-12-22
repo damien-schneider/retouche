@@ -4,7 +4,11 @@ import type { ListedTranscriber, LocalModel } from "../../../../protocol";
 import { failure, type RouteOutcome } from "../../../json-response";
 import type { RouteEnv } from "../../../options";
 import { userDataFolder } from "../../user-folders";
-import { type HeardStream, socketClass } from "../stream/mistral-stream";
+import {
+  type HeardStream,
+  NO_SOCKET,
+  socketClass,
+} from "../stream/mistral-stream";
 import { SherpaEngine } from "./engines/sherpa-engine";
 import { VoxtralEngine } from "./engines/voxtral-engine";
 import {
@@ -53,6 +57,13 @@ export class LocalSpeech {
 
   async listed(): Promise<ListedTranscriber[]> {
     return await this.downloads.listed();
+  }
+
+  /** Follows the download of `tier`, refused when this runtime could never run it. */
+  download(tier: LocalTier): RouteOutcome<ReadableStream<Uint8Array>> {
+    return tier.engine === "voxtral" && socketClass() === null
+      ? failure(NO_SOCKET, 501)
+      : this.downloads.follow(tier);
   }
 
   async open(
@@ -138,7 +149,7 @@ export class LocalSpeech {
     }
     const Socket = socketClass();
     if (Socket === null) {
-      throw new Error("streaming speech needs Node 22 or later.");
+      throw new Error(NO_SOCKET);
     }
     return await VoxtralEngine.start({
       audio: at(VOXTRAL_AUDIO),
@@ -150,6 +161,8 @@ export class LocalSpeech {
   }
 
   #held(running: Running, stream: HeardStream): HeardStream {
+    // Warming an engine that still starts for this sentence leaves its timer behind.
+    clearTimeout(running.idle ?? undefined);
     running.users += 1;
     let isHeld = true;
     return {

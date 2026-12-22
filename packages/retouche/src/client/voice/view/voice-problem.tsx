@@ -10,7 +10,10 @@ export const PROBLEM_HINTS: Record<VoiceProblem, ReactNode> = {
   "audio-failed":
     "The browser couldn’t open the microphone’s audio: reload the page, or pick another way to listen.",
   interrupted: "The page reloaded while you were recording.",
+  "mic-busy": "Another app is using the microphone: close it, then try again.",
   "mic-denied": "Microphone blocked: allow it from the address bar.",
+  "mic-insecure":
+    "Browsers only share the microphone with a secure page: open this one on localhost or over HTTPS.",
   "mic-missing": "No microphone found.",
   "route-missing": ROUTE_FIXES.missing,
   "route-outdated": ROUTE_FIXES.outdated,
@@ -28,7 +31,7 @@ export const PROBLEM_HINTS: Record<VoiceProblem, ReactNode> = {
     "Your browser hears you but returns no words: pick another way to listen.",
   "transcript-failed": "The transcriber couldn’t turn what you said into text.",
   unsupported:
-    "This browser can’t recognize speech: add a speech-to-text key under Listening, or use Chrome, Edge or Safari.",
+    "This browser can’t recognize speech: pick another way to listen, or use Chrome, Edge or Safari.",
 };
 
 export function ProblemReason({ id, voice }: { id: string; voice: Voice }) {
@@ -38,7 +41,7 @@ export function ProblemReason({ id, voice }: { id: string; voice: Voice }) {
   }
   const text = PROBLEM_HINTS[problem];
   return (
-    <p className="dt-voice-reason" id={id}>
+    <p className="dt-voice-reason" id={id} role="alert">
       <AlertIcon />
       <span>
         {problem === "route-refused" ? (routeError ?? text) : text}

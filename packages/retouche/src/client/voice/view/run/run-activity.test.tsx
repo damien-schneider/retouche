@@ -2,8 +2,12 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { RunActivity } from "../../session/sync/analysis-run";
+import {
+  fakeVoice,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
 import { VoiceView } from "../../voice-view";
-import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 import {
   RUN_DRAFTS_NAME,
   RUN_TOOLS_NAME,
@@ -144,8 +148,7 @@ describe("the cards a run drafts", () => {
   it("lists each card as the agent drafts it, before the run ends", () => {
     showRun(
       activity({
-        answer:
-          '{"items":[{"id":"x","title":"Sharpen the \\"Pro\\" logo","detail":"…"},{"id":"y","title":"Fix the me',
+        answer: String.raw`{"items":[{"id":"x","title":"Sharpen the \"Pro\" logo","detail":"…"},{"id":"y","title":"Fix the me`,
       })
     );
 

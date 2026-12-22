@@ -36,20 +36,21 @@ function keyHint(transcriber: ListedTranscriber) {
   ) : undefined;
 }
 
-function useFocusOnSave() {
+// Saving or forgetting a key takes away the control that had the focus.
+function useFocusOnKeyChange() {
   const chosen = useRef<HTMLElement | null>(null);
-  const [saves, setSaves] = useState(0);
+  const [changes, setChanges] = useState(0);
   useEffect(() => {
-    if (saves > 0) {
+    if (changes > 0) {
       chosen.current?.focus({ preventScroll: true });
     }
-  }, [saves]);
+  }, [changes]);
   return {
     chosenRef: (element: HTMLElement | null) => {
       chosen.current = element;
     },
-    onSaved: () => {
-      setSaves((count) => count + 1);
+    onKeyChange: () => {
+      setChanges((count) => count + 1);
     },
   };
 }
@@ -126,9 +127,11 @@ function chosenTranscriber(voice: Voice): ListedTranscriber | undefined {
 
 // What only the chosen way to listen offers: the language it hears, or forgetting its key.
 function ChosenExtras({
+  onForgotten,
   onReason,
   voice,
 }: {
+  onForgotten: () => void;
   onReason: OnReason;
   voice: Voice;
 }) {
@@ -146,7 +149,11 @@ function ChosenExtras({
       confirmName={CONFIRM_FORGET_NAME}
       onConfirm={() => {
         void (async () => {
-          onReason(await actions.forgetKey(chosen.id));
+          const reason = await actions.forgetKey(chosen.id);
+          onReason(reason);
+          if (reason === null) {
+            onForgotten();
+          }
         })();
       }}
     >
@@ -158,7 +165,7 @@ function ChosenExtras({
 export function ListeningOptions({ voice }: { voice: Voice }) {
   const reasonId = useId();
   const [reason, setReason] = useState<string | null>(null);
-  const { chosenRef, onSaved } = useFocusOnSave();
+  const { chosenRef, onKeyChange } = useFocusOnKeyChange();
   const options = optionsOf(voice, setReason);
   return (
     <div className="dt-voice-listening">
@@ -175,9 +182,13 @@ export function ListeningOptions({ voice }: { voice: Voice }) {
           value={chosenValue(voice, options)}
         />
       )}
-      <ChosenExtras onReason={setReason} voice={voice} />
+      <ChosenExtras
+        onForgotten={onKeyChange}
+        onReason={setReason}
+        voice={voice}
+      />
       <ModelDownloads voice={voice} />
-      <TranscriberKey onSaved={onSaved} voice={voice} />
+      <TranscriberKey onSaved={onKeyChange} voice={voice} />
       {reason !== null && <KeyReason id={reasonId} reason={reason} />}
     </div>
   );

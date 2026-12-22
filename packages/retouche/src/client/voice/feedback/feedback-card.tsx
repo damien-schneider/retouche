@@ -1,13 +1,10 @@
 import type { MouseEvent, Ref } from "react";
 
 import { clock } from "../../../clock";
-import { locationText } from "../../../element-markdown";
-import type { EditorId, VoiceSite } from "../../../protocol";
+import type { EditorId } from "../../../protocol";
 import type { ReviewItem } from "../../../voice/review-items";
 import { itemMarkdown } from "../../../voice/voice-markdown";
-import { EDITOR_NAME, EditorLink } from "../../code/code-panel";
-import { editorUrl } from "../../code/editor-url";
-import { elementTag } from "../../panel/element-names";
+import { focusedElementAround } from "../../shell/focused-element";
 import {
   AlertIcon,
   CheckIcon,
@@ -43,7 +40,7 @@ export function CopyButton({
   copier: ReviewCopy;
   label: string;
   request: Omit<CopyRequest, "anchor">;
-  variant?: "icon" | "primary" | undefined;
+  variant?: "icon" | "primary" | "floating" | undefined;
 }) {
   const state = copier.stateOf(request.key);
   const face = state === "working" ? null : state;
@@ -56,7 +53,6 @@ export function CopyButton({
       aria-label={isIcon ? name : undefined}
       className="dt-copy dt-voice-copy"
       data-variant={variant}
-      disabled={state === "working"}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         void copier.copy({ ...request, anchor: event.currentTarget });
       }}
@@ -79,26 +75,7 @@ export function CopyButton({
   );
 }
 
-function SiteEditorLink({
-  editor,
-  site,
-}: {
-  editor: EditorId;
-  site: VoiceSite;
-}) {
-  if (site.absolutePath === null) {
-    return null;
-  }
-  const href = editorUrl(editor, {
-    absolutePath: site.absolutePath,
-    column: null,
-    line: site.line,
-  });
-  return (
-    <EditorLink href={href} title={`${EDITOR_NAME}: ${locationText(site)}`} />
-  );
-}
-
+// The pointed element is named on its picture: in the figure's outline, or in a passage's attachments.
 function CardMeta({
   item,
   showsPage,
@@ -106,26 +83,15 @@ function CardMeta({
   item: ReviewItem;
   showsPage: boolean;
 }) {
-  // A passage names what it pointed at in its attachments.
-  const element =
-    item.kind === "feedback" ? (item.moment?.element ?? null) : null;
-  const site = locationText(
-    element?.callSite ?? element?.componentSite ?? null
-  );
   return (
     <p className="dt-voice-meta">
       <time>{clock(item.saidAtMs)}</time>
-      {element && (
-        <code title={site ?? undefined}>
-          {elementTag(element.component, element.tag)}
-        </code>
-      )}
       {showsPage && <span>{item.page}</span>}
     </p>
   );
 }
 
-export interface CardProps {
+interface CardProps {
   copier: ReviewCopy;
   editor: EditorId | null;
   followCard: FollowCard | undefined;
@@ -137,6 +103,13 @@ export interface CardProps {
   ref?: Ref<HTMLElement>;
   showsPage: boolean;
   voice: Voice;
+}
+
+// Asking for an undo removes the button that asked, so the card's first tool takes its focus.
+function passFocus(button: HTMLElement): void {
+  if (focusedElementAround(button) === button) {
+    button.parentElement?.querySelector("button")?.focus();
+  }
 }
 
 function ItemTool({
@@ -158,11 +131,12 @@ function ItemTool({
     <button
       aria-label={label}
       className="icon-btn"
-      onClick={() => {
+      onClick={({ currentTarget }) => {
         if (tool === "dismiss") {
           onDismiss();
         } else {
           voice.actions.undo(item.id);
+          passFocus(currentTarget);
         }
       }}
       title={label}
@@ -176,9 +150,7 @@ function ItemTool({
 function CardTools(
   props: Omit<CardProps, "isUnderstanding" | "ref" | "showsPage">
 ) {
-  const { copier, editor, item, number } = props;
-  const element = item.moment?.element ?? null;
-  const site = element?.callSite ?? element?.componentSite ?? null;
+  const { copier, item, number } = props;
   return (
     <div className="dt-voice-card-tools">
       <CopyButton
@@ -191,26 +163,41 @@ function CardTools(
         }}
         variant="icon"
       />
-      {editor && site && <SiteEditorLink editor={editor} site={site} />}
       <ItemTool {...props} />
     </div>
   );
 }
 
 // What a card shows above its bubble: the feedback's figure, or what the passage pointed at.
-function CardPicture({ item, voice }: Pick<CardProps, "item" | "voice">) {
+function CardPicture({
+  editor,
+  item,
+  voice,
+}: Pick<CardProps, "editor" | "item" | "voice">) {
   if (item.kind === "passage") {
-    return <PointedAttachments moments={item.pointed} voice={voice} />;
+    return (
+      <PointedAttachments
+        editor={editor}
+        moments={item.pointed}
+        voice={voice}
+      />
+    );
   }
   return (
     item.moment && (
-      <FeedbackFigure moment={item.moment} seed={item.id} voice={voice} />
+      <FeedbackFigure
+        editor={editor}
+        moment={item.moment}
+        seed={item.id}
+        voice={voice}
+      />
     )
   );
 }
 
 export function FeedbackCard(props: CardProps) {
   const {
+    editor,
     followCard,
     isUndoAsked,
     isUnderstanding,
@@ -228,7 +215,7 @@ export function FeedbackCard(props: CardProps) {
       data-understanding={isUnderstanding}
       ref={ref}
     >
-      <CardPicture item={item} voice={voice} />
+      <CardPicture editor={editor} item={item} voice={voice} />
       <div className="dt-voice-bubble">
         <h3
           className="dt-card-title"
@@ -248,7 +235,7 @@ export function FeedbackCard(props: CardProps) {
           ) : (
             <EditTurnView edits={voice.edits} run={edit.run} turn={edit.turn} />
           ))}
-        {isFeedback && item.detail && <p>{item.detail}</p>}
+        {isFeedback && item.detail !== "" && <p>{item.detail}</p>}
       </div>
       <footer>
         <CardMeta item={item} showsPage={showsPage} />

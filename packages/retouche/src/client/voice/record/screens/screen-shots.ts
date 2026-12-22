@@ -2,7 +2,7 @@ import type { VoiceShot } from "../../../../protocol";
 import type { ScreenWatch } from "./screen-watch";
 import { captureViewport, type CapturedScreen } from "./snapdom-capture";
 
-export interface ShotEvents {
+interface ShotEvents {
   now: () => number;
   onFailed: (shotId: string) => void;
   onShot: (shot: VoiceShot, screen: CapturedScreen) => void;
@@ -10,6 +10,11 @@ export interface ShotEvents {
 
 const MIN_GAP_MS = 1500;
 const MAX_SHOTS = 80;
+
+// The route refuses a screenshot of no size, and a page being laid out may measure none.
+function shownSize(root: number, screen: number): number {
+  return Math.max(root > 0 ? root : screen, 1);
+}
 
 export class ScreenShots {
   readonly #watch: ScreenWatch;
@@ -62,10 +67,10 @@ export class ScreenShots {
     const root = document.documentElement;
     const shot: VoiceShot = {
       atMs: this.#events.now(),
-      height: root.clientHeight || innerHeight || 1,
+      height: shownSize(root.clientHeight, innerHeight),
       id: crypto.randomUUID(),
       page: `${location.pathname}${location.search}`,
-      width: root.clientWidth || innerWidth || 1,
+      width: shownSize(root.clientWidth, innerWidth),
     };
     this.#latest = { id: shot.id, isFailed: false, key };
     this.#inFlight = shot.id;

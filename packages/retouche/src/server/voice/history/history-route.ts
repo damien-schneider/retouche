@@ -16,13 +16,21 @@ function isLeftEmpty(session: VoiceSession, now: number): boolean {
   return isOver && passages.length === 0 && feedback.length === 0;
 }
 
+async function clearLeft(store: SessionStore, id: string): Promise<void> {
+  try {
+    await store.remove(id);
+  } catch {
+    // An empty session that can't be deleted now stays out of the list, and the next listing tries again.
+  }
+}
+
 export async function getHistory(store: SessionStore): Promise<VoiceHistory> {
   const now = Date.now();
   const sessions = await store.list();
   const kept: VoiceSession[] = [];
   for (const session of sessions) {
     if (isLeftEmpty(session, now)) {
-      await store.remove(session.id);
+      await clearLeft(store, session.id);
     } else {
       kept.push(session);
     }

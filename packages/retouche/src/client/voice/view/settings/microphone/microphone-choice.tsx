@@ -55,6 +55,7 @@ export function MicrophoneChoice({ voice }: { voice: Voice }) {
   const { microphone } = voice.preferences;
   const test = useMicTest(microphone, isAsked);
   const microphones = test?.microphones ?? [];
+  const problem = test?.problem ?? null;
   const isListed = microphones.some(({ id }) => id === microphone);
   return (
     <div className="dt-voice-mic">
@@ -78,9 +79,9 @@ export function MicrophoneChoice({ voice }: { voice: Voice }) {
         ]}
         value={isListed && microphone !== null ? microphone : ""}
       />
-      {test?.problem && (
+      {problem !== null && (
         <p className="dt-voice-hint" role="alert">
-          {PROBLEM_HINTS[test.problem]}
+          {PROBLEM_HINTS[problem]}
         </p>
       )}
     </div>

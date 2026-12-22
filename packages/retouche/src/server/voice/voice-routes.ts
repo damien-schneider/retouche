@@ -7,7 +7,6 @@ import {
   type CatalogAgent,
   ENDPOINTS,
   type FollowSetup,
-  type ListedAgent,
   type ListedTranscriber,
   VOICE_ID,
   type VoiceAnalysisPreview,
@@ -33,6 +32,7 @@ import {
 import type { RouteEnv } from "../options";
 import { readJson } from "../request-body";
 import {
+  type AgentListing,
   type AgentRegistry,
   createAgentRegistry,
 } from "./agents/agent-registry";
@@ -92,14 +92,14 @@ export type EndpointRoutes = Partial<
 >;
 
 export interface VoiceRoutes {
-  agents: () => Promise<ListedAgent[]>;
+  agents: () => Promise<AgentListing>;
   catalog: () => Promise<CatalogAgent[]>;
   follow: () => FollowSetup | null;
   routes: Record<VoiceEndpoint, EndpointRoutes>;
   transcribers: () => Promise<ListedTranscriber[]>;
 }
 
-export interface VoiceContext {
+interface VoiceContext {
   env: RouteEnv;
   root: () => string;
   spawnEnv: RouteEnv;

@@ -63,7 +63,7 @@ function canRecordSpeech(): boolean {
   );
 }
 
-export function canListenThrough(transcriber: ListedTranscriber): boolean {
+function canListenThrough(transcriber: ListedTranscriber): boolean {
   return transcriber.source !== "local" || transcriber.state === "ready";
 }
 

@@ -302,6 +302,7 @@ describe("screenshots a sandboxed agent can open", () => {
       "node_modules",
       ".cache",
       "retouche",
+      "shots",
       SESSION_ID,
       "shot-s-1.jpg"
     );

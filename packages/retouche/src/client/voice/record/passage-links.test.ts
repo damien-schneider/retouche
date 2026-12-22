@@ -10,12 +10,14 @@ function moment(
   return {
     ...timing,
     element: {
+      ariaLabel: null,
       callSite: null,
       component: null,
       componentSite: null,
+      placeholder: null,
       role: null,
       tag: "div",
-      text: "",
+      textContent: "",
     },
     id,
     page: "/",

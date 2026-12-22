@@ -9,7 +9,7 @@ export interface PageShot {
   scroll: Point;
 }
 
-export interface PageTake {
+interface PageTake {
   movers: Movers;
   shot: Promise<PageShot>;
 }

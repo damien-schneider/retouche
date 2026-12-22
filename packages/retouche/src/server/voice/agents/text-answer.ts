@@ -12,14 +12,19 @@ export function jsonAnswer(
   text: string,
   usage: VoiceUsage | null
 ): BackendReply {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  const object =
-    start === -1 || end < start ? text : text.slice(start, end + 1);
-  try {
-    const output: unknown = JSON.parse(object);
-    return { ok: true, output, usage };
-  } catch {
-    return { ok: true, output: null, usage };
+  const end = text.lastIndexOf("}") + 1;
+  // An agent may write a sentence first, with a `{` of its own.
+  for (
+    let start = text.indexOf("{");
+    start !== -1 && start < end;
+    start = text.indexOf("{", start + 1)
+  ) {
+    try {
+      const output: unknown = JSON.parse(text.slice(start, end));
+      return { ok: true, output, usage };
+    } catch {
+      // Not the start of the answer: try the next one.
+    }
   }
+  return { ok: true, output: null, usage };
 }

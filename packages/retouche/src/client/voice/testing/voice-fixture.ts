@@ -191,6 +191,7 @@ export function voiceSession(
     moments: [],
     origin: "http://localhost:5173",
     passages: [],
+    revision: 0,
     shots: [],
     startedAt: Date.UTC(2025, 0, 1, 9),
     undoAsked: [],
@@ -221,6 +222,7 @@ export function voiceMoment(
     atMs: 1500,
     durationMs: 600,
     element: {
+      ariaLabel: null,
       callSite: {
         absolutePath: "/repo/src/App.tsx",
         line: 12,
@@ -232,9 +234,10 @@ export function voiceMoment(
         line: 3,
         path: "src/SaveButton.tsx",
       },
+      placeholder: null,
       role: null,
       tag: "button",
-      text: "Save",
+      textContent: "Save",
     },
     id,
     kind: "point",

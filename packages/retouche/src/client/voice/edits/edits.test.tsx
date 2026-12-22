@@ -13,14 +13,14 @@ import type { ApplyEnding, ApplyLine } from "../../../voice/apply/apply-wire";
 import type { DevRouteState, RefreshRoute } from "../../route/use-dev-route";
 import { storeSession } from "../session/sync/voice-storage";
 import { setUpVoicePage, wait } from "../session/testing/voice-page";
-import { useVoice } from "../use-voice";
-import { AGENT_NAME } from "../view/settings/agent/agent-choice";
-import { VoiceHarness } from "../view/testing/voice-harness";
 import {
   voiceFeedback,
   voicePassage,
   voiceSession,
-} from "../view/voice-fixture";
+} from "../testing/voice-fixture";
+import { useVoice } from "../use-voice";
+import { AGENT_NAME } from "../view/settings/agent/agent-choice";
+import { VoiceHarness } from "../view/testing/voice-harness";
 import { START_EDITING_NAME } from "./edit-section";
 import { STOP_EDITING_NAME } from "./edit-turn";
 
@@ -60,6 +60,7 @@ const EDITABLE: DevRouteState = {
     ],
     editor: "vscode",
     follow: { command: "node retouche", project: "app" },
+    isListing: false,
     marker: STATUS_MARKER,
     transcribers: [],
     version: RETOUCHE_VERSION,
@@ -181,6 +182,25 @@ describe("running the edit agent from the page", () => {
       screen.getByRole("button", { name: START_EDITING_NAME })
     ).toBeTruthy();
     expect(screen.queryByText("Stopped.")).toBeNull();
+  });
+});
+
+describe("sharing the edit agent with another tab", () => {
+  it("can stop the run that comes after a stopped one", async () => {
+    await startEditing();
+    fireEvent.click(screen.getByRole("button", { name: STOP_EDITING_NAME }));
+    await wait(100);
+    const at = Date.now();
+    const { apply } = route.server();
+    apply.run = { agent: "Mastra Code", startedAt: at };
+    apply.lines = [{ agent: "Mastra Code", at, kind: "started" }];
+    await wait(3100);
+
+    const stop = screen.getByRole("button", { name: STOP_EDITING_NAME });
+    expect(stop.getAttribute("aria-busy")).toBe("false");
+    fireEvent.click(stop);
+    await wait(100);
+    expect(apply.run).toBeNull();
   });
 
   it("shows a run another tab started", async () => {

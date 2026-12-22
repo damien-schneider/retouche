@@ -35,7 +35,7 @@ export type TurnOutcome =
   | ({ kind: "answered" } & PromptedTurn)
   | { available: string[]; kind: "unknown-mode" };
 
-export interface TurnRequest {
+interface TurnRequest {
   agent: ClientContext;
   mode: string | undefined;
   onSession: (sessionId: string) => void;
@@ -45,7 +45,7 @@ export interface TurnRequest {
   setup: SessionSetup<"cards">;
 }
 
-export interface OpenedSession {
+interface OpenedSession {
   imagesInline: boolean;
   session: ActiveSession;
 }
@@ -115,7 +115,7 @@ function turnUsage(
   };
 }
 
-export interface InitializedAgent {
+interface InitializedAgent {
   imagesInline: boolean;
 }
 

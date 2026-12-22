@@ -10,7 +10,7 @@ const STREAM_LAG_MS = 700;
 
 type StreamOpening = Extract<VoiceStreamRequest, { action: "open" }>;
 
-export interface LiveStreamOptions {
+interface LiveStreamOptions {
   call: (body: VoiceStreamRequest) => Promise<VoiceStream>;
   onLost: () => void;
   onText: () => void;
@@ -19,6 +19,7 @@ export interface LiveStreamOptions {
 
 export class LiveStream {
   text = "";
+  readonly openedAt = Date.now();
   readonly #call: LiveStreamOptions["call"];
   readonly #onLost: () => void;
   readonly #onText: () => void;
@@ -43,16 +44,16 @@ export class LiveStream {
     }
   }
 
-  async end(audio: string): Promise<HeardWords | null> {
+  async end(audio: string): Promise<boolean> {
     await this.#last;
     const stream = this.#stream;
-    if (stream === null) {
-      return null;
-    }
-    const isHeard = await this.#send({ action: "end", audio, stream });
-    return isHeard
-      ? { text: this.text, wordsAt: this.#words.take(this.text) }
-      : null;
+    return (
+      stream !== null && (await this.#send({ action: "end", audio, stream }))
+    );
+  }
+
+  takeWords(): HeardWords {
+    return { text: this.text, wordsAt: this.#words.take(this.text) };
   }
 
   async #send(body: VoiceStreamRequest): Promise<boolean> {

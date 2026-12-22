@@ -1,12 +1,12 @@
 import { REDUCED_MOTION } from "../../../../styles/tokens";
 import { tonesOf } from "../../../page/wave/play-wave";
-import type { FigureFocus } from "../figure-geometry";
+import type { FigureFocus } from "../outline-place";
 import { createDevelopRenderer, type DevelopRenderer } from "./develop-gl";
 
 // "drawn": the canvas already shows the finished screenshot, so it swaps in without a fade.
 export type DevelopEnd = "drawn" | "fade" | "plain";
 
-export interface DevelopShot {
+interface DevelopShot {
   focus: FigureFocus;
   url: string;
 }

@@ -2,7 +2,7 @@ import { STREAMED_TRANSCRIBERS, type VoiceShot } from "../../../protocol";
 import { locate } from "../../picker/notes/element-context";
 import type { Hearing, CaptureProblem } from "../voice";
 import { createLiveFeed, type LiveFeed } from "./live-feed";
-import { type MicMeter, openMic } from "./mic-level";
+import { type MicMeter, openMeteredMic, openMic } from "./mic-level";
 import { MomentLog } from "./pointing/moment-log";
 import { PointerWatch } from "./pointing/pointer-watch";
 import { ScreenShots } from "./screens/screen-shots";
@@ -34,7 +34,7 @@ export interface SpokenPassage {
   wordMs: number[];
 }
 
-export interface RecorderEvents {
+interface RecorderEvents {
   components: () => readonly string[];
   onChange: () => void;
   onPassage: (passage: SpokenPassage) => void;
@@ -42,12 +42,12 @@ export interface RecorderEvents {
   onShot: (shot: VoiceShot, screen: CapturedScreen) => void;
 }
 
-export interface RecordingStart {
+interface RecordingStart {
   elapsedMs: number;
   shotCount: number;
 }
 
-export interface RecordingOpening {
+interface RecordingOpening {
   hearing: Hearing;
   language: string;
   microphone: string | null;
@@ -127,6 +127,10 @@ export class VoiceRecorder {
     return base + ((until ?? Date.now()) - since);
   }
 
+  get isTranscribing(): boolean {
+    return this.#speech?.isTranscribing ?? false;
+  }
+
   begin(start: RecordingStart): void {
     this.abort();
     const now = Date.now();
@@ -144,7 +148,9 @@ export class VoiceRecorder {
       return null;
     }
     const events = this.#speechEventsFor(generation);
-    const mic = await openMic(opening.microphone, () => {
+    const openFor =
+      opening.hearing === "transcriber" ? openMeteredMic : openMic;
+    const mic = await openFor(opening.microphone, () => {
       events.onProblem("mic-missing");
     });
     if (generation !== this.#generation) {
@@ -179,6 +185,10 @@ export class VoiceRecorder {
 
   setLanguage(language: string): void {
     this.#speech?.setLanguage?.(language);
+  }
+
+  flush(): void {
+    this.#speech?.flush?.();
   }
 
   close(): void {
@@ -264,6 +274,9 @@ export class VoiceRecorder {
       isSpeaking: this.#isSpeaking(),
       level: this.#meter?.read() ?? 0,
     });
+    if (this.#isSpeaking()) {
+      this.#log.illustrate();
+    }
     this.#frame = requestAnimationFrame(this.#tick);
   };
 

@@ -2,6 +2,7 @@ import "../../../instrument";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { elementLabel } from "../../../protocol";
 import { breakRecorders } from "./testing/fake-media-recorder";
 import {
   isMicrophoneOpen,
@@ -32,10 +33,10 @@ const STREAMED = readyRoute(undefined, [
 function linkedTexts(index: number): string[] {
   const session = voice().session;
   const passage = session?.passages[index];
-  return (passage?.momentIds ?? []).map(
-    (id) =>
-      session?.moments.find((moment) => moment.id === id)?.element.text ?? ""
-  );
+  return (passage?.momentIds ?? []).map((id) => {
+    const moment = session?.moments.find((pointed) => pointed.id === id);
+    return moment ? elementLabel(moment.element) : "";
+  });
 }
 
 describe("through the configured transcriber", () => {

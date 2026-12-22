@@ -2,13 +2,17 @@ import type { CaptureProblem } from "../voice";
 
 export interface MicMeter {
   close: () => void;
+  isMetered: boolean;
   read: () => number;
   stream: MediaStream;
 }
 
-export type MicOpening =
+type MicOpening =
   | { kind: "failed"; problem: CaptureProblem }
   | { kind: "open"; meter: MicMeter };
+
+// Browsers hide `mediaDevices` from a page served over plain HTTP from another host.
+export const NO_MEDIA_DEVICES: CaptureProblem = "mic-insecure";
 
 const FLOOR_DB = -60;
 const RANGE_DB = 50;
@@ -20,6 +24,7 @@ const FRAME_MS = 1000 / 60;
 const MIC_PROBLEMS = new Map(
   Object.entries({
     NotAllowedError: "mic-denied",
+    NotReadableError: "mic-busy",
     SecurityError: "mic-denied",
   } satisfies Record<string, CaptureProblem>)
 );
@@ -47,11 +52,21 @@ function releaser(stream: MediaStream, onEnded: () => void): () => void {
   };
 }
 
+function analyserOf(context: AudioContext, stream: MediaStream): AnalyserNode {
+  try {
+    const analyser = context.createAnalyser();
+    analyser.fftSize = FFT_SIZE;
+    context.createMediaStreamSource(stream).connect(analyser);
+    return analyser;
+  } catch (error) {
+    void Promise.allSettled([context.close()]);
+    throw error;
+  }
+}
+
 function meterOf(stream: MediaStream, release: () => void): MicMeter {
   const context = new AudioContext();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = FFT_SIZE;
-  context.createMediaStreamSource(stream).connect(analyser);
+  const analyser = analyserOf(context, stream);
   const waking = context.resume();
   const samples = new Float32Array(analyser.fftSize);
   let level = 0;
@@ -61,6 +76,7 @@ function meterOf(stream: MediaStream, release: () => void): MicMeter {
       release();
       void Promise.allSettled([waking, context.close()]);
     },
+    isMetered: true,
     read: () => {
       analyser.getFloatTimeDomainData(samples);
       const target = loudness(samples);
@@ -100,7 +116,7 @@ export async function openMic(
   onEnded: () => void
 ): Promise<MicOpening> {
   if (!("mediaDevices" in navigator)) {
-    return { kind: "failed", problem: "mic-missing" };
+    return { kind: "failed", problem: NO_MEDIA_DEVICES };
   }
   let stream: MediaStream;
   try {
@@ -113,6 +129,22 @@ export async function openMic(
   try {
     return { kind: "open", meter: meterOf(stream, release) };
   } catch {
-    return { kind: "open", meter: { close: release, read: () => 0, stream } };
+    return {
+      kind: "open",
+      meter: { close: release, isMetered: false, read: () => 0, stream },
+    };
   }
+}
+
+// For what only works from the level: a meter, or a transcriber sent what rises above the silence.
+export async function openMeteredMic(
+  microphone: string | null,
+  onEnded: () => void
+): Promise<MicOpening> {
+  const mic = await openMic(microphone, onEnded);
+  if (mic.kind === "failed" || mic.meter.isMetered) {
+    return mic;
+  }
+  mic.meter.close();
+  return { kind: "failed", problem: "audio-failed" };
 }

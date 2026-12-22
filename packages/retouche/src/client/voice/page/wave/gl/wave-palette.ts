@@ -5,7 +5,7 @@ export interface WaveTones {
   red: Triple;
 }
 
-export interface WavePalette {
+interface WavePalette {
   ahead: Triple;
   behind: Triple;
   core: Triple;

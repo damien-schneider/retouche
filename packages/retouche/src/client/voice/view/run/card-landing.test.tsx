@@ -1,13 +1,13 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { VoiceView } from "../../voice-view";
 import {
   fakeVoice,
   voiceFeedback,
   voicePassage,
   voiceSession,
-} from "../voice-fixture";
+} from "../../testing/voice-fixture";
+import { VoiceView } from "../../voice-view";
 
 afterEach(cleanup);
 

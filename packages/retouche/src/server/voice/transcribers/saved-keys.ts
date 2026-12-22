@@ -16,30 +16,40 @@ const KEYS_FILE = "keys.json";
 
 const serializeKeys = createKeyedQueue();
 
-const savedKeysSchema = z.partialRecord(
-  z.enum(TRANSCRIBER_PROVIDERS),
-  z.string().min(1)
-);
+export type SavedKeys = Partial<Record<TranscriberProvider, string>>;
 
-export type SavedKeys = z.infer<typeof savedKeysSchema>;
+const keySchema = z.string().min(1);
+const entriesSchema = z.record(z.string(), z.json());
+const notFoundSchema = z.object({ code: z.literal("ENOENT") });
 
-export interface KeyChange {
+interface KeyChange {
   key: string | null;
   provider: TranscriberProvider;
 }
 
+/** Every entry of the file, known or not; null when it is there but can't be read. */
+async function savedEntries(
+  file: string
+): Promise<z.infer<typeof entriesSchema> | null> {
+  try {
+    return entriesSchema.parse(JSON.parse(await readFile(file, "utf-8")));
+  } catch (error) {
+    return notFoundSchema.safeParse(error).success ? {} : null;
+  }
+}
+
 export async function readSavedKeys(env: RouteEnv): Promise<SavedKeys> {
   const folder = userConfigFolder(env);
-  if (folder === null) {
-    return {};
+  const entries =
+    folder === null ? null : await savedEntries(join(folder, KEYS_FILE));
+  const keys: SavedKeys = {};
+  for (const provider of TRANSCRIBER_PROVIDERS) {
+    const key = keySchema.safeParse(entries?.[provider]);
+    if (key.success) {
+      keys[provider] = key.data;
+    }
   }
-  try {
-    const text = await readFile(join(folder, KEYS_FILE), "utf-8");
-    const parsed = savedKeysSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : {};
-  } catch {
-    return {};
-  }
+  return keys;
 }
 
 export async function writeSavedKey(
@@ -52,10 +62,18 @@ export async function writeSavedKey(
   }
   const file = join(folder, KEYS_FILE);
   return await serializeKeys(file, async () => {
-    const keys = await readSavedKeys(env);
-    Reflect.deleteProperty(keys, change.provider);
+    const entries = await savedEntries(file);
+    if (entries === null) {
+      return failure(
+        `Retouche couldn’t read ${file}: fix or delete it, then save the key again.`,
+        500
+      );
+    }
+    Reflect.deleteProperty(entries, change.provider);
     const next =
-      change.key === null ? keys : { ...keys, [change.provider]: change.key };
+      change.key === null
+        ? entries
+        : { ...entries, [change.provider]: change.key };
     try {
       await replacePrivateFile(file, `${JSON.stringify(next, null, 2)}\n`);
       return { ok: true, value: null };

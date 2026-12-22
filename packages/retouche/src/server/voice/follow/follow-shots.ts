@@ -8,7 +8,8 @@ async function sessionShotsFolder(
   workspace: string,
   session: string
 ): Promise<string> {
-  const root = join(workspace, "node_modules", ".cache", "retouche");
+  // Its own folder: `retouche/voice` beside it holds sessions from earlier versions.
+  const root = join(workspace, "node_modules", ".cache", "retouche", "shots");
   const names = await readdir(root).catch((): string[] => []);
   await Promise.all(
     names
@@ -36,14 +37,28 @@ async function copiedPath(
   }
 }
 
+async function writableShotsFolder(
+  workspace: string,
+  session: string
+): Promise<string | null> {
+  try {
+    return await sessionShotsFolder(workspace, session);
+  } catch {
+    // A read-only node_modules, as in a container: the agent gets the original paths.
+    return null;
+  }
+}
+
 export async function withWorkspaceShots(
   session: VoiceSession,
   workspace: string
 ): Promise<VoiceSession> {
-  if (!existsSync(join(workspace, "node_modules"))) {
+  const folder = existsSync(join(workspace, "node_modules"))
+    ? await writableShotsFolder(workspace, session.id)
+    : null;
+  if (folder === null) {
     return session;
   }
-  const folder = await sessionShotsFolder(workspace, session.id);
   const [shots, feedback] = await Promise.all([
     Promise.all(
       session.shots.map(async (shot) => ({

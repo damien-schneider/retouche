@@ -8,7 +8,7 @@ export type NextRunAnswer =
   | { error: string; kind: "failed" }
   | { kind: "ready"; preview: VoiceAnalysisPreview };
 
-export interface NextRun {
+interface NextRun {
   answer: NextRunAnswer | null;
   isBusy: boolean;
   ref: RefObject<HTMLElement | null>;
@@ -81,6 +81,8 @@ export function useNextRun(voice: Voice): NextRun {
     isBusy: answered?.request !== request,
     ref,
     retry: () => {
+      // The button leaves with the error, and Escape closes the tray only from inside it.
+      ref.current?.focus({ preventScroll: true });
       setAttempt(attempt + 1);
     },
   };

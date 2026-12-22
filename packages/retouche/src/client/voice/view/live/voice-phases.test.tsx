@@ -2,6 +2,13 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VoicePageLayer } from "../../page/voice-page-layer";
+import {
+  type FakeVoice,
+  fakeVoice,
+  voiceFeedback,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
 import { RECORDER_PHASES, type RecorderPhase } from "../../voice";
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
 import {
@@ -16,13 +23,6 @@ import { AGENT_NAME } from "../settings/agent/agent-choice";
 import { BROWSER_NAME, LISTENING_GROUP_NAME } from "../settings/hearing-choice";
 import { SESSIONS_NAME } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
-import {
-  type FakeVoice,
-  fakeVoice,
-  voiceFeedback,
-  voicePassage,
-  voiceSession,
-} from "../voice-fixture";
 import { VoiceRecording } from "./voice-recording";
 
 afterEach(cleanup);

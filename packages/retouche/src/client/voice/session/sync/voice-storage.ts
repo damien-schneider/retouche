@@ -1,18 +1,35 @@
 import { z } from "zod";
 
-import { voiceIdSchema } from "../../../../protocol";
+import { voiceIdSchema, voiceSessionSchema } from "../../../../protocol";
 import {
   readStored,
   removeStored,
   type StoredPreference,
   writeStored,
 } from "../../../shell/stored-preference";
+import { sessionDraftSchema } from "./session-view";
+
+// What the dev server had not confirmed when the page went away. Screenshots are
+// left out: a few of them would fill the browser's whole session storage.
+const unsentRecordSchema = z.object({
+  draft: sessionDraftSchema.nullable(),
+  end: voiceSessionSchema.pick({ endedAt: true }).nullable(),
+  moments: voiceSessionSchema.shape.moments,
+  passages: voiceSessionSchema.shape.passages,
+});
+
+export type UnsentRecord = z.infer<typeof unsentRecordSchema>;
 
 const storedSessionSchema = z.object({
   beatAt: z.number(),
   elapsedMs: z.number().nonnegative().default(0),
-  id: voiceIdSchema,
+  // Null while the dev server has not created the session yet.
+  id: voiceIdSchema.nullable(),
+  // Set as the page goes away. A duplicated tab copies this storage from a page
+  // that still records, and must not open the microphone on its own.
+  isHandedOver: z.boolean().default(false),
   isRecording: z.boolean(),
+  unsent: unsentRecordSchema.nullable().default(null),
 });
 
 export type StoredSession = z.infer<typeof storedSessionSchema>;
@@ -31,7 +48,11 @@ export function readStoredSession(): StoredSession | null {
 }
 
 export function isLeftLongAgo(stored: StoredSession): boolean {
-  return !stored.isRecording && Date.now() - stored.beatAt > LEFT_FOR_MS;
+  return (
+    !stored.isRecording &&
+    stored.unsent === null &&
+    Date.now() - stored.beatAt > LEFT_FOR_MS
+  );
 }
 
 export function readKeptSession(): StoredSession | null {
@@ -50,9 +71,11 @@ export function markSessionSeen(id: string): void {
   }
 }
 
-export function storeSession(session: StoredSession | null): void {
+export function storeSession(
+  session: z.input<typeof storedSessionSchema> | null
+): void {
   if (session) {
-    writeStored(STORED_SESSION, session);
+    writeStored(STORED_SESSION, storedSessionSchema.parse(session));
   } else {
     removeStored(STORED_SESSION);
   }

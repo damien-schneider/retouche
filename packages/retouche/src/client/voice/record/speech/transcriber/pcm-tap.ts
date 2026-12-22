@@ -78,17 +78,26 @@ async function loadWorklet(context: AudioContext): Promise<void> {
   }
 }
 
-export async function openPcmTap(stream: MediaStream): Promise<PcmTap> {
-  const context = new AudioContext();
+async function tapNode(
+  context: AudioContext,
+  stream: MediaStream
+): Promise<AudioWorkletNode> {
   try {
     await loadWorklet(context);
+    const node = new AudioWorkletNode(context, WORKLET_NAME, {
+      numberOfOutputs: 0,
+    });
+    context.createMediaStreamSource(stream).connect(node);
+    return node;
   } catch (error) {
     void Promise.allSettled([context.close()]);
     throw error;
   }
-  const node = new AudioWorkletNode(context, WORKLET_NAME, {
-    numberOfOutputs: 0,
-  });
+}
+
+export async function openPcmTap(stream: MediaStream): Promise<PcmTap> {
+  const context = new AudioContext();
+  const node = await tapNode(context, stream);
   const sampleRate = Math.min(context.sampleRate, TARGET_RATE);
   const ratio = context.sampleRate / sampleRate;
   let chunks: Int16Array[] = [];
@@ -98,7 +107,6 @@ export async function openPcmTap(stream: MediaStream): Promise<PcmTap> {
     }
   });
   node.port.start();
-  context.createMediaStreamSource(stream).connect(node);
   const waking = context.resume();
   return {
     close: () => {

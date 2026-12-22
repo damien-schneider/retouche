@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fakeVoice } from "../view/voice-fixture";
+import { fakeVoice } from "../testing/voice-fixture";
 import { VoicePageLayer } from "./voice-page-layer";
 
 afterEach(cleanup);

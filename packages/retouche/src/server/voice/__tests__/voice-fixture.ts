@@ -141,6 +141,9 @@ export async function refusalFrom(
   return line.error;
 }
 
+let recordings = 0;
+
+// Each recording starts at a millisecond of its own: the same one twice is one session asked for again.
 export async function createSession(
   handler: RouteHandler
 ): Promise<VoiceSession> {
@@ -150,7 +153,7 @@ export async function createSession(
         kind: "create",
         language: "fr-FR",
         origin: ORIGIN,
-        startedAt: 1_700_000_000_000,
+        startedAt: 1_700_000_000_000 + recordings++,
       })
     )
   );
@@ -160,6 +163,7 @@ const moment: VoiceMoment = {
   atMs: 1000,
   durationMs: 1200,
   element: {
+    ariaLabel: null,
     callSite: {
       absolutePath: "/app/src/Hero.tsx",
       line: 4,
@@ -167,9 +171,10 @@ const moment: VoiceMoment = {
     },
     component: "Hero",
     componentSite: null,
+    placeholder: null,
     role: null,
     tag: "h1",
-    text: "Welcome",
+    textContent: "Welcome",
   },
   id: "m1",
   kind: "point",

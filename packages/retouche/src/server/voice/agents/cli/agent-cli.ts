@@ -50,7 +50,7 @@ export interface AgentCli {
   stepReader: () => StepReader;
 }
 
-export type ChoiceFlags = Partial<
+type ChoiceFlags = Partial<
   Record<AgentSettingCategory, (value: string) => string[]>
 >;
 
@@ -78,7 +78,7 @@ export const toolInputSchema = z.object({
   url: z.string().optional(),
 });
 
-export type ToolInput = z.infer<typeof toolInputSchema>;
+type ToolInput = z.infer<typeof toolInputSchema>;
 
 export function parseLine<T>(line: string, schema: z.ZodType<T>): T | null {
   try {

@@ -1,6 +1,6 @@
 // Ported from control-ui's model-name: reads who made a model and how people write its name.
 
-export interface ModelIdentity {
+interface ModelIdentity {
   // Who made the model, as a key of PROVIDER_MARKS; the host when the maker can't be read.
   lab: string | undefined;
   // The model as people write it: `claude-opus-4-5-20251101` → `Claude Opus 4.5`.

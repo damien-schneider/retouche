@@ -90,9 +90,15 @@ function agentOf(id: string): VoiceAgent {
 
 const MISSING = () => Response.json({ error: "Not found." }, { status: 404 });
 
+function write(server: ServerState, id: string, session: VoiceSession) {
+  const revision = (server.sessions.get(id)?.revision ?? 0) + 1;
+  const written = { ...session, revision };
+  server.sessions.set(id, written);
+  return written;
+}
+
 function answer(server: ServerState, id: string, session: VoiceSession) {
-  server.sessions.set(id, session);
-  return Response.json(session);
+  return Response.json(write(server, id, session));
 }
 
 function sessionRoute(server: ServerState, call: RouteCall): Response {
@@ -137,13 +143,11 @@ function analysisRoute(server: ServerState, call: RouteCall): Response {
       server.analysisError
     );
     const dismissed = new Set(session.dismissed.map(({ id }) => id));
-    const next = {
+    return write(server, request.session, {
       ...session,
       analysis,
       feedback: feedback.filter(({ id }) => !dismissed.has(id)),
-    };
-    server.sessions.set(request.session, next);
-    return next;
+    });
   });
 }
 
@@ -252,6 +256,7 @@ function statusRoute(server: ServerState, call: RouteCall): Response {
     catalog: withVoice ? server.catalog : [],
     editor: "vscode",
     follow: withVoice ? { command: "node retouche", project: "app" } : null,
+    isListing: false,
     marker: STATUS_MARKER,
     transcribers: withVoice ? server.transcribers : [],
     version: RETOUCHE_VERSION,
@@ -314,7 +319,7 @@ async function route(server: ServerState, call: RouteCall): Promise<Response> {
 async function callOf(request: Request): Promise<RouteCall> {
   const url = new URL(request.url);
   const text = await request.text();
-  const body: unknown = JSON.parse(text || "null");
+  const body: unknown = JSON.parse(text === "" ? "null" : text);
   return {
     body,
     method: request.method,

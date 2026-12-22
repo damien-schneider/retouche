@@ -7,10 +7,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  fakeVoice,
+  voicePassage,
+  voiceSession,
+} from "../../testing/voice-fixture";
 import { RECORDER_PHASES } from "../../voice";
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
 import { RESUME_NAME, STOP_NAME } from "../composer/voice-composer";
-import { fakeVoice, voicePassage, voiceSession } from "../voice-fixture";
 
 afterEach(cleanup);
 

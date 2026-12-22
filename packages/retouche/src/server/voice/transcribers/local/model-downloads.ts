@@ -1,11 +1,17 @@
 import { access, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import type { ListedTranscriber, LocalModel } from "../../../../protocol";
 import type { VoiceModelLine } from "../../../../voice/transcription-wire";
 import { failure, type RouteOutcome } from "../../../json-response";
 import type { LocalTier, ModelPart } from "./local-catalog";
-import { DamagedDownloadError, downloadPart, DRAFTS } from "./part-download";
+import {
+  clearDeadDrafts,
+  DamagedDownloadError,
+  downloadPart,
+} from "./part-download";
 
 type ListedLocal = Extract<ListedTranscriber, { source: "local" }>;
 
@@ -34,16 +40,16 @@ function sizeOf(parts: readonly ModelPart[]): number {
   return parts.reduce((sum, { bytes }) => sum + bytes, 0);
 }
 
-function failureLine(
-  tier: LocalTier,
-  failed: { isDamaged: boolean; reason: string }
-): VoiceModelLine {
-  return {
-    error: failed.isDamaged
-      ? `${tier.name} came back damaged: try again.`
-      : `Retouche couldn’t download ${tier.name} (${failed.reason}): check the network and try again.`,
-    kind: "failed",
-  };
+const diskFullSchema = z.object({ code: z.enum(["EDQUOT", "ENOSPC"]) });
+
+function failureReason(tier: LocalTier, error: Error): string {
+  if (error instanceof DamagedDownloadError) {
+    return `${tier.name} came back damaged: try again.`;
+  }
+  if (diskFullSchema.safeParse(error).success) {
+    return `The disk is full: ${tier.name} needs ${(sizeOf(tier.parts) / 1e9).toFixed(1)} GB. Free some space and try again.`;
+  }
+  return `Retouche couldn’t download ${tier.name} (${error.message}): check the network and try again.`;
 }
 
 function stateOf(
@@ -143,7 +149,8 @@ export class ModelDownloads {
     const kept = new Set<string>();
     for (const other of this.#tiers) {
       const missing = await this.missing(other);
-      const isKept = other.id !== tier.id && missing.length === 0;
+      const isWanted = missing.length === 0 || this.#job?.tier.id === other.id;
+      const isKept = other.id !== tier.id && isWanted;
       for (const part of isKept ? other.parts : []) {
         kept.add(part.path);
       }
@@ -176,7 +183,7 @@ export class ModelDownloads {
       }
     };
     try {
-      await rm(this.path(DRAFTS), { force: true, recursive: true });
+      await clearDeadDrafts(this.#folder);
       const missing = await this.missing(tier);
       job.total = sizeOf(missing);
       for (const part of missing) {
@@ -200,13 +207,11 @@ export class ModelDownloads {
       say({ kind: "done" });
     } catch (error) {
       this.#job = null;
+      const failed = error instanceof Error ? error : new Error(String(error));
       say(
         abort.signal.aborted
           ? { kind: "cancelled" }
-          : failureLine(tier, {
-              isDamaged: error instanceof DamagedDownloadError,
-              reason: error instanceof Error ? error.message : String(error),
-            })
+          : { error: failureReason(tier, failed), kind: "failed" }
       );
     }
   }

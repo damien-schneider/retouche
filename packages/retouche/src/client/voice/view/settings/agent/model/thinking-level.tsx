@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-export interface ThinkingLevel {
+interface ThinkingLevel {
   label: string;
   value: string;
 }

@@ -7,7 +7,7 @@ interface Pointer {
   y: number;
 }
 
-export interface PointerEvents {
+interface PointerEvents {
   onClick: (target: Element | null) => void;
   onDwell: (target: Element) => void;
   onTarget: (target: Element | null) => void;

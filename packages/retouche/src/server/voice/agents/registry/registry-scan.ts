@@ -10,18 +10,18 @@ import {
 } from "./registry-detection";
 import type { RegistryEntry } from "./registry-source";
 
-export interface InstalledAgent {
+interface InstalledAgent {
   entry: RegistryEntry;
   launch: DetectedLaunch;
 }
 
-export interface RegistryScan {
+interface RegistryScan {
   adapters: Partial<Record<BuiltInAgentId, DetectedLaunch>>;
   catalog: CatalogAgent[];
   installed: InstalledAgent[];
 }
 
-export interface TakenAgents {
+interface TakenAgents {
   commands: string[];
   ids: string[];
 }

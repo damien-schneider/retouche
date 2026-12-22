@@ -76,7 +76,7 @@ export class SpeechStream implements SpeechSource {
     }
     this.#language = language;
     if (this.#recognition) {
-      this.#flush();
+      this.flush();
       this.#close();
       this.#open();
     }
@@ -84,8 +84,15 @@ export class SpeechStream implements SpeechSource {
 
   stop(): void {
     window.clearInterval(this.#silence);
-    this.#flush();
+    this.flush();
     this.#close();
+  }
+
+  flush(): void {
+    if (this.#interim !== "") {
+      this.#final(this.#interim);
+      this.#setInterim("");
+    }
   }
 
   abort(): void {
@@ -193,7 +200,7 @@ export class SpeechStream implements SpeechSource {
 
   #setInterim(text: string): void {
     this.#words.hear(text);
-    if (!text) {
+    if (text === "") {
       this.#utteranceAt = null;
     } else if (this.#utteranceAt === null) {
       this.#utteranceAt = Date.now();
@@ -207,7 +214,7 @@ export class SpeechStream implements SpeechSource {
 
   #final(text: string): void {
     const spoken = text.trim();
-    if (!spoken) {
+    if (spoken === "") {
       return;
     }
     if (this.#utteranceAt === null) {
@@ -226,15 +233,8 @@ export class SpeechStream implements SpeechSource {
     });
   }
 
-  #flush(): void {
-    if (this.#interim) {
-      this.#final(this.#interim);
-      this.#setInterim("");
-    }
-  }
-
   #restart(recognition: Recognition): void {
-    this.#flush();
+    this.flush();
     const now = Date.now();
     this.#restarts = this.#restarts.filter(
       (at) => now - at < RESTART_WINDOW_MS
@@ -264,7 +264,7 @@ export class SpeechStream implements SpeechSource {
     const problem = (this.#isLocal ? LOCAL_PROBLEMS : SPEECH_PROBLEMS).get(
       error
     );
-    if (problem) {
+    if (problem !== undefined) {
       this.#give(problem);
     }
   }

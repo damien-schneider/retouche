@@ -38,10 +38,11 @@ export interface Edits {
   stop: () => void;
 }
 
+// `run` is the one a refusal or a stop is about: neither says anything of the next run.
 type Asked =
   | { kind: "refused"; message: string; run: number | null }
   | { kind: "starting" }
-  | { kind: "stopping" }
+  | { kind: "stopping"; run: number | null }
   | null;
 
 interface EditState {
@@ -125,6 +126,10 @@ async function readStatus(signal: AbortSignal): Promise<ApplyStatus | null> {
   }
 }
 
+function runAtOf({ status }: EditState): number | null {
+  return status?.run?.startedAt ?? null;
+}
+
 type SetEditState = Dispatch<SetStateAction<EditState>>;
 
 function usePolledStatus(isOffered: boolean, setState: SetEditState): void {
@@ -166,20 +171,23 @@ function useFollowedLog(startedAt: number | null, setState: SetEditState) {
   }, [startedAt, setState]);
 }
 
-// `settled` stands once the route took the request; a refusal replaces it.
+// Once the route took a request, only a stop still stands: the run takes a while to leave.
 function sender(setState: SetEditState) {
-  return async (request: ApplyRequest, settled: Asked): Promise<boolean> => {
+  return async (request: ApplyRequest): Promise<boolean> => {
     try {
       const status = await postApply(request);
-      setState((current) => ({ ...current, asked: settled, status }));
+      setState((current) => {
+        const asked = current.asked?.kind === "stopping" ? current.asked : null;
+        return { ...current, asked, status };
+      });
       return true;
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "The dev route didn’t answer.";
-      setState((current) => {
-        const run = current.status?.run?.startedAt ?? null;
-        return { ...current, asked: { kind: "refused", message, run } };
-      });
+      setState((current) => ({
+        ...current,
+        asked: { kind: "refused", message, run: runAtOf(current) },
+      }));
       return false;
     }
   };
@@ -190,29 +198,31 @@ function editActions(
   session: string | null
 ): Omit<Edits, "refusal" | "run"> {
   const send = sender(setState);
-  const ask = (asked: Asked) => {
-    setState((current) => ({ ...current, asked }));
-  };
   return {
     answer: async (id, optionId) =>
-      await send({ id, kind: "answer", optionId }, null),
+      await send({ id, kind: "answer", optionId }),
     start: (agent, settings) => {
-      ask({ kind: "starting" });
-      void send({ agent, kind: "start", session, settings }, null);
+      setState((current) => ({ ...current, asked: { kind: "starting" } }));
+      void send({ agent, kind: "start", session, settings });
     },
     steer: (settings) => {
-      void send({ kind: "settings", settings }, null);
+      void send({ kind: "settings", settings });
     },
     stop: () => {
-      ask({ kind: "stopping" });
-      void send({ kind: "stop" }, { kind: "stopping" });
+      setState((current) => ({
+        ...current,
+        asked: { kind: "stopping", run: runAtOf(current) },
+      }));
+      void send({ kind: "stop" });
     },
   };
 }
 
-function refusalOf({ asked, status }: EditState): string | null {
-  const run = status?.run?.startedAt ?? null;
-  return asked?.kind === "refused" && asked.run === run ? asked.message : null;
+function refusalOf(state: EditState): string | null {
+  const { asked } = state;
+  return asked?.kind === "refused" && asked.run === runAtOf(state)
+    ? asked.message
+    : null;
 }
 
 /** Edit mode for this project: whether it runs, what its agent does, and the controls the page has over it. `session` is the one the page shows. */
@@ -224,7 +234,7 @@ export function useEdits(isOffered: boolean, session: string | null): Edits {
   });
   // The run stays attached after it ends, so its exit line still arrives.
   const [attachedAt, setAttachedAt] = useState<number | null>(null);
-  const runAt = state.status?.run?.startedAt ?? null;
+  const runAt = runAtOf(state);
   if (runAt !== null && runAt !== attachedAt) {
     setAttachedAt(runAt);
   }
@@ -245,12 +255,14 @@ function liveRun(
   if (log === null || log.startedAt !== run.startedAt) {
     return { kind: "starting" };
   }
-  return log.ending === null
-    ? { isStopping: asked?.kind === "stopping", kind: "live", log }
-    : { ending: log.ending, kind: "idle" };
+  if (log.ending !== null) {
+    return { ending: log.ending, kind: "idle" };
+  }
+  const isStopping = asked?.kind === "stopping" && asked.run === run.startedAt;
+  return { isStopping, kind: "live", log };
 }
 
-export function editRun(state: EditState): EditRun {
+function editRun(state: EditState): EditRun {
   const { asked, log, status } = state;
   if (status === null || !status.isEnabled) {
     return { kind: "off" };

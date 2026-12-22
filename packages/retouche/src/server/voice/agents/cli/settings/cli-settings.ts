@@ -5,12 +5,13 @@ import type {
   AgentSettings,
 } from "../../../../../voice/analysis-wire";
 import type { SettingsReader } from "../../agent-backend";
-import { lastLine, type ProcessResult, runProcess } from "../../agent-process";
+import { type ProcessResult, runProcess } from "../../agent-process";
+import { failureReason } from "../../launch/failure-reason";
 import type { AgentCli, SettingsReach } from "../agent-cli";
 
 const PROBE_TIMEOUT_MS = 30_000;
 
-export interface CatalogQuery<T> {
+interface CatalogQuery<T> {
   args: string[];
   read: (stdout: string) => T | null;
   settings: (catalog: T, model: string | undefined) => AgentSetting[];
@@ -24,7 +25,7 @@ function catalogError(name: string, result: ProcessResult): string {
   if (result.startError !== null) {
     return `${name} could not start: ${result.startError}`;
   }
-  const reason = lastLine(result.stderr);
+  const reason = failureReason(result.stderr);
   return reason === ""
     ? `${name} didn't list its models.`
     : `${name} didn't list its models: ${reason}`;

@@ -10,15 +10,16 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type ListedTranscriber, VOICE_MAX_IMAGES } from "../../../../protocol";
+import { focusedIn } from "../../../testing/layer-page";
 import {
   optionLabels,
   pickedLabel,
   pickOption,
 } from "../../../testing/select-field";
 import { localModel } from "../../session/testing/server/fake-model-route";
+import { fakeVoice } from "../../testing/voice-fixture";
 import type { Voice, VoicePreferences } from "../../voice";
 import { VoiceHarness } from "../testing/voice-harness";
-import { fakeVoice } from "../voice-fixture";
 import {
   BROWSER_NAME,
   DEVICE_NAME,
@@ -232,6 +233,23 @@ describe("a speech-to-text key added from the start screen", () => {
 
     expect(actions.forgetKey).toHaveBeenCalledWith("groq");
     expect(screen.queryByRole("button", { name: FORGET_KEY_NAME })).toBeNull();
+  });
+});
+
+describe("forgetting the key in use", () => {
+  it("moves the keyboard to the select, as its own button leaves", async () => {
+    const { voice } = fakeVoice({
+      preferences: chosen({ hearing: "transcriber", transcriber: "groq" }),
+      transcribers: [SAVED, FROM_ENV],
+    });
+    showListening(voice);
+    fireEvent.click(screen.getByRole("button", { name: FORGET_KEY_NAME }));
+    fireEvent.click(screen.getByRole("button", { name: CONFIRM_FORGET_NAME }));
+
+    const select = screen.getByRole("combobox", { name: SPEECH_TO_TEXT_NAME });
+    await waitFor(() => {
+      expect(focusedIn(select) ?? document.activeElement).toBe(select);
+    });
   });
 });
 

@@ -3,11 +3,11 @@ import { join } from "node:path";
 
 import { failure, type RouteOutcome } from "../json-response";
 
-export const IMAGE_TYPES = ["jpeg", "png", "webp"] as const;
+const IMAGE_TYPES = ["jpeg", "png", "webp"] as const;
 
 export type ImageType = (typeof IMAGE_TYPES)[number];
 
-export interface ImageData {
+interface ImageData {
   bytes: Buffer;
   type: ImageType;
 }

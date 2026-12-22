@@ -10,7 +10,7 @@ import {
   applyLineSchema,
 } from "../../../voice/apply/apply-wire";
 import { BEAT_MS } from "../follow/follow-files";
-import { replacePrivateFile, writePrivateFile } from "../user-folders";
+import { isAlive, replacePrivateFile, writePrivateFile } from "../user-folders";
 
 const LOG = "apply.jsonl";
 const RUN = "apply-run.json";
@@ -70,15 +70,6 @@ export async function writeRun(folder: string, run: RunFile): Promise<void> {
   await replacePrivateFile(join(folder, RUN), JSON.stringify(run));
 }
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function isLive(lock: ApplyLock, now: number): boolean {
   return now - lock.beatAt < STALE_MS && isAlive(lock.pid);
 }
@@ -87,12 +78,17 @@ export async function readLock(folder: string): Promise<ApplyLock | null> {
   return await readJson(join(folder, LOCK), lockSchema);
 }
 
+const existsErrorSchema = z.object({ code: z.literal("EEXIST") });
+
 async function createLock(path: string, lock: ApplyLock): Promise<boolean> {
   try {
     await writeFile(path, JSON.stringify(lock), { flag: "wx", mode: 0o600 });
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (existsErrorSchema.safeParse(error).success) {
+      return false;
+    }
+    throw error;
   }
 }
 
@@ -113,8 +109,17 @@ export async function takeLock(
   return await createLock(path, lock);
 }
 
-export async function beatLock(folder: string, lock: ApplyLock): Promise<void> {
+/** Renews the lock; false when another harness took it, as one may while this machine slept. */
+export async function beatLock(
+  folder: string,
+  lock: ApplyLock
+): Promise<boolean> {
+  const held = await readLock(folder);
+  if (held !== null && held.pid !== lock.pid) {
+    return false;
+  }
   await replacePrivateFile(join(folder, LOCK), JSON.stringify(lock));
+  return true;
 }
 
 export async function releaseLock(folder: string, pid: number): Promise<void> {
@@ -223,13 +228,24 @@ async function appendAfter(
   line: ApplyLine
 ): Promise<void> {
   await previous;
-  await appendFile(path, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+  try {
+    await appendFile(path, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+  } catch (error) {
+    // A full disk loses this line, never the agent's turn.
+    process.stderr.write(
+      `Retouche could not write ${path}: ${String(error)}\n`
+    );
+  }
 }
 
-/** Starts a fresh `apply.jsonl` with `first`, then appends lines in the order they are written. */
+/**
+ * Starts a fresh `apply.jsonl` with `first`, then appends lines in the order
+ * they are written, until `lost` aborts: the file is another harness's by then.
+ */
 export async function openLog(
   folder: string,
-  first: ApplyLine
+  first: ApplyLine,
+  lost: AbortSignal
 ): Promise<ApplyLog> {
   const path = join(folder, LOG);
   await writePrivateFile(path, `${JSON.stringify(first)}\n`);
@@ -239,7 +255,9 @@ export async function openLog(
       await written;
     },
     write: (line) => {
-      written = appendAfter(written, path, line);
+      if (!lost.aborted) {
+        written = appendAfter(written, path, line);
+      }
     },
   };
 }

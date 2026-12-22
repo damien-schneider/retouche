@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { CaptureProblem } from "../voice";
+import { NO_MEDIA_DEVICES } from "./mic-level";
 
 // Browsers without the Permissions API, or without its "microphone" name, only answer at the prompt.
 async function micPermission(): Promise<PermissionStatus | null> {
@@ -64,5 +65,5 @@ export function useMicBlocker(isShown: boolean): CaptureProblem | null {
     };
   }, [isShown, hasMediaDevices]);
 
-  return hasMediaDevices ? known : "mic-missing";
+  return hasMediaDevices ? known : NO_MEDIA_DEVICES;
 }

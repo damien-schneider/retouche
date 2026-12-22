@@ -25,6 +25,14 @@ export function isCapturing(
   return capture.phase === "recording" || capture.phase === "starting";
 }
 
+// A resumed recording counts from its first moment: the microphone may take a while to answer.
+export function isRecording(capture: Capture, isAutoResume: boolean): boolean {
+  return (
+    capture.phase === "recording" ||
+    (capture.phase === "starting" && isAutoResume)
+  );
+}
+
 export class VoiceStore {
   readonly #listeners = new Set<() => void>();
   #state: VoiceState;
@@ -58,6 +66,14 @@ export class VoiceStore {
     if (capture.problem !== null && isFixedBy(capture.problem, before, next)) {
       this.set({ capture: { phase: capture.phase, problem: null } });
     }
+  }
+
+  startCapture(isAutoResume: boolean): void {
+    const { recordStarts } = this.#state;
+    this.set({
+      capture: { phase: "starting", problem: null },
+      recordStarts: isAutoResume ? recordStarts : recordStarts + 1,
+    });
   }
 
   stopCapture(problem: CaptureProblem | null): void {

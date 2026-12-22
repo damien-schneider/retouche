@@ -25,7 +25,7 @@ export async function postModel(
     return errorResponse("This computer can’t run local speech models.", 400);
   }
   if (action === "download") {
-    const followed = local.downloads.follow(tier);
+    const followed = local.download(tier);
     return followed.ok
       ? linesResponse(followed.value)
       : errorResponse(followed.error, followed.status);

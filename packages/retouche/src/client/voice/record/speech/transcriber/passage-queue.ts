@@ -1,6 +1,6 @@
 import type { HeardPassage, SpeechEvents } from "../speech-source";
 
-export type PassageSpan = Omit<HeardPassage, "text" | "wordsAt">;
+type PassageSpan = Omit<HeardPassage, "text" | "wordsAt">;
 
 export type HeardWords = Pick<HeardPassage, "text" | "wordsAt">;
 
@@ -36,15 +36,15 @@ export class PassageQueue {
     };
     this.#pending.push(pending);
     return (heard) => {
-      if (heard === null) {
-        this.fail();
-      }
       pending.words = {
         text: heard?.text.trim() ?? "",
         wordsAt: heard?.wordsAt ?? [],
       };
       pending.heard.resolve(null);
       this.#deliver();
+      if (heard === null) {
+        this.fail();
+      }
     };
   }
 

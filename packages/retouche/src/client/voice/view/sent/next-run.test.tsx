@@ -8,13 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { VoiceHarness } from "../testing/voice-harness";
 import {
   fakeVoice,
   voicePassage,
   voicePreview,
   voiceSession,
-} from "../voice-fixture";
+} from "../../testing/voice-fixture";
+import { VoiceHarness } from "../testing/voice-harness";
 import { RETRY_NAME } from "../voice-problem";
 import { NEXT_RUN_NAME } from "./next-run";
 

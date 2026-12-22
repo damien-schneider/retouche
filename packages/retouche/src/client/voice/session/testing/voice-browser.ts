@@ -40,7 +40,10 @@ const microphone = {
   isAllowed: false,
   isAudioStuck: false,
   isDenied: false,
+  isGraphBroken: false,
+  isSeized: false,
   loudness: 0,
+  openContexts: 0,
   prompt: Promise.resolve(null),
   said: new Array<string>(),
   tracks: new Array<FakeTrack>(),
@@ -59,7 +62,7 @@ function resultList(lines: readonly HeardLine[]) {
   return { ...results, length: lines.length };
 }
 
-export class FakeRecognition extends EventTarget {
+class FakeRecognition extends EventTarget {
   continuous = false;
   interimResults = false;
   lang = "";
@@ -208,6 +211,18 @@ export function denyMicrophone(): void {
   microphone.isDenied = true;
 }
 
+export function seizeMicrophone(): void {
+  microphone.isSeized = true;
+}
+
+export function breakAudioGraph(): void {
+  microphone.isGraphBroken = true;
+}
+
+export function openAudioContexts(): number {
+  return microphone.openContexts;
+}
+
 export function stallAudio(): void {
   microphone.isAudioStuck = true;
 }
@@ -256,6 +271,7 @@ function fakeWorkletNode() {
 }
 
 function fakeAudioContext() {
+  microphone.openContexts++;
   return {
     audioWorklet: {
       addModule: async () => {
@@ -265,6 +281,7 @@ function fakeAudioContext() {
       },
     },
     close: async () => {
+      microphone.openContexts--;
       await Promise.resolve();
     },
     createAnalyser: () => ({
@@ -273,7 +290,12 @@ function fakeAudioContext() {
         samples.fill(microphone.loudness);
       },
     }),
-    createMediaStreamSource: () => ({ connect: () => null }),
+    createMediaStreamSource: () => {
+      if (microphone.isGraphBroken) {
+        throw new DOMException("Another sample rate", "NotSupportedError");
+      }
+      return { connect: () => null };
+    },
     resume: async () => {
       await Promise.resolve();
     },
@@ -292,6 +314,9 @@ async function getUserMedia(constraints: MediaStreamConstraints) {
   await microphone.prompt;
   if (microphone.isDenied) {
     throw new DOMException("Permission denied", "NotAllowedError");
+  }
+  if (microphone.isSeized) {
+    throw new DOMException("Device in use", "NotReadableError");
   }
   const device = deviceAsked(constraints);
   const isPlugged = microphone.devices.some(
@@ -344,9 +369,11 @@ function fakeMicPermission(): void {
   });
 }
 
-export function fakeVoiceBrowser(): void {
-  Reflect.deleteProperty(navigator, "userAgentData");
+function resetMicrophone(): void {
   microphone.isDenied = false;
+  microphone.isSeized = false;
+  microphone.isGraphBroken = false;
+  microphone.openContexts = 0;
   microphone.isAudioStuck = false;
   microphone.isActivated = false;
   microphone.isAllowed = false;
@@ -355,6 +382,11 @@ export function fakeVoiceBrowser(): void {
   microphone.prompt = Promise.resolve(null);
   microphone.tracks = [];
   microphone.said = [];
+}
+
+export function fakeVoiceBrowser(): void {
+  Reflect.deleteProperty(navigator, "userAgentData");
+  resetMicrophone();
   fakeMicPermission();
   recognitions.length = 0;
   forgetRecorders();

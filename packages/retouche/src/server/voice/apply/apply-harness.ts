@@ -167,22 +167,14 @@ async function nextEvent(running: Running): Promise<Next> {
     : { kind: "none" };
 }
 
-async function turnOn(
-  running: Running,
+async function editTurn(
+  { connection, harness, log }: Running,
   turning: Turning
 ): Promise<ReadySession> {
-  const { harness, log } = running;
-  const card = cardOf(turning.handed.event);
-  if (running.stopped !== null) {
-    if (card !== null) {
-      await closeCard(harness, { card, session: turning.handed.session });
-    }
-    return turning.ready;
-  }
   const { session } = turning;
   const ready = await rechoose(
     {
-      agent: running.connection.agent,
+      agent: connection.agent,
       choices: await choicesNow(harness),
       session,
     },
@@ -205,6 +197,24 @@ async function turnOn(
     turning.handed
   );
   return ready;
+}
+
+/** Handing a card out marks it "working", so every way out of here closes it. */
+async function turnOn(
+  running: Running,
+  turning: Turning
+): Promise<ReadySession> {
+  const { event, session } = turning.handed;
+  const card = cardOf(event);
+  try {
+    return running.stopped === null
+      ? await editTurn(running, turning)
+      : turning.ready;
+  } finally {
+    if (card !== null) {
+      await closeCard(running.harness, { card, session });
+    }
+  }
 }
 
 async function serve(
@@ -343,27 +353,46 @@ async function runAgent(
   }
 }
 
+async function keepLock(
+  folder: string,
+  lock: ApplyLock,
+  lost: AbortController
+): Promise<void> {
+  try {
+    if (!(await beatLock(folder, lock))) {
+      lost.abort();
+    }
+  } catch {
+    // One missed beat leaves the lock live; the next one renews it.
+  }
+}
+
 async function runLocked(
   harness: HarnessRun,
   lock: ApplyLock
 ): Promise<ApplyEnding> {
   const { folder, run } = harness;
+  const lost = new AbortController();
   await clearControls(folder);
   if (run.session !== null) {
     await openEndedFeed(folder, run.session);
   }
-  const log = await openLog(folder, {
-    agent: run.agent.name,
-    at: lock.startedAt,
-    kind: "started",
-  });
+  const log = await openLog(
+    folder,
+    { agent: run.agent.name, at: lock.startedAt, kind: "started" },
+    lost.signal
+  );
   const beating = setInterval(() => {
-    void beatLock(folder, { ...lock, beatAt: harness.now() });
+    void keepLock(folder, { ...lock, beatAt: harness.now() }, lost);
   }, BEAT_MS);
+  const holding = {
+    ...harness,
+    signal: AbortSignal.any([harness.signal, lost.signal]),
+  };
   try {
-    const ending = await runAgent(harness, {
+    const ending = await runAgent(holding, {
       approvals: createApprovals({ folder, log, runId: lock.startedAt }),
-      harness,
+      harness: holding,
       launch: launchOf(run),
       log,
       halted: new AbortController(),
@@ -375,7 +404,9 @@ async function runLocked(
   } finally {
     clearInterval(beating);
     await log.flushed();
-    await removeFollower(folder);
+    if (!lost.signal.aborted) {
+      await removeFollower(folder);
+    }
   }
 }
 

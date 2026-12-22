@@ -220,7 +220,56 @@ describe("while a local model downloads", () => {
   });
 });
 
+describe("two dev servers downloading into the same folder", () => {
+  it("leaves the other server's unfinished files alone, and clears those of a server that is gone", async () => {
+    const small = tier("local-small", [
+      served("weights.bin", Buffer.from("weights"), false),
+    ]);
+    const { downloads, folder } = downloadsIn([small]);
+    const live = join(folder, ".downloads", `${process.pid}-aa`);
+    const dead = join(folder, ".downloads", "999999999-bb");
+    mkdirSync(join(folder, ".downloads"));
+    writeFileSync(live, "half");
+    writeFileSync(dead, "half");
+
+    await linesOf(follow(downloads, small));
+
+    expect([existsSync(live), existsSync(dead)]).toStrictEqual([true, false]);
+  });
+
+  it("finishes when the other server unpacked the same archive first", async () => {
+    const engine = served("engine", packed("engine"), true);
+    const small = tier("local-small", [engine]);
+    const { downloads, folder } = downloadsIn([small]);
+    network.use(
+      http.get(engine.url, () => {
+        mkdirSync(join(folder, "engine"));
+        writeFileSync(join(folder, "engine", "engine.js"), "// first");
+      })
+    );
+
+    const lines = await linesOf(follow(downloads, small));
+
+    expect(lines.at(-1)).toStrictEqual({ kind: "done" });
+  });
+});
+
 describe("deleting a local model", () => {
+  it("keeps the parts a model still downloading needs", async () => {
+    const shared = served("engine", packed("engine"), true);
+    const medium = tier("local-medium", [shared]);
+    const large = tier("local-large", [shared, endless("slow.bin")]);
+    const { downloads, folder } = downloadsIn([medium, large]);
+    await linesOf(follow(downloads, medium));
+    const lines = linesOf(follow(downloads, large));
+
+    await downloads.remove(medium);
+    await downloads.cancel("local-large");
+    await lines;
+
+    expect(existsSync(join(folder, "engine"))).toBeTruthy();
+  });
+
   it("keeps the parts another downloaded model still needs", async () => {
     const shared = served("engine", packed("engine"), true);
     const medium = tier("local-medium", [

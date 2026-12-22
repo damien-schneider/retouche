@@ -4,8 +4,9 @@ import { morphFrom, morphTo } from "../../../motion/morph";
 import { CloseIcon } from "../../../shell/icons";
 import { dismissOnEscape } from "../../../shell/info-tip";
 import {
-  ARROW_STROKES,
+  arrowTransform,
   type FigurePlan,
+  MARK_STROKES,
   type ShotSize,
 } from "./figure-geometry";
 
@@ -22,45 +23,27 @@ export interface ShotFigure {
 // and their dashes measure the drawn path, which a non-scaling stroke breaks.
 function FigureMarks({ figure }: { figure: ShotFigure }) {
   const { plan, shot } = figure;
-  const { arrow, outline, stroke } = plan;
-  const halo = stroke * ARROW_STROKES.halo;
-  const ink = stroke * ARROW_STROKES.ink;
+  const { arrow, path, stroke } = plan;
   return (
     <svg
       aria-hidden="true"
       preserveAspectRatio="none"
       viewBox={`0 0 ${shot.width} ${shot.height}`}
     >
-      <rect
+      <path
         className="dt-voice-mark"
-        height={outline.height}
+        d={path}
         pathLength={1}
-        rx={outline.radius}
-        strokeWidth={stroke}
-        width={outline.width}
-        x={outline.x}
-        y={outline.y}
+        strokeWidth={stroke * MARK_STROKES.outline}
       />
       {arrow && (
-        <g
+        <path
           className="dt-voice-arrow"
-          transform={`translate(${arrow.x} ${arrow.y}) scale(${arrow.aimX} ${arrow.aimY})`}
-        >
-          <path
-            d={arrow.shaft}
-            data-halo="true"
-            pathLength={1}
-            strokeWidth={halo}
-          />
-          <path
-            d={arrow.head}
-            data-halo="true"
-            pathLength={1}
-            strokeWidth={halo}
-          />
-          <path d={arrow.shaft} pathLength={1} strokeWidth={ink} />
-          <path d={arrow.head} pathLength={1} strokeWidth={ink} />
-        </g>
+          d={arrow.path}
+          pathLength={1}
+          strokeWidth={stroke * MARK_STROKES.arrow}
+          transform={arrowTransform(arrow)}
+        />
       )}
     </svg>
   );
@@ -110,6 +93,20 @@ function useShotMorph(source: RefObject<HTMLElement | null>) {
   return { bindDialog, close, frameRef, isClosing };
 }
 
+// The dialog's first button, so it takes the focus the dialog gives on open.
+function CloseShot({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      aria-label={CLOSE_SHOT_NAME}
+      className="dt-shot-viewer-close"
+      onClick={onClose}
+      type="button"
+    >
+      <CloseIcon />
+    </button>
+  );
+}
+
 export function ShotViewer({
   figure,
   onClosed,
@@ -133,16 +130,6 @@ export function ShotViewer({
       onClose={onClosed}
       ref={bindDialog}
     >
-      <button
-        aria-label={CLOSE_SHOT_NAME}
-        className="dt-shot-viewer-hit"
-        onClick={close}
-        type="button"
-      >
-        <span className="dt-shot-viewer-close">
-          <CloseIcon />
-        </span>
-      </button>
       <span
         className="dt-shot-viewer-frame"
         ref={frameRef}
@@ -152,7 +139,16 @@ export function ShotViewer({
         }}
       >
         <ShotPicture figure={figure} />
+        <CloseShot onClose={close} />
       </span>
+      {/* A click anywhere around the picture closes it too; the button above is its named twin. */}
+      <button
+        aria-hidden="true"
+        className="dt-shot-viewer-hit"
+        onClick={close}
+        tabIndex={-1}
+        type="button"
+      />
     </dialog>
   );
 }

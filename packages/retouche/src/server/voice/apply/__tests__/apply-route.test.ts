@@ -1,5 +1,12 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { appendFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,7 +72,7 @@ async function writeLog(lines: ApplyLine[]): Promise<void> {
   if (first === undefined) {
     return;
   }
-  const log = await openLog(folder, first);
+  const log = await openLog(folder, first, new AbortController().signal);
   for (const line of rest) {
     log.write(line);
   }
@@ -108,6 +115,46 @@ describe("a page on a dev server that did not opt into edit mode", () => {
       expect(refused.status).toBe(403);
     }
     await expect(readAnswer(folder, "a-1-1")).resolves.toBeUndefined();
+  });
+});
+
+const FAILING_CLI = `
+const { writeFileSync } = require("node:fs");
+const { join } = require("node:path");
+const project = process.argv[process.argv.indexOf("--project") + 1];
+const lines = [
+  { agent: "Broken", at: Date.now(), kind: "started" },
+  { at: Date.now(), end: "failed", kind: "exited", reason: "Broken could not start: no such model." },
+];
+writeFileSync(
+  join(process.env.XDG_DATA_HOME, "retouche", project, "apply.jsonl"),
+  lines.map((line) => JSON.stringify(line) + "\\n").join("")
+);
+`;
+
+describe("a page starting an agent that stops at once", () => {
+  it("is told why the agent stopped", async () => {
+    const root = mkdtempSync(join(sandbox, "failing-"));
+    const installed = join(root, "node_modules", "retouche-dev");
+    mkdirSync(join(installed, "dist"), { recursive: true });
+    writeFileSync(join(installed, "package.json"), "{}");
+    writeFileSync(join(installed, "dist", "cli.js"), FAILING_CLI);
+    const handler = createRouteHandler(
+      {
+        root,
+        voice: {
+          agents: [{ command: process.execPath, kind: "acp", name: "Broken" }],
+          apply: true,
+        },
+      },
+      env
+    );
+
+    const refused = await handler(post({ ...START, agent: "broken" }));
+
+    await expect(errorFrom(refused)).resolves.toBe(
+      "Broken could not start: no such model."
+    );
   });
 });
 

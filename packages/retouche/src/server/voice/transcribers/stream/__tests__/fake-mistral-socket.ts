@@ -17,7 +17,7 @@ const mistral = { refuses: false, sockets: new Array<FakeMistralSocket>() };
 
 const UNSENDABLE = /[\r\n\0]/;
 
-export class FakeMistralSocket extends EventTarget {
+class FakeMistralSocket extends EventTarget {
   readonly url: string;
   readonly headers: Record<string, string>;
   readonly sent: unknown[] = [];

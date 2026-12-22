@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
 import { ENDPOINTS } from "../../../protocol";
 import {
+  type FollowMode,
   followModeSchema,
   voiceFollowSchema,
 } from "../../../voice/follow-cards";
@@ -59,15 +60,16 @@ function usePolledFollow(
   return [answer, setAnswer];
 }
 
-async function saveFollowMode(isFast: boolean): Promise<void> {
+// The mode the server kept, or null when it kept none.
+async function saveFollowMode(mode: FollowMode): Promise<FollowMode | null> {
   try {
-    await callDevRoute({
-      body: { isFast },
+    return await callDevRoute({
+      body: mode,
       endpoint: ENDPOINTS.voiceFollow,
       schema: followModeSchema,
     });
   } catch {
-    // The next poll shows the mode the server kept.
+    return null;
   }
 }
 
@@ -79,14 +81,24 @@ export function useFollow({
   session: string;
 }): Follow {
   const [answer, setAnswer] = usePolledFollow(isOffered, session);
-  const setFast = (isFast: boolean) => {
-    setAnswer((current) => current && { ...current, isFast });
-    void saveFollowMode(isFast);
+  // What a press asked for stands until the server answers it, over any poll read meanwhile.
+  const [askedFast, setAskedFast] = useState<boolean | null>(null);
+  const setFast = (asked: boolean) => {
+    const save = async () => {
+      setAskedFast(asked);
+      const saved = await saveFollowMode({ isFast: asked });
+      if (saved !== null) {
+        setAnswer((current) => current && { ...current, ...saved });
+      }
+      setAskedFast((current) => (current === asked ? null : current));
+    };
+    void save();
   };
   if (!isOffered || answer === null) {
     return { followed: UNFOLLOWED, setFast };
   }
-  const { isFast, isFollowing } = answer;
+  const { isFollowing } = answer;
+  const isFast = askedFast ?? answer.isFast;
   const cards = answer.session === session ? answer.cards : {};
   return { followed: { cards, isFast, isFollowing }, setFast };
 }

@@ -2,13 +2,13 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { VoiceAnalysisRun, VoiceUsage } from "../../../../protocol";
-import { VoiceView } from "../../voice-view";
 import {
   fakeVoice,
   voicePassage,
   voiceRun,
   voiceSession,
-} from "../voice-fixture";
+} from "../../testing/voice-fixture";
+import { VoiceView } from "../../voice-view";
 
 afterEach(cleanup);
 
@@ -29,7 +29,7 @@ function usage(reported: Partial<VoiceUsage>): VoiceUsage {
   };
 }
 
-function shownAfter(runs: VoiceAnalysisRun[]): string {
+function renderRuns(runs: VoiceAnalysisRun[]): HTMLElement {
   const session = voiceSession({
     analysis: {
       agent: { id: "claude", name: "Claude Code" },
@@ -40,14 +40,45 @@ function shownAfter(runs: VoiceAnalysisRun[]): string {
     },
     passages: [voicePassage("p1")],
   });
-  const { container } = render(
+  return render(
     <VoiceView editor={null} voice={fakeVoice({ session }).voice} />
-  );
-  fireEvent.click(
-    screen.getByRole("button", { expanded: false, name: /Claude Code/u })
-  );
-  return container.textContent;
+  ).container;
 }
+
+function runLine(): HTMLElement {
+  return screen.getByRole("button", { name: /Claude Code/u });
+}
+
+// What the run line's tip says once it opens.
+function shownAfter(runs: VoiceAnalysisRun[]): string {
+  renderRuns(runs);
+  fireEvent.click(runLine());
+  return screen.getByRole("tooltip").textContent;
+}
+
+describe("the run line", () => {
+  it("counts the last run's tokens in one number, leaving the detail to its tip", () => {
+    const container = renderRuns([
+      voiceRun({
+        usage: usage({
+          cachedTokens: 9800,
+          inputTokens: 12_400,
+          outputTokens: 860,
+        }),
+      }),
+    ]);
+
+    expect(runLine().textContent).toContain(`${COMPACT.format(13_260)} tokens`);
+    expect(container.textContent).not.toContain(COMPACT.format(9800));
+  });
+
+  it("has no tip before the agent has run", () => {
+    renderRuns([]);
+
+    expect(screen.getByText("Claude Code")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Claude Code/u })).toBeNull();
+  });
+});
 
 describe("the tokens an analysis run used", () => {
   it("shows the last run's tokens in and out, the cached share and the cost", () => {
@@ -80,14 +111,12 @@ describe("the tokens an analysis run used", () => {
   });
 
   it("says once that the writer reports no usage", () => {
-    const none = shownAfter([]);
-    cleanup();
     const bare = shownAfter([voiceRun({ at: 1 })]);
     cleanup();
     const twice = shownAfter([voiceRun({ at: 1 }), voiceRun({ at: 2 })]);
 
-    expect(bare.length).toBeGreaterThan(none.length);
-    expect(bare.match(/\d/g)).toStrictEqual(none.match(/\d/g));
+    expect(bare).toMatch(/doesn’t report its token usage/u);
+    expect(bare).not.toMatch(/\d/u);
     expect(twice).toBe(bare);
   });
 });

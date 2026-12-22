@@ -26,10 +26,10 @@ const ACP_ACTS: Record<ToolKind, ToolAct> = {
 };
 
 function acpAct(kind: ToolKind | null | undefined): ToolAct {
-  return kind ? ACP_ACTS[kind] : "other";
+  return ACP_ACTS[kind ?? "other"];
 }
 
-export type UpdateReader = (update: SessionUpdate) => VoiceRunStep[];
+type UpdateReader = (update: SessionUpdate) => VoiceRunStep[];
 
 const TOOL_STATES: Record<ToolCallStatus, RunToolState> = {
   completed: "done",

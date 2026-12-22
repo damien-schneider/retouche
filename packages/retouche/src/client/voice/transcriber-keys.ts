@@ -7,19 +7,27 @@ import { callDevRoute, DevRouteError } from "../route/dev-route";
 import type { RefreshRoute } from "../route/use-dev-route";
 import type { VoiceActions, VoicePreferences } from "./voice";
 
-async function sendKey(request: VoiceKeyRequest): Promise<string | null> {
+export async function refusalOf<Answer>(
+  call: Promise<Answer>
+): Promise<string | null> {
   try {
-    await callDevRoute({
-      body: request,
-      endpoint: ENDPOINTS.voiceKey,
-      schema: voiceTranscribersSchema,
-    });
+    await call;
     return null;
   } catch (error) {
     return error instanceof DevRouteError
       ? error.message
       : "Retouche couldn’t reach the dev server.";
   }
+}
+
+async function sendKey(request: VoiceKeyRequest): Promise<string | null> {
+  return await refusalOf(
+    callDevRoute({
+      body: request,
+      endpoint: ENDPOINTS.voiceKey,
+      schema: voiceTranscribersSchema,
+    })
+  );
 }
 
 export function transcriberKeyActions(options: {

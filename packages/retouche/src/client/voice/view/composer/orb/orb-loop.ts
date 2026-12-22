@@ -1,29 +1,42 @@
 import { REDUCED_MOTION } from "../../../../styles/tokens";
 import { tonesOf } from "../../../page/wave/play-wave";
-import { createOrbRenderer, type OrbLight } from "./orb-gl";
+import { createOrbRenderer, type OrbPose } from "./orb-gl";
 
-const FOLLOW_MS = 110;
+// The ball turns on a spring with a little give, so it carries weight: it settles in about a third of a second.
+const STIFFNESS = 260;
+const DAMPING = 24;
 const LONGEST_STEP_MS = 64;
-// How far the cursor has to be for the light to swing halfway toward it.
-const HALF_PULL_PX = 110;
-// The ball brightens as the cursor comes within this many pixels of its edge.
-const NEAR_PX = 140;
+// Its front turns at most this far, as the sine of the angle: about 30°, before the glyph on it nears the edge.
+const WIDEST_TURN = 0.5;
+// The further the cursor, the further the ball turns: this many pixels from its center take it about two thirds of
+// the way, and the turn keeps growing toward the widest as the cursor moves away.
+const TURN_REACH_PX = 120;
+// The cursor counts as half near this many pixels from the ball's edge.
+const HALF_NEAR_PX = 120;
 const SETTLED = 0.0005;
 
-const RESTING: OrbLight = { near: 0, x: 0, y: 0 };
+const AXES = ["near", "x", "y"] as const;
+const RESTING: OrbPose = { near: 0, x: 0, y: 0 };
 
-function aimedAt(ball: Element, { clientX, clientY }: PointerEvent): OrbLight {
-  const box = ball.getBoundingClientRect();
-  const dx = clientX - (box.left + box.width / 2);
-  const dy = box.top + box.height / 2 - clientY;
-  const distance = Math.hypot(dx, dy) || 1;
-  const pull = distance / (distance + HALF_PULL_PX);
-  const gap = Math.max(distance - box.width / 2, 0);
-  return {
-    near: Math.max(1 - gap / NEAR_PX, 0),
-    x: (dx / distance) * pull,
-    y: (dy / distance) * pull,
-  };
+interface Motion {
+  pose: OrbPose;
+  speed: OrbPose;
+}
+
+function aimedAt(orb: Element, { clientX, clientY }: PointerEvent): OrbPose {
+  const box = orb.getBoundingClientRect();
+  const radius = box.width / 2;
+  const dx = (clientX - box.left - radius) / radius;
+  const dy = (box.top + radius - clientY) / radius;
+  const away = Math.hypot(dx, dy);
+  if (away === 0) {
+    return { near: 1, x: 0, y: 0 };
+  }
+  const gap = Math.max(away - 1, 0) * radius;
+  const near = 1 / (1 + (gap / HALF_NEAR_PX) ** 2);
+  const turn =
+    (WIDEST_TURN * (1 - Math.exp((-away * radius) / TURN_REACH_PX))) / away;
+  return { near, x: dx * turn, y: dy * turn };
 }
 
 function sized(canvas: HTMLCanvasElement) {
@@ -34,29 +47,31 @@ function sized(canvas: HTMLCanvasElement) {
   }
 }
 
-function eased(light: OrbLight, aim: OrbLight, ease: number): OrbLight {
-  return {
-    near: light.near + (aim.near - light.near) * ease,
-    x: light.x + (aim.x - light.x) * ease,
-    y: light.y + (aim.y - light.y) * ease,
-  };
+function sprung({ pose, speed }: Motion, aim: OrbPose, seconds: number) {
+  const next: Motion = { pose: { ...pose }, speed: { ...speed } };
+  for (const axis of AXES) {
+    const pull = (aim[axis] - pose[axis]) * STIFFNESS - speed[axis] * DAMPING;
+    next.speed[axis] = speed[axis] + pull * seconds;
+    next.pose[axis] = pose[axis] + next.speed[axis] * seconds;
+  }
+  return next;
 }
 
-function hasArrived(light: OrbLight, aim: OrbLight) {
-  const gap =
-    Math.abs(aim.x - light.x) +
-    Math.abs(aim.y - light.y) +
-    Math.abs(aim.near - light.near);
-  return gap <= SETTLED;
+function hasSettled({ pose, speed }: Motion, aim: OrbPose) {
+  return AXES.every(
+    (axis) =>
+      Math.abs(aim[axis] - pose[axis]) <= SETTLED &&
+      Math.abs(speed[axis]) <= SETTLED * 10
+  );
 }
 
-// Reports where the light should aim as the cursor moves; under reduced motion it never moves.
-function followPointer(ball: Element, aimAt: (aim: OrbLight) => void) {
+// Reports where the ball should face as the cursor moves; under reduced motion it never moves.
+function followPointer(orb: Element, aimAt: (aim: OrbPose) => void) {
   if (matchMedia(REDUCED_MOTION).matches) {
     return null;
   }
   const follow = (event: PointerEvent) => {
-    aimAt(aimedAt(ball, event));
+    aimAt(aimedAt(orb, event));
   };
   const rest = () => {
     aimAt(RESTING);
@@ -69,7 +84,18 @@ function followPointer(ball: Element, aimAt: (aim: OrbLight) => void) {
   };
 }
 
-// Draws the orb, easing its light toward the cursor; the host carries the tilt so the glyph can lean with it.
+// The host carries the pose, so the glyph printed on the ball's front can turn with it.
+function posed(host: HTMLElement, { near, x, y }: OrbPose) {
+  host.style.setProperty("--orb-face-x", x.toFixed(4));
+  host.style.setProperty("--orb-face-y", y.toFixed(4));
+  host.style.setProperty(
+    "--orb-face-z",
+    Math.sqrt(Math.max(1 - x * x - y * y, 0)).toFixed(4)
+  );
+  host.style.setProperty("--orb-near", near.toFixed(4));
+}
+
+// Draws the orb, turning it toward the cursor.
 export function startOrb(
   canvas: HTMLCanvasElement,
   host: HTMLElement
@@ -80,19 +106,18 @@ export function startOrb(
     return null;
   }
   let aim = RESTING;
-  let light = RESTING;
+  let motion: Motion = { pose: RESTING, speed: RESTING };
   let last = performance.now();
   let frame = 0;
   const tick = (now: number) => {
     const step = Math.min(now - last, LONGEST_STEP_MS);
     last = now;
-    light = eased(light, aim, 1 - Math.exp(-step / FOLLOW_MS));
+    motion = sprung(motion, aim, step / 1000);
     sized(canvas);
-    const status = renderer.draw(light);
+    const status = renderer.draw(motion.pose);
     host.dataset.drawn = String(status === "ready");
-    host.style.setProperty("--orb-tilt-x", light.x.toFixed(4));
-    host.style.setProperty("--orb-tilt-y", light.y.toFixed(4));
-    const isMoving = status === "ready" && !hasArrived(light, aim);
+    posed(host, motion.pose);
+    const isMoving = status === "ready" && !hasSettled(motion, aim);
     frame =
       status === "compiling" || isMoving ? requestAnimationFrame(tick) : 0;
   };
@@ -102,7 +127,7 @@ export function startOrb(
       frame = requestAnimationFrame(tick);
     }
   };
-  const unfollow = followPointer(canvas, (next) => {
+  const unfollow = followPointer(host, (next) => {
     aim = next;
     wake();
   });

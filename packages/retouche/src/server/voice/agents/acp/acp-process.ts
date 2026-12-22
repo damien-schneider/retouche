@@ -1,4 +1,4 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { type Readable, Writable } from "node:stream";
 
 import { ndJsonStream, type Stream } from "@agentclientprotocol/sdk";
@@ -7,12 +7,9 @@ import type { AgentChoices } from "../../../../protocol";
 import { deferred } from "../../../deferred";
 import type { AcpAgentConfig } from "../../voice-options";
 import type { BackendCall } from "../agent-backend";
-import {
-  agentEnv,
-  KILL_GRACE_MS,
-  lastLine,
-  STDERR_TAIL_BYTES,
-} from "../agent-process";
+import { agentEnv, KILL_GRACE_MS, STDERR_TAIL_BYTES } from "../agent-process";
+import { failureReason } from "../launch/failure-reason";
+import { killAgent, spawnAgent } from "../launch/spawn-agent";
 
 const STDIO_DRAIN_MS = 1000;
 
@@ -79,10 +76,6 @@ function watchExit(child: ChildProcessWithoutNullStreams): ExitWatch {
   });
   const exit = deferred<AgentExit>();
   const ended = deferred<null>();
-  child.once("error", (error) => {
-    ended.resolve(null);
-    exit.resolve({ kind: "unstarted", reason: error.message });
-  });
   child.once("exit", () => {
     ended.resolve(null);
     const drain = setTimeout(() => {
@@ -93,27 +86,53 @@ function watchExit(child: ChildProcessWithoutNullStreams): ExitWatch {
     });
   });
   child.once("close", () => {
-    exit.resolve({ kind: "exited", lastLine: lastLine(stderr) });
+    exit.resolve({ kind: "exited", lastLine: failureReason(stderr) });
   });
   return { ended: ended.promise, exit: exit.promise };
+}
+
+function unstartedProcess(reason: Promise<string>): AgentProcess {
+  const exit = async (): Promise<AgentExit> => ({
+    kind: "unstarted",
+    reason: await reason,
+  });
+  return {
+    exit: exit(),
+    stop: async () => {
+      await reason;
+    },
+    stream: {
+      readable: new ReadableStream({
+        start: (controller) => {
+          controller.close();
+        },
+      }),
+      writable: new WritableStream(),
+    },
+  };
 }
 
 export function startAgentProcess(
   launch: AcpLaunch,
   call: Pick<BackendCall, "env" | "workdir">
 ): AgentProcess {
-  const child = spawn(launch.command, launch.args, {
+  const spawned = spawnAgent({
+    args: launch.args,
+    command: launch.command,
     cwd: call.workdir,
     env: { ...agentEnv(call.env), ...launch.env },
-    stdio: ["pipe", "pipe", "pipe"],
   });
+  if (spawned.kind === "unstarted") {
+    return unstartedProcess(spawned.reason);
+  }
+  const { child } = spawned;
   const { ended, exit } = watchExit(child);
   return {
     exit,
     stop: async () => {
-      child.kill("SIGTERM");
+      killAgent(child, "SIGTERM");
       const timer = setTimeout(() => {
-        child.kill("SIGKILL");
+        killAgent(child, "SIGKILL");
       }, KILL_GRACE_MS);
       await ended;
       clearTimeout(timer);

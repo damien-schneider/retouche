@@ -54,7 +54,7 @@ export interface TranscriberSetting {
   transcriber: EndpointConfig | null;
 }
 
-export interface UsableTranscriber {
+interface UsableTranscriber {
   config: EndpointConfig;
   key: EndpointKey | null;
   listed: ListedTranscriber;

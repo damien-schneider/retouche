@@ -7,7 +7,8 @@ export const VIEW_STYLES = `
 .dt-voice-session > .dt-voice-list { margin-top: auto; }
 .dt-voice-params { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dt-voice-params > * { align-self: stretch; }
-.dt-voice-params > .dt-voice-copy { align-self: flex-start; }
+/* Copy all floats at the top of the scroll area while the conversation passes under it. */
+.dt-voice > .dt-voice-copy { position: sticky; top: 0; z-index: 2; flex: none; align-self: center; }
 .dt-voice-fold {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px; transition: height 140ms var(--rt-ease-exit);
 }
@@ -82,11 +83,6 @@ export const VIEW_STYLES = `
   .dt-voice-empty { flex: none; gap: 12px; padding-block: 8px 0; }
   .dt-voice-picture { display: none; }
 }
-.dt-crumb:has(.dt-voice-day) { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; }
-.dt-crumb:has(.dt-voice-day) > .dt-crumb-trail { display: contents; }
-.dt-crumb:has(.dt-voice-day) .dt-back { grid-column: 1; justify-self: start; }
-.dt-crumb:has(.dt-voice-day) > .dt-crumb-tools { grid-column: 3; justify-self: end; }
-.dt-title:has(> .dt-voice-day) { grid-column: 2; padding: 0; color: var(--rt-text-muted); font-weight: 500; translate: none; }
 .dt-head-tool { position: relative; display: inline-flex; }
 .dt-head-tool > [aria-expanded="true"] { background: var(--rt-bg-hover); color: var(--rt-text); }
 .dt-voice-tray.dt-head-tray { width: min(340px, var(--available-width)); max-height: min(70vh, 560px, var(--available-height)); padding: 12px 6px 10px; }
@@ -163,6 +159,16 @@ export const VIEW_STYLES = `
 .dt-voice-analysis > p { display: flex; align-items: center; gap: 6px; margin: 0; }
 .dt-voice-analysis svg { width: 14px; height: 14px; }
 .dt-voice-analysis[data-state="running"] { min-height: var(--hit); }
+/* Which agent wrote and what it cost is a footnote to the feedback, unlike a failure, which asks for a decision. Centred over the time rule it belongs to. */
+.dt-voice-analysis[data-state="done"] { justify-content: center; color: var(--rt-text-faint); }
+.dt-voice-written-run { display: flex; flex-direction: column; gap: 6px; }
+.dt-voice-written-run > .dt-voice-note { text-align: center; }
+/* When the agent wrote dates that point of the session, not the reply above it: a rule of its own across the thread. */
+.dt-voice-written {
+  display: flex; align-items: center; gap: 10px; margin: 6px 0 0; color: var(--rt-text-faint); font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.dt-voice-written::before, .dt-voice-written::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, transparent, var(--rt-border)); }
+.dt-voice-written::after { background: linear-gradient(to left, transparent, var(--rt-border)); }
 .dt-voice-link { display: inline-flex; align-items: center; height: var(--hit); padding: 0 10px; border-radius: var(--rt-pill); color: var(--rt-accent-ink); font-weight: 500; }
 .dt-voice-note { margin: 0; color: var(--rt-text-faint); font-size: 12px; }
 .dt-voice-shimmer {

@@ -179,7 +179,7 @@ describe("linking words to the page", () => {
       expect.objectContaining({
         component: "PlanCard",
         role: "button",
-        text: "Upgrade",
+        textContent: "Upgrade",
       }),
     ]);
     expect(route.server().sessions.get("session-1")?.passages).toHaveLength(1);
@@ -196,7 +196,7 @@ describe("linking words to the page", () => {
       expect.objectContaining({ kind: "click" }),
     ]);
     expect(linkedElements()).toStrictEqual([
-      expect.objectContaining({ text: "Upgrade" }),
+      expect.objectContaining({ textContent: "Upgrade" }),
     ]);
   });
 
@@ -225,7 +225,7 @@ describe("pointing again after a silence", () => {
     await wait(1500);
 
     expect(linkedElements()).toContainEqual(
-      expect.objectContaining({ text: "Upgrade" })
+      expect.objectContaining({ textContent: "Upgrade" })
     );
   });
 });

@@ -7,7 +7,7 @@ import type { FollowOutcome } from "../../../voice/follow-cards";
 import { failure, type RouteOutcome } from "../../json-response";
 import type { FollowedCard, FollowFile, SentCard } from "./follow-files";
 
-export const SETTLE_MS = 5000;
+const SETTLE_MS = 5000;
 
 export type FollowEvent =
   | { card: VoiceFeedback; kind: "new" }
@@ -16,7 +16,7 @@ export type FollowEvent =
   | { kind: "said"; passages: VoicePassage[] }
   | { kind: "ended" };
 
-export interface Delivery {
+interface Delivery {
   event: FollowEvent;
   follow: FollowFile;
 }

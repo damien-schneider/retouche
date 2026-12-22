@@ -54,7 +54,9 @@ function withTool(tools: RunTool[], tool: RunTool): RunTool[] {
     return [...tools, tool];
   }
   return tools.map((known) =>
-    known.id === tool.id ? { ...tool, title: tool.title || known.title } : known
+    known.id === tool.id
+      ? { ...tool, title: tool.title === "" ? known.title : tool.title }
+      : known
   );
 }
 

@@ -9,15 +9,16 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { VoiceSession } from "../../../protocol";
+import { UNDO_MS } from "../../shell/undo/use-undo-window";
 import {
   fakeVoice,
   voiceFeedback,
   voicePassage,
   voiceSession,
-} from "../view/voice-fixture";
+} from "../testing/voice-fixture";
 import { VoiceView } from "../voice-view";
 import { COPY_NAME, DISMISS_NAME } from "./feedback-card";
-import { DISMISSED_TEXT, UNDO_DISMISS_NAME, UNDO_MS } from "./feedback-list";
+import { DISMISSED_TEXT, UNDO_DISMISS_NAME } from "./feedback-list";
 
 afterEach(() => {
   cleanup();
