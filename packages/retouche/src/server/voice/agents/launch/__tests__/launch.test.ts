@@ -71,8 +71,11 @@ function errorOf(reply: BackendReply): string {
 }
 
 describe("a coding agent this computer can't run", () => {
-  // No interpreter line: the system refuses it the way it refuses a binary for another chip.
-  const broken = executable("not a program");
+  // macOS refuses a file with no interpreter line the way it refuses a binary
+  // for another chip. Linux hands one to sh, so there the interpreter is missing.
+  const broken = executable(
+    process.platform === "linux" ? "#!/no/such/interpreter" : "not a program"
+  );
 
   it("still leaves the other agents listed", async () => {
     const codex = writeFakeAgent(sandbox, "codex", { stdout: [] });

@@ -386,10 +386,14 @@ describe("Next route environment", () => {
       routeRequest(VOICE_STATUS)
     );
     const { editor } = statusSchema.parse(await response.json());
-    const [call] = fake.calls();
-    rmSync(project, { force: true, recursive: true });
 
     expect(editor).toBe("zed");
+    // The status may answer before a slow machine has started the agent.
+    await vi.waitFor(() => {
+      expect(fake.calls()).not.toStrictEqual([]);
+    }, 10_000);
+    const [call] = fake.calls();
+    rmSync(project, { force: true, recursive: true });
     expect(call?.env).toContain("PATH");
     expect(call?.env).not.toContain("DATABASE_URL");
   });

@@ -279,7 +279,6 @@ async function listedAgent(
 
 // What takes longer than the budget goes on, and the next status shows it.
 async function listAgents({ complete, soFar }: Search): Promise<AgentListing> {
-  const startedAt = performance.now();
   const spent = sleep(LIST_BUDGET_MS, null, { ref: false });
   const listOf = async (found: Promise<Found>): Promise<ListedAgent[]> => {
     const { agents } = await found;
@@ -290,10 +289,10 @@ async function listAgents({ complete, soFar }: Search): Promise<AgentListing> {
   // Started at once, so the sign-in checks don't wait for a slow handshake.
   const listedSoFar = listOf(soFar);
   const inTime = await Promise.race([complete, spent]);
-  return {
-    agents: inTime === null ? await listedSoFar : await listOf(complete),
-    isListing: performance.now() - startedAt >= LIST_BUDGET_MS,
-  };
+  const agents = inTime === null ? await listedSoFar : await listOf(complete);
+  // Asked of the timer, not the clock: a timer may fire a little early.
+  const left = await Promise.race([spent, Promise.resolve("time left")]);
+  return { agents, isListing: left === null };
 }
 
 function settingsCache(): RememberSettings {
