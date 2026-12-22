@@ -111,7 +111,7 @@ function settle(
     window.innerHeight
   );
   dock.fitSheet(detent ?? dock.sheet);
-  if (!detent) {
+  if (detent === null) {
     onClose();
   }
 }

@@ -18,7 +18,7 @@ import {
   setUpFlashPage,
   showPage,
   wait,
-} from "./flash-page";
+} from "./testing/flash-page";
 
 const DOTS_NAME = /dots/i;
 const NO_COUNT = /^\D+$/;

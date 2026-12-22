@@ -9,6 +9,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { cssPixels } from "../../css-pixels";
 import { ElementOutline } from "../../dots/element-outline";
 import { onPageLayoutChange, useIsScrolling } from "../../dots/page-layout";
 import { type ClipCache, clippedBox, isCovered } from "../../dots/visible-box";
@@ -50,13 +51,11 @@ function pinWidth(number: number): number {
 
 function firstLineMiddle(element: Element, rect: DOMRect): number {
   const style = getComputedStyle(element);
-  const inset =
-    (Number.parseFloat(style.paddingTop) || 0) +
-    (Number.parseFloat(style.borderTopWidth) || 0);
+  const inset = cssPixels(style.paddingTop) + cssPixels(style.borderTopWidth);
   const lineHeight =
-    Number.parseFloat(style.lineHeight) ||
-    (Number.parseFloat(style.fontSize) || 0) * 1.2 ||
-    FALLBACK_LINE;
+    [cssPixels(style.lineHeight), cssPixels(style.fontSize) * 1.2].find(
+      (height) => height > 0
+    ) ?? FALLBACK_LINE;
   const line = Math.min(lineHeight, Math.max(rect.height - inset, 0));
   return rect.top + inset + line / 2;
 }

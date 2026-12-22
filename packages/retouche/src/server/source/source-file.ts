@@ -1,5 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join } from "node:path";
+import { dirname, extname, isAbsolute, join } from "node:path";
 
 import { isServerFrame, type SourceFile } from "../../protocol";
 import { elementPlace } from "../../source/jsx-range";
@@ -108,16 +108,19 @@ function foldersUpToWorkspace(roots: ProjectRoots): string[] {
   return folders;
 }
 
+// A bundler's `[project]` is the folder of its lockfile, anywhere between the app and the repository.
 function candidatePaths(fileName: string, roots: ProjectRoots): string[] {
-  const folders =
-    basename(fileName) === fileName
-      ? foldersUpToWorkspace(roots)
-      : [roots.root, roots.workspaceRoot];
-  const candidates = folders.map((folder) => join(folder, fileName));
-  if (isAbsolute(fileName)) {
-    candidates.unshift(fileName);
-  }
-  return [...new Set(candidates)];
+  const candidates = foldersUpToWorkspace(roots).map((folder) =>
+    join(folder, fileName)
+  );
+  return isAbsolute(fileName) ? [fileName, ...candidates] : candidates;
+}
+
+// Under a Vite `base` of `/app/`, modules are named `/app/src/App.tsx` and `/app/@fs/repo/ui.tsx`.
+function namesUnderBase(fileName: string, urlBase: string): string[] {
+  return urlBase !== "/" && fileName.startsWith(urlBase)
+    ? [normalizeSourceFileName(`/${fileName.slice(urlBase.length)}`), fileName]
+    : [fileName];
 }
 
 function isSourceExtension(path: string): boolean {
@@ -156,10 +159,14 @@ async function checkCandidate(
 
 async function locateSourceFile(
   fileName: string,
-  roots: ProjectRoots
+  roots: ProjectRoots,
+  urlBase: string
 ): Promise<RouteOutcome<LocatedFile>> {
+  const candidates = namesUnderBase(fileName, urlBase).flatMap((name) =>
+    candidatePaths(name, roots)
+  );
   let refusal: string | null = null;
-  for (const candidate of candidatePaths(fileName, roots)) {
+  for (const candidate of candidates) {
     const check = await checkCandidate(candidate, roots.workspaceRoot);
     if (check.kind === "found") {
       return { ok: true, value: check };
@@ -191,7 +198,7 @@ async function namedRequest(
     return mapped;
   }
   const fileName = normalizeSourceFileName(mapped.value.fileName);
-  if (!fileName) {
+  if (fileName === "") {
     return failure("A source file name is required.", 400);
   }
   if (!isSourceExtension(fileName)) {
@@ -202,7 +209,8 @@ async function namedRequest(
 
 export async function readSourceFile(
   frame: SourceRequest,
-  roots: ProjectRoots
+  roots: ProjectRoots,
+  urlBase = "/"
 ): Promise<RouteOutcome<SourceFile>> {
   const named = await namedRequest(frame, roots);
   if (!named.ok) {
@@ -210,7 +218,7 @@ export async function readSourceFile(
   }
   const { fileName, request } = named.value;
 
-  const located = await locateSourceFile(fileName, roots);
+  const located = await locateSourceFile(fileName, roots, urlBase);
   if (!located.ok) {
     return located;
   }

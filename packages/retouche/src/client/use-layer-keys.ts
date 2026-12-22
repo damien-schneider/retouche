@@ -1,12 +1,12 @@
 import type { RefCallback } from "react";
 
-import { isTextField } from "./picker/aim/keyboard";
+import { isTextField, matchesHotkey } from "./picker/aim/keyboard";
 import type { LayerState } from "./use-layer-state";
 
-const STEP_KEYS = new Map([
-  ["j", 1],
-  ["k", -1],
-]);
+const STEPS = [
+  { delta: 1, key: "j" },
+  { delta: -1, key: "k" },
+];
 
 export function layerKeys(state: LayerState): RefCallback<HTMLElement> {
   const onKeyDown = (event: KeyboardEvent) => {
@@ -19,7 +19,7 @@ export function layerKeys(state: LayerState): RefCallback<HTMLElement> {
     ) {
       return;
     }
-    const step = STEP_KEYS.get(event.key);
+    const step = STEPS.find(({ key }) => matchesHotkey(event, key));
     const isEscape = event.key === "Escape";
     if (isEscape && picker.isActive) {
       picker.escape();
@@ -35,7 +35,7 @@ export function layerKeys(state: LayerState): RefCallback<HTMLElement> {
     } else if (step === undefined || navigation.isVoice) {
       return;
     } else {
-      state.stepBy(step);
+      state.stepBy(step.delta);
     }
     event.preventDefault();
   };

@@ -54,13 +54,15 @@ The dev route reads its settings from the options of `retouche()`, `createRoute(
 
 | Option | Variable | Purpose |
 | --- | --- | --- |
-| `editor` | `RETOUCHE_EDITOR` | Where code opens: `vscode` (default), `cursor`, `webstorm`, `windsurf` or `zed` |
-| `allowedHosts` | `RETOUCHE_HOSTS` | Dev hostnames the route answers on besides `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; the variable takes a comma-separated list, and both lists apply. An entry may keep its scheme and port (`https://app.test:3000`); `.example.com` takes a domain and its subdomains, `*.example.com` its subdomains only |
+| `editor` | `RETOUCHE_EDITOR` | Where code opens: `cursor`, `vscode`, `webstorm`, `windsurf` or `zed`. Unset, the one your system opens `.tsx` files with (macOS), else the first of these installed, else `vscode` |
+| `allowedHosts` | `RETOUCHE_HOSTS` | Dev hostnames the route answers on besides `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; the variable takes a comma-separated list, and both lists apply. An entry may keep its scheme and port (`https://app.test:3000`); `.example.com` takes a domain and its subdomains, `*.example.com` its subdomains only. No other `*` is read |
 | `root` |  | The project the route reads source files from; Vite's root, or the working directory under Next.js and Bun |
 | `voice` |  | Voice writers and transcription, in [Voice sessions](voice.md#setting-up-writers-and-speech-to-text) |
 |  | `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH`, `RETOUCHE_MASTRACODE_PATH`, `RETOUCHE_OMP_PATH` | The CLI to run when it is installed somewhere Retouche does not look |
 
 An editor or a host entry the route can't read stops the dev server at startup under Vite, and fails the route's first request under Next.js and Bun; the overlay then shows the reason. So does a page the route turns away: opened on a hostname it doesn't list, or from another machine. A page opened through this machine's own network address is let through under Vite and Bun, once that hostname is listed.
+
+With the dev server in a container or on a remote host, the browser is on another machine even at `localhost`: dots and notes still work, but the code view and voice sessions need the dev server on the machine you browse from. Forwarding the dev server's port is not enough, since the page pairs through a second port on `127.0.0.1` that changes with each start.
 
 The route asks npm which release of `retouche-dev` is the latest at most once an hour, so the panel can offer the update. When npm can't be reached, the panel shows only the version it runs.
 
@@ -72,5 +74,16 @@ The overlay calls the route at `/api/retouche` from the app's root:
 
 - A Next.js `proxy.ts` or `middleware.ts` must let that path through.
 - A Next.js `basePath` is not supported.
+- Next.js refuses the route under `output: "export"`. Name it `route.dev.ts`, and read that name in development only:
+
+  ```js
+  const isDev = process.env.NODE_ENV === "development";
+
+  export default {
+    output: isDev ? undefined : "export",
+    pageExtensions: isDev ? ["dev.ts", "tsx", "ts"] : ["tsx", "ts"],
+  };
+  ```
+
 - A `Content-Security-Policy` sent in development must allow inline `<style>` elements (no nonce or hash in `style-src`), `blob:` and `data:` images, a connection to `http://127.0.0.1:*` (`connect-src`), where the page pairs with the dev server, and, to listen through a speech-to-text key, a `blob:` audio worklet in `script-src`.
 - A `Permissions-Policy` must allow the microphone for voice sessions.

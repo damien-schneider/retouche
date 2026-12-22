@@ -6,7 +6,7 @@ describe(editorUrl, () => {
   it("opens a Windows path the way VS Code expects it", () => {
     expect(
       editorUrl("vscode", {
-        absolutePath: "C:\\My Repo\\src\\App.tsx",
+        absolutePath: String.raw`C:\My Repo\src\App.tsx`,
         column: 3,
         line: 12,
       })

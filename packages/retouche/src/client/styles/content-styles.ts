@@ -8,7 +8,7 @@ export const CONTENT_STYLES = `
 }
 .dt-token {
   padding: 2px 6px; border-radius: var(--rt-radius-tiny); background: var(--rt-bg-hover); color: var(--rt-text-muted);
-  font-family: inherit; font-size: 11px; line-height: 1.4; letter-spacing: -.025em; overflow-wrap: anywhere;
+  font-family: inherit; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere;
 }
 .dt-token[data-change="added"] { background: color-mix(in srgb, var(--rt-accent) 12%, transparent); color: var(--rt-accent-ink); }
 .dt-token[data-change="removed"] { background: none; outline: 1px dashed color-mix(in srgb, var(--rt-text-faint) 70%, transparent); outline-offset: -1px; }
@@ -17,14 +17,14 @@ export const CONTENT_STYLES = `
   display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
   border-radius: var(--rt-radius-card); background: var(--rt-card); box-shadow: var(--rt-card-ring);
 }
-.dt-card-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.005em; text-wrap: pretty; }
+.dt-card-title { margin: 0; font-size: 13px; font-weight: 600; text-wrap: pretty; }
 .dt-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px;
   border-radius: var(--rt-pill); background: var(--rt-card); box-shadow: inset 0 0 0 1px var(--rt-border), 0 1px 1px rgb(0 0 0 / 3%);
   color: var(--rt-text); font-size: 13px; font-weight: 500; text-decoration: none; user-select: none;
   transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
 }
-.dt-btn[data-variant="primary"] { background: var(--rt-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); color: var(--rt-primary-text); }
+.dt-btn[data-variant="primary"] { background: var(--rt-tab); box-shadow: var(--rt-tab-raise); }
 .dt-btn[aria-pressed="true"] { background: var(--rt-accent-solid); box-shadow: none; color: var(--rt-accent-text); }
 .dt-copy {
   display: inline-grid; justify-items: center; align-items: center; height: 32px; padding: 0 12px 0 10px;
@@ -49,7 +49,7 @@ export const CONTENT_STYLES = `
 @keyframes dt-draw { from { stroke-dashoffset: 22; } }
 ${HOVER_CAPABLE} {
   .dt-btn:not([data-variant="primary"], [aria-pressed="true"]):hover { background: var(--rt-bg-hover); }
-  .dt-btn[data-variant="primary"]:hover { background: color-mix(in srgb, var(--rt-primary) 88%, var(--rt-bg)); }
+  .dt-btn[data-variant="primary"]:hover { background: linear-gradient(var(--rt-bg-hover), var(--rt-bg-hover)), var(--rt-tab); }
   .dt-copy:hover { background: var(--rt-bg-hover); }
 }
 .dt-btn:not([data-variant="primary"], [aria-pressed="true"]):active { background: var(--rt-bg-pressed); }

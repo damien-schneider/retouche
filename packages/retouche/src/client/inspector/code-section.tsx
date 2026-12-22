@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, version } from "react";
 
 import { CodePanel } from "../code/code-panel";
 import type { CodeMarks } from "../code/source-reading";
@@ -51,6 +51,11 @@ function readsWithoutRoute({ callSite, component }: InstanceSites): boolean {
   );
 }
 
+// React records where an element is written from 19.1 on.
+const UNRECORDED = version.startsWith("19.0.")
+  ? "Update React to 19.1 or later to see where this is written."
+  : "React kept no record of where this is written.";
+
 export function SiteCode({
   marks,
   route,
@@ -67,11 +72,7 @@ export function SiteCode({
     return <p className="dt-status">Locating the code…</p>;
   }
   if (site.kind === "missing") {
-    return (
-      <p className="dt-status">
-        React kept no record of where this is written.
-      </p>
-    );
+    return <p className="dt-status">{UNRECORDED}</p>;
   }
   if (site.kind === "dependency") {
     return (

@@ -8,6 +8,9 @@ import {
 import { REQUEST_HEADER } from "../../protocol";
 import { errorResponse } from "../json-response";
 
+export const OTHER_MACHINE_ERROR =
+  "Retouche only answers a page open on the machine running the dev server, not one on another device or a server in a container.";
+
 const TRUSTED_FETCH_SITES = new Set(["same-origin", "none"]);
 
 function hostnameOf(request: Request): string | null {
@@ -37,10 +40,20 @@ export function isAllowedHostname(
   return [...allowedHosts].some((allowed) => allowsHost(allowed, hostname));
 }
 
+// Node ends a link-local peer's address with its interface, `fe80::1%en0`, or
+// with the interface's number on Windows; Bun leaves it out.
 export function machineAddresses(): Set<string> {
   return new Set(
-    Object.values(networkInterfaces()).flatMap((addresses) =>
-      (addresses ?? []).map((own) => own.address)
+    Object.entries(networkInterfaces()).flatMap(([name, addresses]) =>
+      (addresses ?? []).flatMap((own) =>
+        own.family === "IPv6" && own.scopeid !== 0
+          ? [
+              own.address,
+              `${own.address}%${name}`,
+              `${own.address}%${own.scopeid}`,
+            ]
+          : [own.address]
+      )
     )
   );
 }
@@ -64,7 +77,7 @@ export function rejectOtherMachine(
 ): Response | null {
   return isThisMachine(address, ownAddresses)
     ? null
-    : errorResponse("Retouche only answers this machine.", 403);
+    : errorResponse(OTHER_MACHINE_ERROR, 403);
 }
 
 // Host check blocks DNS rebinding: a rebound domain is same-origin with itself.

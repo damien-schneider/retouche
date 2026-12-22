@@ -36,10 +36,10 @@ export function watchReach(
           inReach.delete(target);
         }
       }
-      if (cooldown) {
-        isStale = true;
-      } else {
+      if (cooldown === 0) {
         publish();
+      } else {
+        isStale = true;
       }
     },
     { rootMargin: REACH, scrollMargin: REACH }

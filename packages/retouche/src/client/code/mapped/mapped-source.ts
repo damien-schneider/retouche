@@ -8,6 +8,11 @@ import type { SourceFile } from "../../../protocol";
 import { elementPlace } from "../../../source/jsx-range";
 import { fetchSourceFile, type SourceRequest } from "../../route/dev-route";
 
+// Source maps name a file the way the bundler does, which opens nowhere on disk.
+export type CodeFile = Omit<SourceFile, "absolutePath"> & {
+  absolutePath: string | null;
+};
+
 const LEADING_SLASHES = /^\/+/;
 
 export async function mappedCode(
@@ -23,7 +28,7 @@ export async function mappedCode(
 
 export async function readSourceFile(
   request: SourceRequest
-): Promise<SourceFile> {
+): Promise<CodeFile> {
   try {
     return await fetchSourceFile(request);
   } catch (error) {
@@ -32,7 +37,7 @@ export async function readSourceFile(
       throw error;
     }
     return {
-      absolutePath: request.fileName,
+      absolutePath: null,
       code,
       ...elementPlace(code, request),
       line: request.line,

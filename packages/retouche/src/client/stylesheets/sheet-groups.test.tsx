@@ -1,9 +1,10 @@
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { compileConfig } from "../../rules/find-overrides";
 import { scanOverrides } from "../fiber/scan-overrides";
+import { addPageSheet } from "../testing/corner-page";
 
 const options = {
   components: ["Text"],
@@ -131,6 +132,49 @@ describe("knobs read inside a shorthand", () => {
       ],
     ]);
     style.remove();
+  });
+});
+
+describe("rules written inside other rules", () => {
+  it("finds the variants Tailwind nests in their class", () => {
+    addPageSheet(
+      [
+        String.raw`.hover\:text-brand { &:hover { @media (hover: hover) { color: red } } }`,
+        String.raw`.md\:text-caption { @media (width >= 48rem) { font-size: 12px } }`,
+      ].join("\n")
+    );
+    render(<Text className="hover:text-brand md:text-caption">Plans</Text>);
+
+    expect(scannedLabels()).toStrictEqual([
+      ["hover:text-brand", ["text-color"]],
+      ["md:text-caption", ["font-size"]],
+    ]);
+  });
+
+  it("reads a class nested under several parents", () => {
+    addPageSheet(".card, .panel { .loud { font-weight: 700 } }");
+    render(<Text className="loud">Plans</Text>);
+
+    expect(scannedLabels()).toStrictEqual([["loud", ["font-weight"]]]);
+  });
+});
+
+describe("stylesheets the page adopts", () => {
+  it("reads them, and reads them again once they are replaced", () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".loud { font-weight: 700 }");
+    Object.defineProperty(document, "adoptedStyleSheets", {
+      configurable: true,
+      value: [sheet],
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, "adoptedStyleSheets");
+    });
+    render(<Text className="loud">Plans</Text>);
+    expect(scannedLabels()).toStrictEqual([["loud", ["font-weight"]]]);
+
+    sheet.replaceSync(".loud { font-size: 20px }");
+    expect(scannedLabels()).toStrictEqual([["loud", ["font-size"]]]);
   });
 });
 

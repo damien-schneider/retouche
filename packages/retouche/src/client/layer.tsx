@@ -133,6 +133,7 @@ function overridesCrumb(state: LayerState, update: string | null): Crumb {
       : null,
     isError,
     stepper: stepperOf(state),
+    tab: "review",
     title: isError ? "Config error" : "Overrides",
     tools: isNested ? null : <ReleaseTag update={update} />,
   };
@@ -353,12 +354,15 @@ export interface LayerProps {
 }
 
 export default function Layer(props: LayerProps) {
-  const layerConfig = useLayerConfig(props);
-  const state = useLayerState(layerConfig, props.rememberDotVisibility);
-  const [route, refreshRoute] = useDevRoute(props.voice === true);
+  const isVoiceOffered = props.voice === true;
+  const state = useLayerState(useLayerConfig(props), {
+    isVoiceOffered,
+    rememberDotVisibility: props.rememberDotVisibility,
+  });
+  const [route, refreshRoute] = useDevRoute(isVoiceOffered);
   const voice = useVoice({
     components: state.picker.components,
-    isOffered: props.voice === true,
+    isOffered: isVoiceOffered,
     isShown: state.navigation.isOpen && state.navigation.isVoice,
     refreshRoute,
     route,

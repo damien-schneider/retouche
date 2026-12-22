@@ -60,7 +60,9 @@ export async function toWebRequest(
   const isTls =
     "encrypted" in request.socket && request.socket.encrypted === true;
   const protocol = isTls ? "https" : "http";
-  const origin = `${protocol}://${request.headers.host ?? "localhost"}`;
+  // Vite serves https over HTTP/2, where the browser names the host in `:authority` alone.
+  const host = request.headers[":authority"] ?? request.headers.host;
+  const origin = `${protocol}://${String(host ?? "localhost")}`;
   const url = new URL(request.originalUrl ?? request.url ?? "/", origin);
   const method = request.method ?? "GET";
   const init: RequestInit = {

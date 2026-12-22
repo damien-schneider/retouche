@@ -65,3 +65,17 @@ describe("finding no JSX element", () => {
     expect(jsxElementLines("<div />", 4, 0)).toBeNull();
   });
 });
+
+describe("spanning a JSX element with comments in its tag", () => {
+  it("skips comments between attributes", () => {
+    const code = lines(
+      "<Button",
+      "  // don't widen > the row",
+      '  className="text-lg"',
+      "  /* it's > fine */",
+      "/>",
+      "<p />"
+    );
+    expect(jsxElementLines(code, 1, 0)).toStrictEqual({ end: 5, start: 1 });
+  });
+});

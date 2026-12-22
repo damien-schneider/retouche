@@ -193,7 +193,7 @@ interface DevRouteFiles {
 }
 
 function answerDevRoute(url: string, files: DevRouteFiles): Response {
-  const { config, elementLength = 1, length = SOURCE_LINES } = files;
+  const { config: code, elementLength = 1, length = SOURCE_LINES } = files;
   const { refusedFile, textPath } = files;
   const file = sourceFile({ elementLength, length });
   if (refusedFile !== undefined && url.includes(refusedFile)) {
@@ -203,12 +203,12 @@ function answerDevRoute(url: string, files: DevRouteFiles): Response {
     );
   }
   if (url.includes(CONFIG_FILE)) {
-    return config === undefined
+    return code === undefined
       ? Response.json({ error: "Not found." }, { status: 404 })
       : Response.json({
           ...file,
           absolutePath: `/repo/${CONFIG_FILE}`,
-          code: config,
+          code,
           elementLines: null,
           line: null,
           path: CONFIG_FILE,

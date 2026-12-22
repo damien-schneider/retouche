@@ -18,13 +18,13 @@ function typographyLines(readings: TypeReading[]): string[] {
   const classed = readings.filter(({ classes }) => classes.length > 0);
   if (classed.length > 0) {
     return classed.map(({ classes, group, value }) =>
-      value
-        ? `${group}: ${code(classes)} (${value})`
-        : `${group}: ${code(classes)}`
+      value === ""
+        ? `${group}: ${code(classes)}`
+        : `${group}: ${code(classes)} (${value})`
     );
   }
   const measured = readings
-    .filter(({ value }) => value)
+    .filter(({ value }) => value !== "")
     .map(({ group, value }) => `${group} ${value}`);
   return measured.length > 0 ? [`Measured: ${measured.join(", ")}`] : [];
 }
@@ -51,7 +51,7 @@ function factLines({ context, note, sites }: NoteFacts): string[] {
     ...typographyLines(context.typography),
     override && `Override on <${override.component}>: ${code(override.labels)}`,
     ...renderLines(context.renders),
-    note && `Note: ${note}`,
+    note !== "" && `Note: ${note}`,
   ].filter((line): line is string => Boolean(line));
 }
 

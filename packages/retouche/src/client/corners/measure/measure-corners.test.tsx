@@ -1,7 +1,7 @@
 import "../../../instrument";
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { compileConfig } from "../../../rules/find-overrides";
 import {
@@ -336,5 +336,31 @@ describe("rows that only paint on hover", () => {
     expect(measureCorners(cornerConfig)).toMatchObject([
       { misfit: { radius: 8, wanted: { x: 2, y: 2 } } },
     ]);
+  });
+});
+
+function Button2() {
+  return Button({ radius: 10 });
+}
+
+describe("the corners of a component Bun renamed in its bundle", () => {
+  it("are kept by an allow entry that gives its own name", () => {
+    const script = document.createElement("script");
+    script.src = "/_bun/client/index.js";
+    script.type = "text/plain";
+    document.head.append(script);
+    onTestFinished(() => {
+      script.remove();
+    });
+    renderCard(<Button2 />);
+
+    expect(measureCorners(cornerConfig)).toMatchObject([
+      { component: "Button2" },
+    ]);
+    const allowing = compileConfig({
+      allow: [{ component: "Button", corners: true }],
+      components: ["Text"],
+    });
+    expect(measureCorners(allowing)).toStrictEqual([]);
   });
 });

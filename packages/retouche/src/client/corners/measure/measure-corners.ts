@@ -12,6 +12,8 @@ import {
   allowsCorners,
   type CompiledConfig,
 } from "../../../rules/find-overrides";
+import { cssPixels } from "../../css-pixels";
+import { nameInConfig } from "../../fiber/watched-component";
 import { animationsOf } from "../../motion/followers";
 import { componentOf } from "../../picker/notes/element-context";
 import { WIDGET_MARKER } from "../../shell/widget-events";
@@ -54,7 +56,7 @@ const AXIS_OF: Record<Side, keyof Point> = {
 };
 
 function lengthOf(value: string, basis: number): number {
-  const amount = Number.parseFloat(value) || 0;
+  const amount = cssPixels(value);
   return value.endsWith("%") ? (amount / 100) * basis : amount;
 }
 
@@ -93,10 +95,12 @@ function boxOf(element: Element, styleOf: StyleOf): CornerBox {
     const radius = radiusOf(style, corner, size);
     return { x: radius.x * scale.x, y: radius.y * scale.y };
   };
-  const profileAt = (corner: Corner): string =>
-    style.getPropertyValue(`corner-${corner}-shape`) || "round";
+  const profileAt = (corner: Corner): string => {
+    const drawn = style.getPropertyValue(`corner-${corner}-shape`);
+    return drawn === "" ? "round" : drawn;
+  };
   const borderOf = (side: Side): number =>
-    (Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0) *
+    cssPixels(style.getPropertyValue(`border-${side}-width`)) *
     scale[AXIS_OF[side]];
   return {
     border: {
@@ -208,7 +212,7 @@ function candidateCorners(
 }
 
 function isFaded(style: CSSStyleDeclaration): boolean {
-  return Number.parseFloat(style.opacity || "1") <= 0;
+  return Number.parseFloat(style.opacity) <= 0;
 }
 
 function isTilted(style: CSSStyleDeclaration): boolean {
@@ -286,12 +290,25 @@ export function cornerFindingOf(
   return null;
 }
 
+export function namedAsInConfig(
+  finding: CornerFinding,
+  components: readonly string[]
+): CornerFinding {
+  return {
+    ...finding,
+    component: nameInConfig(finding.component, components),
+    container: nameInConfig(finding.container, components),
+  };
+}
+
 export function measureCorners(config: CompiledConfig): CornerFinding[] {
   const scan = paintScan();
   return [...document.body.querySelectorAll("*")].flatMap((element) => {
-    const finding = cornerFindingOf(element, scan);
-    return finding && !allowsCorners(config, finding.component)
-      ? [finding]
-      : [];
+    const found = cornerFindingOf(element, scan);
+    if (!found) {
+      return [];
+    }
+    const finding = namedAsInConfig(found, config.componentNames);
+    return allowsCorners(config, finding.component) ? [] : [finding];
   });
 }

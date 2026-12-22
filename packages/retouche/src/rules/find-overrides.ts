@@ -40,10 +40,11 @@ interface CompiledAllow {
 
 export interface CompiledConfig {
   allow: CompiledAllow[];
+  componentNames: readonly string[];
   props: CompiledProps;
 }
 
-export interface CallSite {
+interface CallSite {
   component: string;
   props: CallProps;
 }
@@ -77,7 +78,7 @@ const knownClasses = new WeakMap<CompiledConfig, KnownClasses>();
 
 function globToRegExp(pattern: string): RegExp {
   const source = pattern
-    .replaceAll(REGEX_SPECIALS, "\\$&")
+    .replaceAll(REGEX_SPECIALS, String.raw`\$&`)
     .replaceAll("*", ".*");
   return new RegExp(`^${source}$`);
 }
@@ -115,7 +116,14 @@ export function compileConfig(config: RetoucheConfig): CompiledConfig {
     corners: entry.corners ?? false,
     properties: entry.properties ?? [],
   }));
-  return { allow, props: compiledProps(config) };
+  return {
+    allow,
+    componentNames: [
+      ...config.components,
+      ...allow.flatMap(({ component }) => component ?? []),
+    ],
+    props: compiledProps(config),
+  };
 }
 
 function declaredGroups(

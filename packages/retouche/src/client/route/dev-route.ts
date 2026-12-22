@@ -52,20 +52,50 @@ interface DevRouteRequest {
   signal?: AbortSignal;
 }
 
+const NO_TOKEN = "unpaired";
+
 let pairing: Promise<string> | null = null;
 
-async function pairWith(port: number, signal: AbortSignal | null) {
+async function forgottenOnFailure(started: Promise<string>): Promise<string> {
+  try {
+    return await started;
+  } catch (error) {
+    pairing = null;
+    throw error;
+  }
+}
+
+async function pairWith(port: number): Promise<string> {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/`, {
       cache: "no-store",
-      signal,
     });
     return pairTokenSchema.parse(await response.json()).token;
   } catch (error) {
-    if (signal?.aborted === true) {
-      throw error;
-    }
     throw new PairingBlockedError(port, error);
+  }
+}
+
+// Several requests wait on one pairing, so a caller that aborts only stops waiting.
+async function untilAborted(
+  shared: Promise<string>,
+  signal: AbortSignal | undefined
+): Promise<string> {
+  if (!signal) {
+    return await shared;
+  }
+  const aborted = Promise.withResolvers<never>();
+  const onAbort = () => {
+    aborted.reject(signal.reason);
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
+  if (signal.aborted) {
+    onAbort();
+  }
+  try {
+    return await Promise.race([shared, aborted.promise]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
   }
 }
 
@@ -85,34 +115,53 @@ async function sendDevRoute(
   });
 }
 
-async function pairedResponse(
-  request: DevRouteRequest,
+async function pairPortOf(
+  endpoint: string,
   response: Response
-): Promise<Response> {
+): Promise<number | null> {
   const mayBeUnpaired =
-    response.status === 401 ||
-    (response.ok && request.endpoint === ENDPOINTS.status);
+    response.status === 401 || (response.ok && endpoint === ENDPOINTS.status);
   if (!mayBeUnpaired) {
-    return response;
+    return null;
   }
   const body: unknown = await response
     .clone()
     .json()
     .catch(() => null);
   const unpaired = unpairedBodySchema.safeParse(body);
-  if (!unpaired.success) {
+  return unpaired.success ? unpaired.data.pair : null;
+}
+
+// The status answers 200 to a page that has yet to pair, where any other endpoint puts a 401 in the console.
+async function firstPairing(): Promise<string> {
+  const { status: endpoint } = ENDPOINTS;
+  // A server that does not answer fails the waiting request itself, which reports it.
+  const port = await sendDevRoute({ endpoint }, NO_TOKEN)
+    .then(async (response) => await pairPortOf(endpoint, response))
+    .catch(() => null);
+  return port === null ? NO_TOKEN : await pairWith(port);
+}
+
+async function pairedResponse(request: DevRouteRequest): Promise<Response> {
+  const { endpoint, signal } = request;
+  if (endpoint !== ENDPOINTS.status) {
+    pairing ??= forgottenOnFailure(firstPairing());
+  }
+  const used = pairing;
+  const token = used ? await untilAborted(used, signal) : NO_TOKEN;
+  const response = await sendDevRoute(request, token);
+  const port = await pairPortOf(endpoint, response);
+  if (port === null) {
     return response;
   }
-  pairing = pairWith(unpaired.data.pair, request.signal ?? null);
-  return await sendDevRoute(request, await pairing);
+  if (pairing === null || pairing === used) {
+    pairing = forgottenOnFailure(pairWith(port));
+  }
+  return await sendDevRoute(request, await untilAborted(pairing, signal));
 }
 
 async function requestDevRoute(request: DevRouteRequest): Promise<Response> {
-  const token = (await pairing?.catch(() => null)) ?? "unpaired";
-  const response = await pairedResponse(
-    request,
-    await sendDevRoute(request, token)
-  );
+  const response = await pairedResponse(request);
   if (response.ok) {
     return response;
   }
@@ -171,13 +220,19 @@ export async function streamDevRoute<Schema extends z.ZodType>(
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let pending = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      readLines(`${pending}\n`, options);
-      return;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        readLines(`${pending}\n`, options);
+        return;
+      }
+      pending = readLines(pending + value, options);
     }
-    pending = readLines(pending + value, options);
+  } catch (error) {
+    // Nobody reads the rest, so the dev server can stop the work behind it.
+    await reader.cancel(error);
+    throw error;
   }
 }
 

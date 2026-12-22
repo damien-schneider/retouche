@@ -20,7 +20,7 @@ const SNIPPET_LENGTH = 48;
 
 function snippetOf(node: Element | null): string {
   const text = node?.textContent.replaceAll(/\s+/g, " ").trim() ?? "";
-  if (!text) {
+  if (text === "") {
     return node ? `<${node.tagName.toLowerCase()}>` : "Not on the page";
   }
   return text.length > SNIPPET_LENGTH
@@ -69,14 +69,20 @@ function RowChange({
       className="dt-row-change"
       data-pending={beforeClasses === undefined}
       title={pairs
-        .map(([removed, added]) => (removed ? `${removed} → ${added}` : added))
+        .map(([removed, added]) =>
+          removed === "" ? added : `${removed} → ${added}`
+        )
         .join(" · ")}
     >
       {pairs.map(([removed, added], index) => (
         <span key={added}>
           {index > 0 && <span className="dt-row-sep"> · </span>}
-          {removed && <mark data-change="removed">{removed}</mark>}
-          {removed && " → "}
+          {removed !== "" && (
+            <>
+              <mark data-change="removed">{removed}</mark>
+              {" → "}
+            </>
+          )}
           <mark data-change="added">{added}</mark>
         </span>
       ))}
@@ -110,8 +116,8 @@ function OverrideRow({
         onSelect(lead);
       }}
       onKeyDown={focusNeighbourRow}
-      {...hoverTarget((isHovered) => {
-        onHover(isHovered ? lead : null);
+      {...hoverTarget((isEntered) => {
+        onHover(isEntered ? lead : null);
       })}
       type="button"
     >
@@ -149,7 +155,7 @@ function EmptyOverrides({
   return (
     <div className="dt-empty">
       <p className="dt-empty-title">{emptyTitleOf(filter)}</p>
-      {!filter && (
+      {filter === null && (
         <p>
           Watching {components.length}{" "}
           {components.length === 1 ? "component" : "components"}.

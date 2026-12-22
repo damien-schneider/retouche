@@ -55,7 +55,30 @@ describe("stepping when no override in the walk is inspected", () => {
       waitFor(() => propertiesIn(panel).getByText("font-bold"))
     ).resolves.toBeTruthy();
   });
+});
 
+describe("stepping whatever the keyboard types", () => {
+  it.each([
+    { code: "KeyJ", key: "о", why: "a Cyrillic layout" },
+    { code: "KeyJ", key: "J", why: "caps lock" },
+  ])("steps with the j key under $why", async ({ code, key }) => {
+    render(<Page headline="text-lg" />);
+    const panel = await waitFor(overlay);
+    fireEvent.click(openButton(panel));
+    await within(panel).findByRole("button", { name: /Pricing/ });
+
+    fireEvent.keyDown(
+      within(panel).getByRole("heading", { name: /overrides/i }),
+      { code, key }
+    );
+
+    await expect(
+      waitFor(() => propertiesIn(panel).getByText("text-lg"))
+    ).resolves.toBeTruthy();
+  });
+});
+
+describe("stepping under a chip", () => {
   it("shows no stepper on an override the active chip leaves out", async () => {
     const { getByText } = render(<Page headline="text-lg" />);
     const panel = await waitFor(overlay);

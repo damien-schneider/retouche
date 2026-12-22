@@ -22,8 +22,12 @@ function markedTheme(element: Element): Theme | undefined {
 }
 
 function declaredTheme(element: Element): Theme | undefined {
-  const scheme = getComputedStyle(element).getPropertyValue("color-scheme");
-  return THEMES.find((theme) => scheme.replace("only ", "") === theme);
+  // Browsers write `only light` back as `light only`.
+  const schemes = getComputedStyle(element)
+    .getPropertyValue("color-scheme")
+    .split(" ");
+  const [theme, ...others] = THEMES.filter((name) => schemes.includes(name));
+  return others.length === 0 ? theme : undefined;
 }
 
 function paintedTheme(element: Element): Theme | undefined {

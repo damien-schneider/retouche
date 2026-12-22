@@ -4,7 +4,7 @@ import { onTestFinished } from "vitest";
 
 import { compileConfig } from "../../rules/find-overrides";
 
-export interface Place {
+interface Place {
   height: number;
   left: number;
   top: number;

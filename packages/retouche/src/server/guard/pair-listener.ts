@@ -15,7 +15,7 @@ import {
   REQUEST_HEADER,
   type UnpairedBody,
 } from "../../protocol";
-import { isAllowedHostname } from "./request-guard";
+import { isAllowedHostname, OTHER_MACHINE_ERROR } from "./request-guard";
 
 interface Pairing {
   port: number;
@@ -138,9 +138,5 @@ export async function unpairedBody(
   const { port, token } = await pairListener(allowedHosts);
   return isToken(request.headers.get(REQUEST_HEADER), token)
     ? null
-    : {
-        error:
-          "Retouche only answers a page open on the machine running the dev server.",
-        pair: port,
-      };
+    : { error: OTHER_MACHINE_ERROR, pair: port };
 }

@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { OverrideInstance } from "../fiber/scan-overrides";
 import { elementTag } from "../panel/element-names";
+import { copyText } from "../shell/copy/copy-text";
+import { useBriefState } from "../shell/copy/use-brief-state";
 import { COPY_FEEDBACK_MS } from "../shell/prompt-button";
 import type { LayerNavigation } from "../use-layer-navigation";
 import {
@@ -44,45 +46,21 @@ function takeFeedbackId(): number {
 }
 
 function useCopy() {
-  const [feedback, setFeedback] = useState<CopyFeedback | null>(null);
-  useEffect(() => {
-    if (!feedback) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setFeedback(null);
-    }, COPY_FEEDBACK_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [feedback]);
+  const [feedback, setFeedback] = useBriefState<CopyFeedback>(COPY_FEEDBACK_MS);
 
   const copy = async (text: Promise<string>, subject: string | null) => {
     const id = takeFeedbackId();
     setFeedback({ id, kind: "copied", subject });
     try {
-      await writeClipboard(text);
+      await copyText(text);
     } catch {
-      setFeedback((current) =>
-        current?.id === id ? { ...current, kind: "failed" } : current
-      );
+      // Reading sources can outlast the feedback, so the failure is said even once "Copied" is gone.
+      if (id === feedbackCount) {
+        setFeedback({ id, kind: "failed", subject });
+      }
     }
   };
   return { copy, feedback };
-}
-
-async function textBlob(text: Promise<string>): Promise<Blob> {
-  return new Blob([await text], { type: "text/plain" });
-}
-
-// Handing the clipboard a pending text keeps the key press's permission to write while sites settle.
-async function writeClipboard(text: Promise<string>): Promise<void> {
-  if (typeof ClipboardItem === "undefined") {
-    await navigator.clipboard.writeText(await text);
-    return;
-  }
-  const item = new ClipboardItem({ "text/plain": textBlob(text) });
-  await navigator.clipboard.write([item]);
 }
 
 async function factsOf(

@@ -1,7 +1,13 @@
 // @vitest-environment node
+import { networkInterfaces } from "node:os";
+
 import { describe, expect, it } from "vitest";
 
-import { rejectOtherMachine } from "../guard/request-guard";
+import {
+  machineAddresses,
+  OTHER_MACHINE_ERROR,
+  rejectOtherMachine,
+} from "../guard/request-guard";
 
 const OWN_ADDRESSES = new Set(["192.168.1.5", "fe80::1"]);
 
@@ -26,8 +32,26 @@ describe("answering only the machine running the dev server", () => {
 
     expect(response?.status).toBe(403);
     await expect(response?.json()).resolves.toStrictEqual({
-      error: "Retouche only answers this machine.",
+      error: OTHER_MACHINE_ERROR,
     });
+  });
+
+  it("answers this machine's link-local addresses, which Node ends with their interface", () => {
+    const own = Object.entries(networkInterfaces()).flatMap(
+      ([name, addresses]) =>
+        (addresses ?? [])
+          .filter(({ address }) => address.startsWith("fe80:"))
+          .map(({ address }) => `${address}%${name}`)
+    );
+    const refused = own.filter(
+      (address) => rejectOtherMachine(address, machineAddresses()) !== null
+    );
+
+    expect(refused).toStrictEqual([]);
+  });
+
+  it("refuses a router whose link-local address is also this machine's on another interface", () => {
+    expect(statusFrom("fe80::1%en0")).toBe(403);
   });
 
   it("refuses a connection whose address the server cannot read", () => {

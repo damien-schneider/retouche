@@ -1,3 +1,4 @@
+import { configure } from "@testing-library/dom";
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { z } from "zod";
@@ -51,6 +52,10 @@ if (
 if ("Document" in globalThis && !("elementsFromPoint" in Document.prototype)) {
   Object.assign(Document.prototype, { elementsFromPoint: () => [] });
 }
+
+// From the DOM library: the React one loads React DOM before the overlay can hook into it.
+// A slow machine still finds what a fast one does; a passing test never waits this long.
+configure({ asyncUtilTimeout: 5000 });
 
 beforeAll(() => {
   listenOnThePage();

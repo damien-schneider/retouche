@@ -149,6 +149,9 @@ function skipAttributeToken(code: string, index: number): number {
     const closingQuote = code.indexOf(char, index + 1);
     return closingQuote === -1 ? FAILED : closingQuote + 1;
   }
+  if (char === "/") {
+    return skipJsToken(code, index);
+  }
   return index + 1;
 }
 
@@ -294,7 +297,7 @@ export function jsxElementLines(
   };
 }
 
-export interface ElementPlace {
+interface ElementPlace {
   column: number | null;
   elementLines: LineRange | null;
 }

@@ -42,10 +42,10 @@ Requires React 19, with Vite (TanStack Start and React Router included), Next.js
 git clone https://github.com/damien-schneider/retouche.git
 cd retouche
 bun install
-bun run --silent prompt | pbcopy
+bun run --silent prompt
 ```
 
-`bun run prompt` builds the package, packs it into `packages/retouche/retouche.tgz`, and prints [PROMPT.md](packages/retouche/PROMPT.md) installing that tarball instead of the npm release. `node packages/retouche/dist/cli.js prompt <tarball-url>` installs a tarball from a URL; without an argument the prompt installs from npm, which is what the site serves at `/setup.md`.
+Paste what it prints into your agent. `bun run prompt` builds the package, packs it into `packages/retouche/retouche.tgz`, and prints [PROMPT.md](packages/retouche/PROMPT.md) installing that tarball instead of the npm release. `node packages/retouche/dist/cli.js prompt <tarball-url>` installs a tarball from a URL; without an argument the prompt installs from npm, which is what the site serves at `/setup.md`.
 
 </details>
 

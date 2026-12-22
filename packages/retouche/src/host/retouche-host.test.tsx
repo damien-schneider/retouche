@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { config, overlay } from "../client/testing/layer-page";
@@ -8,12 +8,44 @@ const OVERLAY_LOAD_MS = 300;
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 function visit(url: string): void {
   vi.stubGlobal("location", new URL(url));
 }
+
+describe("An overlay that crashes", () => {
+  it("leaves the app on the page and says how to bring the overlay back", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const crash = new Error("broken overlay");
+    const broken = {
+      ...config,
+      get components(): string[] {
+        throw crash;
+      },
+    };
+    visit("http://localhost:5173/");
+    render(
+      <>
+        <main>The app</main>
+        <Retouche config={broken} />
+      </>
+    );
+
+    await expect(screen.findByRole("status")).resolves.toHaveProperty(
+      "textContent",
+      "Retouche crashed. Reload the page to bring it back."
+    );
+    expect(screen.getByRole("main").textContent).toBe("The app");
+    expect(
+      logged.mock.calls.filter(([message]) =>
+        String(message).startsWith("[retouche]")
+      )
+    ).toStrictEqual([["[retouche] The overlay crashed.", crash]]);
+  });
+});
 
 describe("Where the overlay shows", () => {
   it.each([

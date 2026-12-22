@@ -12,6 +12,7 @@ import { machineAddresses } from "../guard/request-guard";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const sandbox = mkdtempSync(join(tmpdir(), "retouche-bun-"));
+const silenceLimit = vi.fn<(request: Request, seconds: number) => void>();
 let serve: BunRouteHandler;
 
 beforeAll(() => {
@@ -31,7 +32,11 @@ async function statusFrom(
   const request = new Request(`http://localhost:3000${ROUTE_BASE}/status`, {
     headers: { [REQUEST_HEADER]: PAIR_TOKEN, "sec-fetch-site": "same-origin" },
   });
-  const server = { development, requestIP: () => ({ address }) };
+  const server = {
+    development,
+    requestIP: () => ({ address }),
+    timeout: silenceLimit,
+  };
   const response = await serve(request, server);
   return response.status;
 }
@@ -39,6 +44,12 @@ async function statusFrom(
 describe("retouche bun routes", () => {
   it("answers nothing when Bun.serve is not in development", async () => {
     await expect(statusFrom("127.0.0.1", false)).resolves.toBe(404);
+  });
+
+  it("lifts Bun's 10 second limit on a silent answer, so a slow agent can finish", async () => {
+    await statusFrom("127.0.0.1");
+
+    expect(silenceLimit).toHaveBeenLastCalledWith(expect.any(Request), 0);
   });
 
   it("refuses a peer on the network even when it sends every browser header", async () => {

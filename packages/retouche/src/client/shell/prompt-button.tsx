@@ -1,5 +1,7 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 
+import { copyText } from "./copy/copy-text";
+import { useBriefState } from "./copy/use-brief-state";
 import { AlertIcon, CheckIcon } from "./icons";
 
 export const COPY_FEEDBACK_MS = 1600;
@@ -20,21 +22,21 @@ export function PromptButton({
   text: string;
   title: string;
 }) {
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [result, setResult] = useBriefState<{ outcome: Outcome }>(
+    COPY_FEEDBACK_MS
+  );
+  const outcome = result?.outcome ?? null;
   const buttonId = useId();
   const labelId = useId();
   const shown = outcome ?? "copied";
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      setOutcome("copied");
+      await copyText(text);
+      setResult({ outcome: "copied" });
     } catch {
-      setOutcome("failed");
+      setResult({ outcome: "failed" });
     }
-    setTimeout(() => {
-      setOutcome(null);
-    }, COPY_FEEDBACK_MS);
   };
 
   return (

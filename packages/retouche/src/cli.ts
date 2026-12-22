@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
+import { RETOUCHE_PACKAGE } from "./protocol";
 import { WATCHED_GROUPS } from "./rules/class-groups";
 import {
   APPLY_USAGE,
@@ -25,16 +26,6 @@ const USAGE = `Usage: retouche prompt [tarball-url | --local]
 
 const tarballUrl = z.url({ protocol: /^https?$/ });
 
-const packageManifest = z.object({ name: z.string() });
-
-function packageName(): string {
-  const manifest = readFileSync(
-    new URL("../package.json", import.meta.url),
-    "utf-8"
-  );
-  return packageManifest.parse(JSON.parse(manifest)).name;
-}
-
 function localTarball(): string | null {
   const tarball = fileURLToPath(new URL("../retouche.tgz", import.meta.url));
   if (existsSync(tarball)) {
@@ -46,7 +37,7 @@ function localTarball(): string | null {
 
 function installSource(argument: string | undefined): string | null {
   if (argument === undefined) {
-    return `${packageName()}@latest`;
+    return `${RETOUCHE_PACKAGE}@latest`;
   }
   if (argument === "--local") {
     return localTarball();

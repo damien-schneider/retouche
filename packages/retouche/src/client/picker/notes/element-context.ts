@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-import { isServerFrame, type SourceFile } from "../../../protocol";
-import { readSourceFile } from "../../code/mapped/mapped-source";
+import { isServerFrame } from "../../../protocol";
+import { type CodeFile, readSourceFile } from "../../code/mapped/mapped-source";
 import { fiberOfNode, ownerName } from "../../fiber/react-fiber";
 import type { OverrideInstance } from "../../fiber/scan-overrides";
 import {
@@ -29,7 +29,7 @@ export interface ElementContext {
 }
 
 export interface SiteLocation {
-  file: SourceFile | null;
+  file: CodeFile | null;
   line: number | null;
   path: string;
 }

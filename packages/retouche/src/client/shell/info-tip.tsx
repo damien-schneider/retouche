@@ -12,6 +12,8 @@ interface InfoTipProps {
   about: string;
   children: ReactNode;
   id: string;
+  // Text that opens the tip in place of the info icon, and names it.
+  label?: ReactNode;
 }
 
 export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
@@ -30,7 +32,7 @@ export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
   };
 }
 
-export function InfoTip({ about, children, id }: InfoTipProps) {
+export function InfoTip({ about, children, id, label }: InfoTipProps) {
   const [isOpen, setIsOpen] = useState(false);
   const triggerId = useId();
   const container = use(PopupContainer);
@@ -38,8 +40,8 @@ export function InfoTip({ about, children, id }: InfoTipProps) {
     <Tooltip.Root onOpenChange={setIsOpen} open={isOpen} triggerId={triggerId}>
       <Tooltip.Trigger
         aria-describedby={id}
-        aria-label={`About ${about}`}
-        className="dt-info-button"
+        aria-label={label === undefined ? `About ${about}` : undefined}
+        className={label === undefined ? "dt-info-button" : "dt-info-text"}
         closeOnClick={false}
         delay={0}
         id={triggerId}
@@ -55,7 +57,7 @@ export function InfoTip({ about, children, id }: InfoTipProps) {
         }
         type="button"
       >
-        <InfoIcon />
+        {label ?? <InfoIcon />}
       </Tooltip.Trigger>
       <Tooltip.Portal container={container} keepMounted>
         <Tooltip.Positioner

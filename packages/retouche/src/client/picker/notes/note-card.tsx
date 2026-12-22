@@ -110,7 +110,7 @@ function useCardFocus(
 
 function submit({ card, picker }: CardProps): void {
   const { notes } = picker;
-  if (notes.draft.trim() || card.noteId !== null) {
+  if (notes.draft.trim() !== "" || card.noteId !== null) {
     notes.commit();
   } else {
     picker.copyElement(card.element, "");

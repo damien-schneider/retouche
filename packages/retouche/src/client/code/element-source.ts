@@ -13,18 +13,21 @@ import {
 } from "bippy/source";
 import type { ReactNode } from "react";
 
-import { SERVER_FRAME_ORIGIN } from "../../protocol";
 import {
+  debugOwnerOf,
   fiberOfNode,
   findDescendant,
   isSameFiber,
   ownerName,
   type ReactOwner,
   rootFiberOf,
+  writtenFiber,
   writtenPlace,
 } from "../fiber/react-fiber";
+import { watchedComponent } from "../fiber/watched-component";
 import type { SourceRequest } from "../route/dev-route";
 import { mappedCode } from "./mapped/mapped-source";
+import { debugStackOf, elementWrittenBy, serverFrameOf } from "./server-frame";
 import { nearestWrittenTag } from "./written/written-tag";
 
 const MAX_OWNER_DEPTH = 32;
@@ -32,11 +35,10 @@ const DEPENDENCY_FILE = /[\\/]node_modules[\\/]|^node_modules[\\/]/;
 const PACKAGE_NAME =
   /(?:^|[\\/])node_modules[\\/](?<name>(?:@[^\\/]+[\\/])?[^.\\/][^\\/]*)(?!.*[\\/]node_modules[\\/])/;
 const ROOTED_OR_BUNDLER_NAME = /^(?:\/|\[|[a-z][\w+.-]*:)/i;
-const SERVER_CREATION_FRAME = new RegExp(
-  String.raw`\((${SERVER_FRAME_ORIGIN}\S+?):(\d+):(\d+)\)`
-);
+const PATH_SEPARATOR = /[\\/]/;
 const STACK_HEADER = /^\w*Error\b/;
-const UNRECORDED_OWNER = /UnknownOwner|react[-_]stack[-_]bottom[-_]frame/;
+// Safari ends a frame it has no address for with a bare `Page@`.
+const UNRECORDED_FRAME = /UnknownOwner|react[-_]stack[-_]bottom[-_]frame|@\s*$/;
 
 export type CodeSite =
   | { kind: "dependency"; packageName: string }
@@ -45,69 +47,59 @@ export type CodeSite =
 
 export const MISSING_SITE: CodeSite = { kind: "missing" };
 
-const creationFrames = new WeakMap<Error, string | null>();
+const creationFrames = new WeakMap<object, string | null>();
 const thrownFrames = new WeakMap<object, StackFrame | null>();
 
-// Vite source maps list sources relative to the served module.
+// Vite source maps list sources relative to the served module, as plain names next to an encoded URL.
 function resolveAgainstModule(fileName: string, moduleUrl: string | undefined) {
   if (moduleUrl === undefined || ROOTED_OR_BUNDLER_NAME.test(fileName)) {
     return fileName;
   }
   try {
-    return new URL(fileName, moduleUrl).pathname;
+    const encoded = fileName
+      .split(PATH_SEPARATOR)
+      .map(encodeURIComponent)
+      .join("/");
+    return decodeURIComponent(new URL(encoded, moduleUrl).pathname);
   } catch {
     return fileName;
   }
 }
 
-function serverCreationSite(
-  debugStack: Error | null | undefined
-): SourceRequest | null {
-  const stack = debugStack?.stack;
-  const match = stack === undefined ? null : SERVER_CREATION_FRAME.exec(stack);
-  if (match?.[1] === undefined) {
-    return null;
-  }
-  return {
-    column: Number(match[3]) - 1,
-    fileName: match[1],
-    line: Number(match[2]),
-    mappedCode: null,
-  };
-}
-
 // React's JSX runtime owns the first frame; the next one is where the element is written.
 function writtenAt(stack: string): string | null {
-  const serverFrame = SERVER_CREATION_FRAME.exec(stack)?.[0];
-  if (serverFrame !== undefined) {
-    return serverFrame;
-  }
   const lines = stack.split("\n", 3);
   const runtime = STACK_HEADER.test(lines[0] ?? "") ? 1 : 0;
   const frame = lines[runtime + 1]?.trim() ?? "";
   const isRecorded =
-    frame !== "" && !UNRECORDED_OWNER.test(`${lines[runtime]}${frame}`);
+    frame !== "" && !UNRECORDED_FRAME.test(`${lines[runtime]}${frame}`);
   return isRecorded ? frame : null;
 }
 
+function readCreationFrame(creation: ReactOwner): string | null {
+  const server = serverFrameOf(creation);
+  if (server) {
+    return `${server.fileName}:${server.lineNumber}:${server.columnNumber}`;
+  }
+  const stack = debugStackOf(creation)?.stack;
+  return stack === undefined ? null : writtenAt(stack);
+}
+
 export function creationFrame(creation: ReactOwner): string | null {
-  const source = isFiber(creation) ? creation._debugSource : null;
+  const source = isFiber(creation) ? writtenFiber(creation)._debugSource : null;
   if (source) {
     return `${source.fileName}:${source.lineNumber}:${source.columnNumber ?? ""}`;
   }
-  const debugStack = isFiber(creation)
-    ? creation._debugStack
-    : creation.debugStack;
-  if (!debugStack) {
+  const record = isFiber(creation) ? debugStackOf(creation) : creation;
+  if (!record) {
     return null;
   }
-  const known = creationFrames.get(debugStack);
+  const known = creationFrames.get(record);
   if (known !== undefined) {
     return known;
   }
-  const frame =
-    debugStack.stack === undefined ? null : writtenAt(debugStack.stack);
-  creationFrames.set(debugStack, frame);
+  const frame = readCreationFrame(creation);
+  creationFrames.set(record, frame);
   return frame;
 }
 
@@ -150,7 +142,7 @@ function recordedCreation(fiber: Fiber): Fiber | null {
 function siteOf(
   source: StackFrame,
   moduleUrl: string | undefined,
-  mappedCode: string | null = null
+  codeFromMap: string | null = null
 ): CodeSite {
   if (source.fileName === undefined) {
     return MISSING_SITE;
@@ -166,7 +158,7 @@ function siteOf(
     column: source.columnNumber ?? null,
     fileName,
     line: source.lineNumber ?? null,
-    mappedCode,
+    mappedCode: codeFromMap,
   };
   return { kind: "found", request };
 }
@@ -251,9 +243,10 @@ async function writerSite(fiber: Fiber): Promise<CodeSite> {
 }
 
 async function clientCreationSite(creation: Fiber): Promise<CodeSite> {
-  const fiber = recordedCreation(creation);
+  const written = writtenFiber(creation);
+  const fiber = recordedCreation(written);
   if (!fiber) {
-    return await writerSite(creation);
+    return await writerSite(written);
   }
   const source = await getSource(fiber).catch(() => null);
   if (source === null) {
@@ -265,7 +258,7 @@ async function clientCreationSite(creation: Fiber): Promise<CodeSite> {
 
 async function callerOfLibrary(creation: ReactOwner): Promise<CodeSite> {
   const stack = isFiber(creation)
-    ? recordedCreation(creation)?._debugStack?.stack
+    ? recordedCreation(writtenFiber(creation))?._debugStack?.stack
     : undefined;
   if (stack === undefined) {
     return MISSING_SITE;
@@ -282,11 +275,14 @@ async function callerOfLibrary(creation: ReactOwner): Promise<CodeSite> {
 }
 
 export async function creationSite(creation: ReactOwner): Promise<CodeSite> {
-  const serverSite = serverCreationSite(
-    isFiber(creation) ? creation._debugStack : creation.debugStack
-  );
-  if (serverSite) {
-    return { kind: "found", request: serverSite };
+  const server = serverFrameOf(creation);
+  if (server) {
+    const { columnNumber, fileName, lineNumber: line } = server;
+    const column = columnNumber - 1;
+    return {
+      kind: "found",
+      request: { column, fileName, line, mappedCode: null },
+    };
   }
   return isFiber(creation) ? await clientCreationSite(creation) : MISSING_SITE;
 }
@@ -318,7 +314,8 @@ function ownsPart(options: {
 }): boolean {
   const { components, part, writer } = options;
   return (
-    components.includes(ownerName(writer) ?? "") || wrapsDirectly(writer, part)
+    watchedComponent(ownerName(writer), components) !== null ||
+    wrapsDirectly(writer, part)
   );
 }
 
@@ -333,8 +330,7 @@ export async function appOwnerOf(
   }
   let part: ReactOwner | null = owner;
   for (let depth = 0; part && depth < MAX_OWNER_DEPTH; depth++) {
-    const writer: ReactOwner | null =
-      (isFiber(part) ? part._debugOwner : part.owner) ?? null;
+    const writer: ReactOwner | null = debugOwnerOf(part);
     if (!(await isLibraryWritten(part))) {
       return writer && ownsPart({ components, part, writer }) ? writer : part;
     }
@@ -347,11 +343,13 @@ export async function componentSite(options: {
   component: ReactOwner | null;
   node: Element;
 }): Promise<CodeSite> {
-  let creation: ReactOwner | null = fiberOfNode(options.node);
+  const { component, node } = options;
+  let creation: ReactOwner | null = fiberOfNode(node);
   let dependency = MISSING_SITE;
   for (let depth = 0; creation && depth < MAX_OWNER_DEPTH; depth++) {
-    if (isSameFiber(creation, options.component)) {
-      return dependency;
+    if (isSameFiber(creation, component)) {
+      const written = elementWrittenBy(creation, node);
+      return written ? await creationSite(written) : dependency;
     }
     const site = await creationSite(creation);
     if (site.kind === "found") {
@@ -364,8 +362,7 @@ export async function componentSite(options: {
       }
       dependency = site;
     }
-    creation =
-      (isFiber(creation) ? creation._debugOwner : creation.owner) ?? null;
+    creation = debugOwnerOf(creation);
   }
   return dependency;
 }

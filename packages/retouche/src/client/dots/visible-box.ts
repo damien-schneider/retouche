@@ -11,6 +11,7 @@ export type ClipCache = Map<Element, Edges>;
 
 const CLIPPING = new Set(["auto", "clip", "hidden", "scroll"]);
 const BOXLESS = new Set(["contents", "inline"]);
+const OUT_OF_FLOW = new Set(["absolute", "fixed"]);
 const UNCLIPPED: Edges = {
   bottom: Number.POSITIVE_INFINITY,
   left: Number.NEGATIVE_INFINITY,
@@ -43,6 +44,14 @@ function ownClip(element: Element): Edges {
   };
 }
 
+// What sits between an out of flow element and the box it is placed against does not clip it.
+function clippingParent(element: Element): Element | null {
+  return element instanceof HTMLElement &&
+    OUT_OF_FLOW.has(getComputedStyle(element).position)
+    ? element.offsetParent
+    : element.parentElement;
+}
+
 function clipOf(element: Element | null, clips: ClipCache): Edges {
   if (!element || element === document.body) {
     return UNCLIPPED;
@@ -51,12 +60,15 @@ function clipOf(element: Element | null, clips: ClipCache): Edges {
   if (known) {
     return known;
   }
-  const clip = overlap(ownClip(element), clipOf(element.parentElement, clips));
+  const clip = overlap(
+    ownClip(element),
+    clipOf(clippingParent(element), clips)
+  );
   clips.set(element, clip);
   return clip;
 }
 
-export interface ClippedBox {
+interface ClippedBox {
   box: DOMRect;
   seen: DOMRect | null;
 }
@@ -66,7 +78,7 @@ function seenPart(
   node: Element,
   clips: ClipCache
 ): DOMRect | null {
-  const seen = overlap(box, clipOf(node.parentElement, clips));
+  const seen = overlap(box, clipOf(clippingParent(node), clips));
   const width = seen.right - seen.left;
   const height = seen.bottom - seen.top;
   return width > 0 && height > 0

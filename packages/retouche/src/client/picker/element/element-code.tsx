@@ -115,7 +115,7 @@ function CodeHead({
     <div className="dt-element-code-head">
       <strong>{subject}</strong>
       {site && <SourcePath line={site.line} path={site.path} />}
-      {stepTo && <SiteStep onStep={onStep} to={stepTo} />}
+      {stepTo !== null && <SiteStep onStep={onStep} to={stepTo} />}
       <button
         aria-label="Inspect in the panel"
         className="icon-btn"

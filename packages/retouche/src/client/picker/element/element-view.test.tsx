@@ -12,6 +12,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   ENDPOINTS,
+  REQUEST_HEADER,
   RETOUCHE_VERSION,
   ROUTE_BASE,
   STATUS_MARKER,
@@ -35,6 +36,7 @@ const COMPONENT_STEP = /component/i;
 const PAGE_PATH = /src\/pricing\.tsx/;
 const TEXT_PATH = /src\/ui\/text\.tsx/;
 const NO_COMPONENTS: readonly string[] = [];
+const PAIR_PORT = 41_234;
 const READY: DevRouteState = {
   kind: "ready",
   status: {
@@ -42,6 +44,7 @@ const READY: DevRouteState = {
     catalog: [],
     editor: "vscode",
     follow: null,
+    isListing: false,
     marker: STATUS_MARKER,
     transcribers: [],
     version: RETOUCHE_VERSION,
@@ -82,12 +85,17 @@ function inspect(panel: HTMLElement, element: Element): void {
   fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
 }
 
+// The route answers a page that has yet to pair at once: only its real status can take long.
 function holdStatusCheck(): void {
   const unanswered = Promise.withResolvers<Response>();
   network.use(
-    http.get(
-      `${ROUTE_BASE}${ENDPOINTS.status}`,
-      async () => await unanswered.promise
+    http.get(`${ROUTE_BASE}${ENDPOINTS.status}`, async ({ request }) =>
+      request.headers.get(REQUEST_HEADER) === "unpaired"
+        ? Response.json({ error: "Unpaired.", pair: PAIR_PORT })
+        : await unanswered.promise
+    ),
+    http.get(`http://127.0.0.1:${PAIR_PORT}/`, () =>
+      Response.json({ token: "token" })
     )
   );
 }

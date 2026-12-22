@@ -5,7 +5,9 @@ import {
   type RouteStatus,
   STATUS_MARKER,
   STATUS_VOICE_PARAM,
+  type EditorId,
 } from "../protocol";
+import { editorChoice } from "./editor/system-editor";
 import { unpairedBody } from "./guard/pair-listener";
 import {
   rejectUntrustedCaller,
@@ -18,6 +20,7 @@ import {
   appEnvs,
   type ResolvedServerOptions,
   type RouteEnv,
+  type RouteOptions,
   resolveServerOptions,
   type ServerOptions,
 } from "./options";
@@ -35,6 +38,7 @@ export type RouteHandler = (request: Request) => Promise<Response>;
 type Endpoint = (typeof ENDPOINTS)[keyof typeof ENDPOINTS];
 
 interface RouteContext {
+  editor: () => Promise<EditorId>;
   newerRelease: () => Promise<string | null>;
   projectRoots: () => ProjectRoots;
   settings: ResolvedServerOptions;
@@ -66,25 +70,32 @@ async function statusOf(
   context: RouteContext,
   request: Request
 ): Promise<RouteStatus> {
-  const { editor } = context.settings;
   if (!new URL(request.url).searchParams.has(STATUS_VOICE_PARAM)) {
     return {
       agents: [],
       catalog: [],
-      editor,
+      editor: await context.editor(),
       follow: null,
+      isListing: false,
       marker: STATUS_MARKER,
       transcribers: [],
       version: RETOUCHE_VERSION,
     };
   }
+  const [editor, listing, catalog, transcribers] = await Promise.all([
+    context.editor(),
+    context.voice.agents(),
+    context.voice.catalog(),
+    context.voice.transcribers(),
+  ]);
   return {
-    agents: await context.voice.agents(),
-    catalog: await context.voice.catalog(),
+    agents: listing.agents,
+    catalog,
     editor,
     follow: context.voice.follow(),
+    isListing: listing.isListing,
     marker: STATUS_MARKER,
-    transcribers: await context.voice.transcribers(),
+    transcribers,
     version: RETOUCHE_VERSION,
   };
 }
@@ -106,7 +117,8 @@ function coreRoutes(
               fileName: searchParams.get("file") ?? "",
               line: readInteger(searchParams.get("line"), 1),
             },
-            context.projectRoots()
+            context.projectRoots(),
+            context.settings.urlBase
           )
         );
       },
@@ -152,7 +164,7 @@ async function rejectUnpaired(
 }
 
 export function createRouteHandler(
-  options: ServerOptions = {},
+  options: RouteOptions = {},
   env: RouteEnv = process.env,
   spawnEnv: RouteEnv = env
 ): RouteHandler {
@@ -170,6 +182,7 @@ export function createRouteHandler(
   });
   const routes: Record<Endpoint, EndpointRoutes> = {
     ...coreRoutes({
+      editor: editorChoice(settings.editor),
       newerRelease: createReleaseCheck(),
       projectRoots,
       settings,

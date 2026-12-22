@@ -2,13 +2,13 @@ import { isWatchedGroup, type WatchedGroup } from "../../rules/class-groups";
 import type { SheetGroups } from "../../rules/find-overrides";
 import { subjectClasses } from "../../rules/selector-classes";
 import { isCustomProperty, propertyGroupsOf } from "../../rules/style-groups";
+import { sheetIndexer, type StyleRule } from "./page-sheets";
 
 type GroupsByName = Map<string, WatchedGroup[]>;
 
 interface IndexedSheet {
   classes: GroupsByName;
   customProperties: GroupsByName;
-  ruleCount: number;
   setCustomProperties: Map<string, string[]>;
 }
 
@@ -27,22 +27,18 @@ const VAR_REFERENCE = /var\(\s*(?<name>--[\w-]+)/g;
 
 const SHORTHANDS = ["font", "text-decoration"];
 
-const indexedSheets = new WeakMap<CSSStyleSheet, IndexedSheet>();
 let current: Snapshot = {
   groups: { classes: new Map(), customProperties: new Map() },
   sheets: [],
 };
 
-function emptySheet(ruleCount: number): IndexedSheet {
+function emptySheet(): IndexedSheet {
   return {
     classes: new Map(),
     customProperties: new Map(),
-    ruleCount,
     setCustomProperties: new Map(),
   };
 }
-
-const UNREADABLE_SHEET = emptySheet(0);
 
 function yieldsToTailwindUtility(value: string): boolean {
   if (!TAILWIND_FALLBACK.test(value)) {
@@ -111,48 +107,22 @@ function readDeclarations(
   return { groups: [...groups], sets };
 }
 
-function indexStyleRule(rule: CSSStyleRule, into: IndexedSheet): void {
-  const { groups, sets } = readDeclarations(rule.style, into.customProperties);
-  for (const className of subjectClasses(rule.selectorText)) {
+function indexRule({ selector, style }: StyleRule, into: IndexedSheet): void {
+  const { groups, sets } = readDeclarations(style, into.customProperties);
+  for (const className of subjectClasses(selector)) {
     addGroups(into.classes, className, groups);
     const known = into.setCustomProperties.get(className) ?? [];
     into.setCustomProperties.set(className, [...known, ...sets]);
   }
 }
 
-function indexRules(rules: CSSRuleList, into: IndexedSheet) {
+const readSheets = sheetIndexer(emptySheet(), (rules) => {
+  const indexed = emptySheet();
   for (const rule of rules) {
-    if (rule instanceof CSSStyleRule) {
-      indexStyleRule(rule, into);
-    }
-    if (rule instanceof CSSGroupingRule) {
-      indexRules(rule.cssRules, into);
-    }
+    indexRule(rule, indexed);
   }
-}
-
-export function readableRules(sheet: CSSStyleSheet): CSSRuleList | null {
-  try {
-    return sheet.cssRules;
-  } catch {
-    return null;
-  }
-}
-
-function indexSheet(sheet: CSSStyleSheet): IndexedSheet {
-  const rules = readableRules(sheet);
-  if (!rules) {
-    return UNREADABLE_SHEET;
-  }
-  const known = indexedSheets.get(sheet);
-  if (known?.ruleCount === rules.length) {
-    return known;
-  }
-  const indexed = emptySheet(rules.length);
-  indexRules(rules, indexed);
-  indexedSheets.set(sheet, indexed);
   return indexed;
-}
+});
 
 function mergeGroups(into: GroupsByName, from: GroupsByName): void {
   for (const [name, groups] of from) {
@@ -177,7 +147,7 @@ function mergeSheets(sheets: IndexedSheet[]): SheetGroups {
 }
 
 export function readSheetGroups(): SheetGroups {
-  const sheets = Array.from(document.styleSheets, indexSheet);
+  const sheets = readSheets();
   const isUnchanged =
     sheets.length === current.sheets.length &&
     sheets.every((sheet, index) => sheet === current.sheets[index]);

@@ -7,8 +7,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { type CSSProperties, type ReactNode, useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  type CSSProperties,
+  forwardRef,
+  memo,
+  type ReactNode,
+  useState,
+} from "react";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { compileConfig } from "../../../rules/find-overrides";
 import Layer from "../../layer";
@@ -115,7 +121,7 @@ function Label({
   return (
     <span
       style={{
-        fontSize: fz ? LABEL_SIZES[fz] : "14px",
+        fontSize: fz === undefined ? "14px" : LABEL_SIZES[fz],
         fontWeight: 400,
         ...sx,
       }}
@@ -212,6 +218,82 @@ function Headline() {
     </>
   );
 }
+
+describe("previewing a component while the app renders", () => {
+  it("keeps what the app rendered during the preview once released", () => {
+    render(<Headline />);
+    const release = stripOverride(overriddenText());
+    fireEvent.click(screen.getByRole("button", { name: "Enlarge" }));
+    release();
+
+    expect(screen.getByText("Pricing").className).toBe(
+      "text-gray-900 text-sm text-xl"
+    );
+  });
+});
+
+const Note = memo(
+  forwardRef<HTMLElement, { className?: string }>(function Note(
+    { className },
+    ref
+  ) {
+    return (
+      <small className={`text-sm ${className ?? ""}`.trim()} ref={ref}>
+        Billed yearly
+      </small>
+    );
+  })
+);
+Note.displayName = "Note";
+
+describe("previewing a component memo wraps around a forwardRef", () => {
+  it("strips the override and puts it back", () => {
+    render(<Note className="text-lg" />);
+    const [note] = scanOverrides({
+      components: ["Note"],
+      config: compileConfig({ components: ["Note"] }),
+    });
+    if (!note) {
+      throw new Error("Expected one overridden Note");
+    }
+    const release = stripOverride(note);
+    const duringPreview = screen.getByText("Billed yearly").className;
+    release();
+
+    expect(duringPreview).toBe("text-sm");
+    expect(screen.getByText("Billed yearly").className).toBe("text-sm text-lg");
+  });
+});
+
+describe("a page where another tool registered a renderer first", () => {
+  it("still measures through the renderer that drew the element", () => {
+    const { renderers } = window.__REACT_DEVTOOLS_GLOBAL_HOOK__ ?? {};
+    const known = [...(renderers ?? [])];
+    const [, reactDom] = known[0] ?? [];
+    if (!renderers || !reactDom) {
+      throw new Error("Expected React to register its renderer");
+    }
+    renderers.clear();
+    renderers.set(-1, {
+      ...reactDom,
+      overrideProps: () => {
+        throw new Error("Not this renderer's fiber");
+      },
+    });
+    for (const [id, renderer] of known) {
+      renderers.set(id, renderer);
+    }
+    onTestFinished(() => {
+      renderers.delete(-1);
+    });
+    render(<Text className="text-lg">Pricing</Text>);
+
+    expect(measureOverride(overriddenText()).beforeClasses).toStrictEqual([
+      "text-gray-900",
+      "text-sm",
+    ]);
+  });
+});
 
 describe("measuring the overview while the page changes", () => {
   it("leaves a call site alone when only another one changes", async () => {

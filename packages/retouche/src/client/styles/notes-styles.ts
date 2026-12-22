@@ -5,10 +5,10 @@ import {
   SHEET_HEIGHT_VAR,
   SURFACE_GAP,
 } from "../surface/dock-geometry";
-import { HOVER_CAPABLE, Z_INDEX } from "./tokens";
+import { HOVER_CAPABLE, safeInset, Z_INDEX } from "./tokens";
 
 const TRAY_INSET = 16;
-const BAR_CLEARANCE = 72;
+const BAR_CLEARANCE = `calc(${safeInset("bottom", `${SURFACE_GAP}px`)} + 60px)`;
 const FLOATING_SPAN = `calc(${floatingWidth("100vw")} + ${SURFACE_GAP * 2}px)`;
 const PINNED_SPAN = `calc(${pinnedWidth("100vw")} + ${SURFACE_GAP}px)`;
 
@@ -48,7 +48,7 @@ const CARD_STYLES = `
   display: flex; flex: none; align-items: center; gap: 8px; min-width: 0; height: var(--head-h); padding: 0 4px 0 12px;
   font-size: 12.5px; line-height: 18px;
 }
-.dt-element-code-head strong { flex: none; font-weight: 600; letter-spacing: -.005em; }
+.dt-element-code-head strong { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .dt-element-code-head .icon-btn { margin-left: auto; }
 .dt-site-step {
   display: inline-flex; flex: none; align-items: center; gap: 5px; height: 26px; margin-left: auto; padding: 0 10px 0 8px;
@@ -78,13 +78,13 @@ const CARD_STYLES = `
 .dt-element-code .dt-expand[data-edge="below"] { bottom: 10px; }
 .dt-note:has(.dt-element-code[data-expanded="true"]) { --resize: 200ms var(--rt-ease); width: 640px; }
 .dt-note .icon-btn { width: 28px; height: 28px; }
-.dt-note .dt-note-add { margin-left: 2px; background: var(--rt-primary); color: var(--rt-primary-text); }
-.dt-note .dt-note-add:disabled { background: var(--rt-bg-pressed); color: var(--rt-text-muted); opacity: .6; }
+.dt-note .dt-note-add { margin-left: 2px; background: var(--rt-tab); box-shadow: var(--rt-tab-raise); color: var(--rt-text); }
+.dt-note .dt-note-add:disabled { background: var(--rt-bg-pressed); box-shadow: none; color: var(--rt-text-muted); opacity: .6; }
 ${HOVER_CAPABLE} {
-  .dt-note .dt-note-add:not(:disabled):hover { background: color-mix(in srgb, var(--rt-primary) 88%, var(--rt-bg)); color: var(--rt-primary-text); }
+  .dt-note .dt-note-add:not(:disabled):hover { background: linear-gradient(var(--rt-bg-hover), var(--rt-bg-hover)), var(--rt-tab); color: var(--rt-text); }
   .dt-site-step:hover { background: var(--rt-bg-hover); color: var(--rt-text); }
 }
-.dt-note .dt-note-add:active:not(:disabled) { background: var(--rt-primary); }
+.dt-note .dt-note-add:active:not(:disabled) { background: linear-gradient(var(--rt-bg-pressed), var(--rt-bg-pressed)), var(--rt-tab); }
 .dt-note kbd, .dt-tray kbd, .dt-voice-hold kbd, .dt-voice-ticker kbd {
   display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; margin-right: 2px;
   border-radius: 4px; background: var(--rt-bg-hover); box-shadow: inset 0 -1px 0 var(--rt-border);
@@ -93,6 +93,8 @@ ${HOVER_CAPABLE} {
 .dt-note kbd:not(:first-child) { margin-left: 8px; }
 @media (pointer: coarse) {
   .dt-element-code { --head-h: 48px; }
+  .dt-site-step { position: relative; }
+  .dt-site-step::after { content: ""; position: absolute; inset: -9px 0; }
   .dt-note .icon-btn { width: 40px; height: 40px; }
   .dt-note-hint { display: none; }
   .dt-note-foot { justify-content: flex-end; }
@@ -101,19 +103,19 @@ ${HOVER_CAPABLE} {
 
 const TRAY_STYLES = `
 .dt-tray-dock {
-  position: fixed; left: ${SURFACE_GAP}px; right: ${SURFACE_GAP}px; bottom: ${TRAY_INSET}px; z-index: ${Z_INDEX.notes};
+  position: fixed; left: ${SURFACE_GAP}px; right: ${SURFACE_GAP}px; bottom: ${safeInset("bottom", `${TRAY_INSET}px`)}; z-index: ${Z_INDEX.notes};
   display: flex; justify-content: center; pointer-events: none;
 }
 .dt-tray-dock[data-panel="right"] { right: ${FLOATING_SPAN}; }
 .dt-tray-dock[data-panel="left"] { left: ${FLOATING_SPAN}; }
-.dt-tray-dock[data-bar-edge="bottom"][data-bar-centered="true"][data-panel="none"] { bottom: ${BAR_CLEARANCE}px; }
+.dt-tray-dock[data-bar-edge="bottom"][data-bar-centered="true"][data-panel="none"] { bottom: ${BAR_CLEARANCE}; }
 @media (min-width: ${PIN_MIN_VIEWPORT}px) {
   .dt-tray-dock[data-panel="right"][data-pinned="true"] { right: ${PINNED_SPAN}; }
   .dt-tray-dock[data-panel="left"][data-pinned="true"] { left: ${PINNED_SPAN}; }
 }
 @media not (min-width: ${PIN_MIN_VIEWPORT}px) {
   .dt-tray-dock[data-panel] { left: ${SURFACE_GAP}px; right: ${SURFACE_GAP}px; }
-  .dt-tray-dock[data-bar-edge="bottom"] { bottom: ${BAR_CLEARANCE}px; }
+  .dt-tray-dock[data-bar-edge="bottom"] { bottom: ${BAR_CLEARANCE}; }
   .dt-tray-dock[data-bar-edge="bottom"]:not([data-panel="none"]) { bottom: calc(var(${SHEET_HEIGHT_VAR}) + ${TRAY_INSET}px); }
 }
 .dt-tray {
@@ -135,7 +137,7 @@ const TRAY_STYLES = `
 .dt-tray-num { display: inline-block; color: var(--rt-text); font-weight: 600; font-variant-numeric: tabular-nums; animation: rt-tick 180ms var(--rt-ease); }
 .dt-tray-done { color: var(--rt-text); }
 .dt-tray-done svg { color: var(--rt-added); }
-.dt-tray-done strong { font-weight: 600; }
+.dt-tray-done strong { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
 .dt-tray-error { color: var(--rt-error-ink); }
 .dt-tray .dt-tray-clear { width: 32px; height: 32px; }
 ${HOVER_CAPABLE} {

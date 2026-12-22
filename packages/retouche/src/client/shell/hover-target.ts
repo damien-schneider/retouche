@@ -1,6 +1,6 @@
 import { type PointerEvent, useState } from "react";
 
-export interface HoverTargetProps {
+interface HoverTargetProps {
   onBlur: () => void;
   onFocus: () => void;
   onPointerOut: (event: PointerEvent<HTMLElement>) => void;

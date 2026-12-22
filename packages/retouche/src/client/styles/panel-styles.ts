@@ -32,14 +32,16 @@ export const PANEL_STYLES = `
 }
 .dt-tab[aria-pressed="true"] { color: var(--rt-text); }
 .dt-tab-glide { position: absolute; inset: 0; pointer-events: none; filter: var(--rt-tab-lift); }
-/* The pill grows past the well by --overhang, so it reads as resting on the track rather than sunk into it. */
+/* The pill grows past the well by --overhang, so it reads as resting on the track rather than sunk into it.
+   It moves by its edges, not a clip, so the inset highlight bends with its rounded corners. */
 .dt-tab-glide > span {
   --overhang: 2px;
-  position: absolute; inset: calc(-1 * var(--overhang)); background: var(--rt-tab); box-shadow: var(--rt-tab-edge);
-  clip-path: inset(0 calc(var(--to, 50%) - var(--well-pad)) 0 calc(var(--from, 50%) - var(--well-pad)) round var(--rt-pill));
+  position: absolute; inset-block: calc(-1 * var(--overhang));
+  left: calc(var(--from, 50%) - var(--well-pad) - var(--overhang)); right: calc(var(--to, 50%) - var(--well-pad) - var(--overhang));
+  border-radius: var(--rt-pill); background: var(--rt-tab); box-shadow: var(--rt-tab-edge);
 }
 .dt-tab-glide[data-shown="false"] { opacity: 0; }
-.dt-tab-glide[data-ready="true"] > span { transition: clip-path 260ms var(--rt-ease-spring); }
+.dt-tab-glide[data-ready="true"] > span { transition: left 260ms var(--rt-ease-spring), right 260ms var(--rt-ease-spring); }
 .dt-crumb { --indent: 28px; display: flex; grid-column: 1 / -1; align-items: center; gap: 4px; min-width: 0; height: var(--hit); pointer-events: none; }
 .dt-crumb button { pointer-events: auto; }
 .dt-crumb-trail { display: grid; align-items: center; min-width: 0; }
@@ -55,7 +57,7 @@ export const PANEL_STYLES = `
 .dt-head .dt-crumb > [data-ghost="leaving"] { opacity: 0; translate: none; transition: opacity 120ms var(--rt-ease-exit); }
 .dt-head .dt-crumb-trail > [data-ghost="leaving"] { opacity: 0; translate: 10px 0; transition: opacity 120ms var(--rt-ease-exit), translate 180ms var(--rt-ease-morph); }
 .dt-title {
-  min-width: 0; margin: 0; padding: 0 8px 0 var(--indent); overflow: hidden; font-size: 13px; font-weight: 600; letter-spacing: -.01em;
+  min-width: 0; margin: 0; padding: 0 8px 0 var(--indent); overflow: hidden; font-size: 13px; font-weight: 600;
   font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
   translate: calc(-1 * var(--indent)) 0;
   transition: translate 180ms var(--rt-ease-morph), color 160ms var(--rt-ease);
@@ -70,7 +72,10 @@ export const PANEL_STYLES = `
 .dt-lens-strip {
   display: flex; gap: 2px; margin: -4px 0 0; padding: 4px 12px 6px; list-style: none;
   overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 28px; scrollbar-width: none;
-  animation: dt-lens-edges linear both; animation-timeline: scroll(self inline);
+}
+/* Without scroll timelines the animation would run at once and rest on its end, faded at the wrong edge. */
+@supports (animation-timeline: scroll()) {
+  .dt-lens-strip { animation: dt-lens-edges linear both; animation-timeline: scroll(self inline); }
 }
 .dt-lens-strip > li { flex: none; }
 @keyframes dt-lens-edges {
@@ -89,9 +94,8 @@ export const PANEL_STYLES = `
 .dt-lens-icon svg { width: 14px; height: 14px; }
 .dt-lens b { color: var(--rt-text-faint); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .dt-lens[data-idle="true"] { opacity: .5; }
-.dt-lens[aria-pressed="true"] { background: var(--rt-primary); color: var(--rt-primary-text); opacity: 1; }
-.dt-lens[aria-pressed="true"] .dt-lens-icon { color: inherit; }
-.dt-lens[aria-pressed="true"] b { color: color-mix(in srgb, var(--rt-primary-text) 60%, transparent); }
+.dt-lens[aria-pressed="true"] { background: var(--rt-tab); box-shadow: var(--rt-tab-raise); color: var(--rt-text); opacity: 1; }
+.dt-lens[aria-pressed="true"] :is(.dt-lens-icon, b) { color: inherit; }
 
 .dt-body {
   --gap: 14px; --pad-top: 4px; --pad-bottom: 16px;
@@ -173,7 +177,7 @@ ${CASCADE_ORDER}
 .dt-row-props { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .dt-row-names { color: var(--rt-text-muted); font-size: 12px; line-height: 16px; text-align: right; text-wrap: balance; }
 .dt-row-change {
-  grid-column: 2 / -1; overflow: hidden; color: var(--rt-text-muted); font-size: 11px; letter-spacing: -.025em; line-height: 16px;
+  grid-column: 2 / -1; overflow: hidden; color: var(--rt-text-muted); font-size: 11px; line-height: 16px;
   text-overflow: ellipsis; white-space: nowrap; transition: opacity 160ms var(--rt-ease);
 }
 .dt-row-change[data-pending="true"] { opacity: 0; }
@@ -182,6 +186,8 @@ ${CASCADE_ORDER}
 .dt-row-change mark[data-change="removed"] { color: var(--rt-text-faint); }
 
 .dt-renders { display: flex; flex: none; flex-direction: column; max-height: 45%; padding: 4px 6px 6px; }
+/* Review's foot comes back with its tab, the way the dock comes with Session's. */
+.dt-renders[data-arriving] { animation: rt-fade 200ms var(--rt-ease) backwards; }
 .dt-renders-bar { display: grid; flex: none; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
 .dt-renders-start { display: flex; align-items: center; }
 .dt-renders-end { display: flex; justify-self: end; align-items: center; gap: 2px; }
@@ -254,5 +260,9 @@ ${HOVER_CAPABLE} {
 @media (pointer: coarse) {
   .dt-row { min-height: 44px; }
   .dt-lens { height: 36px; padding: 0 12px; }
+  :is(.dt-tab, .dt-renders-toggle, .dt-renders-more)::after { content: ""; position: absolute; inset: -8px 0; }
+}
+@media (forced-colors: active) {
+  .dt-row-change mark[data-change] { color: CanvasText; }
 }
 `;

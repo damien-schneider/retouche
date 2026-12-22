@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useSyncExternalStore } from "react";
 import { z } from "zod";
 
+import { presence } from "../../motion/presence";
 import { ChevronUpIcon, RendersIcon } from "../../shell/icons";
 import {
   type StoredPreference,
@@ -111,7 +112,7 @@ export function RendersFooter({
   const [isListOpen, setIsListOpen] = useStoredPreference(STORED_LIST);
   const listId = useId();
   return (
-    <footer className="dt-renders">
+    <footer className="dt-renders" ref={presence}>
       <RenderedList
         id={listId}
         isShown={areShown && isListOpen}

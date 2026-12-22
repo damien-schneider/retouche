@@ -8,7 +8,14 @@ afterEach(cleanup);
 const BACK = "Back somewhere";
 
 function crumb(back: Crumb["back"]): Crumb {
-  return { back, isError: false, stepper: null, title: "Place", tools: null };
+  return {
+    back,
+    isError: false,
+    stepper: null,
+    tab: "review",
+    title: "Place",
+    tools: null,
+  };
 }
 
 function head(back: Crumb["back"]) {

@@ -232,6 +232,27 @@ describe("a corner misfit on the page", () => {
   });
 });
 
+describe("a corner its container clips away", () => {
+  it("has no dot", async () => {
+    PLACES.set("clip", new DOMRect(40, 0, 100, 200));
+    render(
+      <div
+        data-place="clip"
+        style={{ overflowX: "hidden", overflowY: "hidden" }}
+      >
+        <CardPage config={watching} />
+      </div>
+    );
+    const panel = await waitFor(overlay);
+    fireEvent.click(openButton(panel));
+    await cornerRow(panel);
+
+    expect(
+      within(panel).queryByRole("button", { name: /Button in Card wants 2px/ })
+    ).toBeNull();
+  });
+});
+
 describe("a corner dot in a scrolling area", () => {
   it("holds its place while the area scrolls, and comes back where the area scrolled its corner to", async () => {
     render(<CardPage config={watching} />);

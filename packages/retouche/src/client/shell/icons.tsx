@@ -260,16 +260,6 @@ export function EyeIcon() {
   );
 }
 
-export function SlidersIcon() {
-  return (
-    <Svg>
-      <path d="M4.5 8h9M17.5 8h2M4.5 16h2M10.5 16h9" />
-      <circle cx="15.5" cy="8" r="2" />
-      <circle cx="8.5" cy="16" r="2" />
-    </Svg>
-  );
-}
-
 export function WaveIcon() {
   return (
     <Svg>
@@ -290,6 +280,15 @@ export function BoltIcon() {
   return (
     <Svg>
       <path d="M13.5 3 5.5 13h6l-1 8 8-10h-6l1-8Z" />
+    </Svg>
+  );
+}
+
+export function UsageIcon() {
+  return (
+    <Svg>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 12V3.5a8.5 8.5 0 0 1 7.36 12.75Z" {...SOLID} />
     </Svg>
   );
 }
@@ -322,15 +321,6 @@ export function OrbMicIcon() {
         {...SOLID}
       />
       <path d="M5.75 11.25a6.25 6.25 0 0 0 12.5 0M12 17.5v3M9.5 20.5h5" />
-    </Svg>
-  );
-}
-
-export function ShotIcon() {
-  return (
-    <Svg>
-      <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2m7 0h2A2.5 2.5 0 0 1 20 6.5v2m0 7v2a2.5 2.5 0 0 1-2.5 2.5h-2m-7 0h-2A2.5 2.5 0 0 1 4 17.5v-2" />
-      <Dot cx={12} cy={12} r={2.5} />
     </Svg>
   );
 }

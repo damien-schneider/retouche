@@ -15,7 +15,7 @@ export interface AreaCandidate {
 
 const NESTED_TIE = 0.02;
 
-export function pageBoxOf(rect: DOMRect): PageBox {
+function pageBoxOf(rect: DOMRect): PageBox {
   return {
     bottom: rect.bottom + window.scrollY,
     left: rect.left + window.scrollX,

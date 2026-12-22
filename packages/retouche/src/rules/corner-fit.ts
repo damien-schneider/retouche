@@ -43,6 +43,11 @@ export interface CornerMisfit {
 const TOLERANCE = 1;
 const HAIRLINE = 0.5;
 
+// CSS shrinks every radius of a box by one factor, so that no two share more than a side.
+function sideFit(side: number, radii: number): number {
+  return radii === 0 ? 1 : side / radii;
+}
+
 function fittedRadii({ radii, rect }: CornerBox): Record<Corner, Point> {
   const tl = radii["top-left"];
   const tr = radii["top-right"];
@@ -50,10 +55,10 @@ function fittedRadii({ radii, rect }: CornerBox): Record<Corner, Point> {
   const bl = radii["bottom-left"];
   const fit = Math.min(
     1,
-    rect.width / (tl.x + tr.x || 1),
-    rect.width / (bl.x + br.x || 1),
-    rect.height / (tl.y + bl.y || 1),
-    rect.height / (tr.y + br.y || 1)
+    sideFit(rect.width, tl.x + tr.x),
+    sideFit(rect.width, bl.x + br.x),
+    sideFit(rect.height, tl.y + bl.y),
+    sideFit(rect.height, tr.y + br.y)
   );
   const scaled = (point: Point): Point => ({
     x: point.x * fit,

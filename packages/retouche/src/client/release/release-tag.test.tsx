@@ -48,8 +48,10 @@ describe("the Retouche release in the panel", () => {
       await within(panel).findByRole("button", { name: /update to 9\.0\.0/i })
     );
 
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining(`from ${RETOUCHE_VERSION} to 9.0.0`)
-    );
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining(`from ${RETOUCHE_VERSION} to 9.0.0`)
+      );
+    });
   });
 });

@@ -68,12 +68,12 @@
   },
   "scripts": {
     "build": "tsdown",
-    "dev": "tsdown --watch --no-clean --on-success \"bun ../../scripts/restart-host.ts\"",
+    "dev": "tsdown --watch --no-clean --on-success \"bun ../../scripts/server-print.ts\"",
     "playground": "vite playground",
     "pack": "tsdown && bun pm pack --filename retouche.tgz --quiet",
     "prepublishOnly": "tsdown",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit --checkers 2 && tsc --noEmit --checkers 2 -p tsconfig.server.json"
+    "typecheck": "tsc --noEmit --checkers 2 && tsc --noEmit --checkers 2 -p tsconfig.server.json && tsc --noEmit --checkers 2 -p tsconfig.client.json"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.12.0",

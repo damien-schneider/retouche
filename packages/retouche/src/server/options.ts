@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { z } from "zod";
@@ -18,16 +18,23 @@ export interface ServerOptions {
   voice?: VoiceOptions;
 }
 
+// What an adapter knows on top of the options an app writes.
+export interface RouteOptions extends ServerOptions {
+  // The path Vite's `base` puts before every module it serves.
+  urlBase?: string;
+}
+
 export type RouteEnv = Readonly<Record<string, string | undefined>>;
 
 export interface ResolvedServerOptions {
   allowedHosts: string[];
-  editor: EditorId;
+  // null leaves the choice to the system the dev server runs on.
+  editor: EditorId | null;
   root: string;
+  urlBase: string;
   voice: ResolvedVoiceOptions;
 }
 
-const DEFAULT_EDITOR: EditorId = "vscode";
 const OWN_PREFIX = "RETOUCHE_";
 
 function isEditorId(value: string | undefined): value is EditorId {
@@ -42,10 +49,10 @@ function presentValue(value: string | undefined): string | undefined {
 function resolveEditor(
   optionEditor: string | undefined,
   envEditor: string | undefined
-): EditorId {
+): EditorId | null {
   const editor = optionEditor ?? presentValue(envEditor)?.toLowerCase();
   if (editor === undefined) {
-    return DEFAULT_EDITOR;
+    return null;
   }
   if (isEditorId(editor)) {
     return editor;
@@ -58,16 +65,22 @@ function resolveEditor(
 }
 
 const URL_SCHEME = /^[a-z][\w+.-]*:\/\//iu;
+const SUBDOMAINS_PREFIX = /^\*\./u;
 
 // Takes a hostname the way it is likely copied: with a scheme, a port or a path.
 function allowedHostname(entry: string): string {
   const host = `http://${entry.replace(URL_SCHEME, "")}`;
-  if (!URL.canParse(host)) {
+  const hostname = URL.canParse(host) ? new URL(host).hostname : null;
+  // A lone `*` or Next's `**.` would be taken, then match no page.
+  if (
+    hostname === null ||
+    hostname.replace(SUBDOMAINS_PREFIX, "").includes("*")
+  ) {
     throw new Error(
-      `Retouche cannot read "${entry}" as a hostname in allowedHosts or RETOUCHE_HOSTS.`
+      `Retouche cannot read "${entry}" as a hostname in allowedHosts or RETOUCHE_HOSTS: write app.test, .app.test or *.app.test.`
     );
   }
-  return new URL(host).hostname;
+  return hostname;
 }
 
 function resolveAllowedHosts(
@@ -110,17 +123,23 @@ function readsEnv(options: ServerOptions): (name: string) => boolean {
   return (name) => name.startsWith(OWN_PREFIX) || read.has(name);
 }
 
-export interface AppEnvFiles {
+interface AppEnvFiles {
   folders: string[];
   mode: string;
 }
 
-export interface RouteEnvs {
+interface RouteEnvs {
   env: RouteEnv;
   spawnEnv: RouteEnv;
 }
 
 const ENV_FILE_NAME = /^\s*(?:export\s+)?(?<name>[\w.-]+)(?:\s*=|:\s)/gmu;
+
+// A Python virtual environment is often a folder named `.env`, which Vite and Next.js skip too.
+function isEnvFile(path: string): boolean {
+  const stats = statSync(path, { throwIfNoEntry: false });
+  return stats !== undefined && !stats.isDirectory();
+}
 
 function envFileNames({ folders, mode }: AppEnvFiles): Set<string> {
   const files = [".env", ".env.local", `.env.${mode}`, `.env.${mode}.local`];
@@ -129,7 +148,7 @@ function envFileNames({ folders, mode }: AppEnvFiles): Set<string> {
   );
   return new Set(
     paths.flatMap((path) =>
-      existsSync(path)
+      isEnvFile(path)
         ? [...readFileSync(path, "utf-8").matchAll(ENV_FILE_NAME)].flatMap(
             (match) => match.groups?.name ?? []
           )
@@ -144,6 +163,14 @@ function withoutNames(env: RouteEnv, drop: (name: string) => boolean) {
   ) satisfies RouteEnv;
 }
 
+// Windows names it `Path`, which a copy of process.env no longer finds as `PATH`.
+function withPath(env: RouteEnv): RouteEnv {
+  const { Path: path, ...rest } = env;
+  return path === undefined || rest.PATH !== undefined
+    ? env
+    : { ...rest, PATH: path };
+}
+
 export function appEnvs(
   loaded: RouteEnv,
   files: AppEnvFiles,
@@ -152,7 +179,7 @@ export function appEnvs(
   const isRead = readsEnv(options);
   const fromFiles = envFileNames(files);
   const env = withoutNames(
-    loaded,
+    withPath(loaded),
     (name) => fromFiles.has(name) && !isRead(name)
   );
   const spawnEnv = withoutNames(
@@ -168,13 +195,14 @@ export function appEnvFolders(options: ServerOptions): string[] {
 }
 
 export function resolveServerOptions(
-  options: ServerOptions,
+  options: RouteOptions,
   env: RouteEnv
 ): ResolvedServerOptions {
   return {
     allowedHosts: resolveAllowedHosts(options.allowedHosts, env.RETOUCHE_HOSTS),
     editor: resolveEditor(options.editor, env.RETOUCHE_EDITOR),
     root: resolve(presentValue(options.root) ?? process.cwd()),
+    urlBase: options.urlBase ?? "/",
     voice: resolveVoice(options.voice),
   };
 }

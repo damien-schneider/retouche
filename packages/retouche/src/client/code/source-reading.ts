@@ -1,6 +1,7 @@
 import type { ParsedLine } from "sugar-high/core";
 
-import type { LineRange, SourceFile } from "../../protocol";
+import type { LineRange } from "../../protocol";
+import type { CodeFile } from "./mapped/mapped-source";
 import { syntaxLines } from "./syntax/syntax-lines";
 
 export interface CodeMarks {
@@ -22,7 +23,7 @@ export type Edge = "above" | "below";
 
 export type Revealed = Record<Edge, boolean>;
 
-export interface ExcerptSize {
+interface ExcerptSize {
   context: number;
   lines: number;
 }
@@ -36,7 +37,7 @@ export const WHOLE_FILE: ExcerptSize = {
 
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 
-function markedRange(file: SourceFile): LineRange | null {
+function markedRange(file: CodeFile): LineRange | null {
   if (file.elementLines) {
     return file.elementLines;
   }
@@ -49,7 +50,7 @@ function tokenPattern(tokens: string[]): RegExp | null {
   }
   const alternatives = tokens
     .toSorted((a, b) => b.length - a.length)
-    .map((token) => token.replaceAll(REGEX_SPECIALS, "\\$&"));
+    .map((token) => token.replaceAll(REGEX_SPECIALS, String.raw`\$&`));
   return new RegExp(
     String.raw`(?<=^|[\s"'\x60{(])(${alternatives.join("|")})(?=$|[\s"'\x60}):=])`,
     "g"
@@ -85,7 +86,7 @@ function excerptOf(
 }
 
 export function readSource(
-  file: SourceFile,
+  file: CodeFile,
   marks: CodeMarks,
   size: ExcerptSize = EXCERPT
 ): SourceReading {

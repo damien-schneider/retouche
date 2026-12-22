@@ -2,7 +2,7 @@ const STATEMENT_START = /^[^\s)\]}]/;
 const REGEX_SYNTAX = /[$()*+.?[\\\]^{|}]/g;
 const ANY_OPENING = /(?<![\w$.])<[A-Za-z_$][\w$.]*(?![\w$.:-])/;
 
-export interface WrittenTag {
+interface WrittenTag {
   column: number;
   line: number;
 }

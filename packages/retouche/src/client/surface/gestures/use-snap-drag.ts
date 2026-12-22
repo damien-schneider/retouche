@@ -149,7 +149,11 @@ function land(
     glideTo(surface, dock, placement);
   };
   const { roomSide } = dock;
-  if (roomSide !== null && placement.side && placement.side !== roomSide) {
+  if (
+    roomSide !== null &&
+    placement.side !== undefined &&
+    placement.side !== roomSide
+  ) {
     slidePage(glide);
     return;
   }
@@ -189,7 +193,7 @@ function keyedPlacement(
   return leavesCorner ? { isCentered: true } : { isCentered: false, side };
 }
 
-export interface SnapDrag {
+interface SnapDrag {
   gripProps: GripProps;
   surfaceRef: RefObject<HTMLDivElement | null>;
 }

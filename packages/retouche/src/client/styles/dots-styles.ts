@@ -84,8 +84,8 @@ ${PINGED} { display: block; opacity: 0; scale: 2.2; transition: opacity 260ms va
 }
 .dt-dot-chip::before, .dt-dot-chip span { opacity: 0; translate: -6px 0; transition: opacity 80ms var(--rt-ease), translate 160ms var(--rt-ease); }
 .dt-dot[data-side="left"] .dt-dot-chip::before, .dt-dot[data-side="left"] .dt-dot-chip span { translate: 6px 0; }
-.dt-dot-chip::before { content: attr(data-component); flex: none; font-weight: 600; letter-spacing: -.005em; }
-.dt-dot-chip span { min-width: 0; overflow: hidden; color: var(--rt-tooltip-muted); font-size: 11px; font-weight: 400; letter-spacing: -.025em; line-height: 26px; text-overflow: ellipsis; }
+.dt-dot-chip::before { content: attr(data-component); flex: none; font-weight: 600; }
+.dt-dot-chip span { min-width: 0; overflow: hidden; color: var(--rt-tooltip-muted); font-size: 11px; font-weight: 400; line-height: 26px; text-overflow: ellipsis; }
 .dt-dot[data-same-site="true"] .dt-dot-arrow, .dt-dot[data-hovered="true"] .dt-dot-arrow, .dt-dot[data-hovered="true"] .dt-dot-pin { scale: 1.1; }
 ${chipUnfurled(":focus-visible")}
 ${HOVER_CAPABLE} {${chipUnfurled(":hover")}
@@ -152,4 +152,8 @@ ${HOVER_CAPABLE} {${chipUnfurled(":hover")}
 }
 .dt-flash-label:empty { display: none; }
 .dt-flash[data-label="inside"] .dt-flash-label { left: ${FLASH_LABEL.gap - HALO}px; max-width: min(${FLASH_LABEL.maxWidth + 2 * HALO}px, calc(100% - ${2 * FLASH_LABEL.gap}px)); }
+/* These rings are shadows, which forced colors would drop. */
+@media (forced-colors: active) {
+  .dt-outline-ring, .dt-flash { forced-color-adjust: none; }
+}
 `;

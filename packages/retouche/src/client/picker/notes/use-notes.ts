@@ -49,13 +49,13 @@ function committed(
   options: { draft: string; instances: OverrideInstance[] }
 ): Note[] {
   const text = options.draft.trim();
-  if (card.noteId !== null) {
-    return text
-      ? list.map((note) => (note.id === card.noteId ? { ...note, text } : note))
-      : list.filter(({ id }) => id !== card.noteId);
-  }
-  if (!text) {
+  if (text === "") {
     return list;
+  }
+  if (card.noteId !== null) {
+    return list.map((note) =>
+      note.id === card.noteId ? { ...note, text } : note
+    );
   }
   const { element } = card;
   const context = contextOf(element, options.instances);
@@ -66,9 +66,11 @@ function useUndoableList() {
   const [list, setList] = useState<Note[]>([]);
   const [removed, setRemoved] = useState<Note[] | null>(null);
   return {
-    drop: (isKept: (note: Note) => boolean) => {
+    drop: (isKept: (note: Note) => boolean): Note[] => {
+      const kept = list.filter(isKept);
       setRemoved(list.filter((note) => !isKept(note)));
-      setList(list.filter(isKept));
+      setList(kept);
+      return kept;
     },
     forgetRemoved: () => {
       setRemoved(null);
@@ -92,10 +94,13 @@ export function useNotes(
   const [card, setCard] = useState<OpenCard | null>(null);
   const [draft, setDraft] = useState("");
   const commit = () => {
-    const next = card ? committed(list, card, { draft, instances }) : list;
-    setList(next);
     setCard(null);
     setDraft("");
+    if (card !== null && card.noteId !== null && draft.trim() === "") {
+      return drop(({ id }) => id !== card.noteId);
+    }
+    const next = card ? committed(list, card, { draft, instances }) : list;
+    setList(next);
     return next;
   };
 
@@ -115,7 +120,7 @@ export function useNotes(
     draft,
     list,
     open: (target) => {
-      const kept = draft.trim() ? commit() : list;
+      const kept = draft.trim() === "" ? list : commit();
       locate(target.element, components);
       setCard({ ...target, opening: takeOpening() });
       setDraft(kept.find(({ id }) => id === target.noteId)?.text ?? "");

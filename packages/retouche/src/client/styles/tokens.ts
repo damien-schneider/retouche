@@ -15,18 +15,35 @@ export const HOVER_CAPABLE = "@media (hover: hover) and (pointer: fine)";
 
 export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
+// The page may draw under a phone's notch or home indicator (`viewport-fit=cover`); our controls may not.
+export function safeInset(
+  edge: "bottom" | "left" | "right" | "top",
+  gap: string
+): string {
+  return `max(${gap}, env(safe-area-inset-${edge}, 0px))`;
+}
+
 export const TOKEN_STYLES = `
 ${themeTokens(".dt")}
+/* A page rule such as "body > div" or "*" outranks :host unless it is important. "all" leaves direction out, and
+   the host leaves the flow so a grid, flex or gap on the page's body never makes room for it. */
 :host {
-  all: initial;
-  pointer-events: auto;
+  all: initial !important;
+  direction: ltr !important;
+  pointer-events: auto !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
   --hit: 30px;
   --hairline: 1px;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 *, *::before, *::after { box-sizing: border-box; }
-.dt { font-family: var(--rt-font); font-size: 13px; line-height: 20px; letter-spacing: -.003em; color: var(--rt-text); }
+.dt {
+  font-family: var(--rt-font); font-size: 13px; line-height: 20px; color: var(--rt-text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+/* Set on every element, not inherited: an em resolves against the element's own size, so each size keeps the same tight tracking. */
+:where(.dt, .dt *) { letter-spacing: -.02em; }
 .dt-popups { position: fixed; top: 0; left: 0; z-index: ${Z_INDEX.popups}; }
 .dt-tip {
   --rise: -2px;
@@ -38,6 +55,7 @@ ${themeTokens(".dt")}
 .dt-tip[data-ending-style] { transition-duration: 90ms; transition-timing-function: var(--rt-ease-exit); }
 .dt-info-button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--rt-text-faint); transition: color 120ms var(--rt-ease); }
 .dt-info-button svg { width: 15px; height: 15px; }
+.dt-info-text { display: inline-flex; min-width: 0; max-width: 100%; border-radius: 4px; text-align: start; transition: color 120ms var(--rt-ease); }
 .dt-info-tip { max-width: 248px; padding: 7px 10px; border-radius: var(--rt-radius-row); font-weight: 400; line-height: 16px; text-align: start; }
 .dt-info-tip code { background: rgb(255 255 255 / 14%); color: inherit; overflow-wrap: anywhere; }
 .dt-popover {
@@ -50,13 +68,13 @@ ${themeTokens(".dt")}
 .dt-popover[data-side="top"] { --rise: 4px; }
 .dt-popover:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: .98; translate: 0 var(--rise); }
 .dt-popover[data-ending-style] { transition-duration: 120ms; transition-timing-function: var(--rt-ease-exit); }
-button { margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; touch-action: manipulation; }
+button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; touch-action: manipulation; }
 :is(button, summary) { cursor: pointer; }
 button:disabled { opacity: .35; cursor: not-allowed; }
 :where(button) > * { transition: scale 120ms var(--rt-ease); }
 :where(button:active:not(:disabled)) > * { scale: .96; }
 svg { flex-shrink: 0; }
-:focus-visible { outline: 2px solid var(--rt-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--rt-accent-ink); outline-offset: 2px; }
 h2:focus-visible { outline: none; }
 /* Retouche never sets type in a monospace font: code, keys and blocks read in the panel's own type. */
 :where(code, kbd, pre, samp) { font: inherit; }
@@ -102,6 +120,15 @@ ${HOVER_CAPABLE} {
 @keyframes rt-swap { from { opacity: 0; scale: .5; filter: blur(3px); } }
 @media (pointer: coarse) {
   :host { --hit: 44px; }
+  .dt-info-button { position: relative; }
+  .dt-info-button::after { content: ""; position: absolute; inset: -11px; }
+}
+/* Forced colors drop shadows and tints, which is all that draws these edges and pressed states. */
+@media (forced-colors: active) {
+  .glass, .dt-tip, .dt-popover { outline: 1px solid CanvasText; }
+  :is(.icon-btn, .dt-btn, .dt-tab, .dt-lens, .dt-renders-toggle)[aria-pressed="true"] {
+    forced-color-adjust: none; background: SelectedItem !important; color: SelectedItemText !important;
+  }
 }
 @media (min-resolution: 2dppx) {
   :host { --hairline: .5px; }
@@ -116,8 +143,8 @@ export const REDUCED_MOTION_STYLES = `
   :is(.dt-body, .dt-rendered) { animation: dt-edge-top linear both, dt-edge-bottom linear both !important; animation-timeline: scroll(self), scroll(self) !important; animation-range: 0 var(--edge), calc(100% - var(--edge)) 100% !important; }
   .dt-body::before { animation: dt-edge-in linear both !important; animation-timeline: scroll(nearest) !important; animation-range: 0 var(--edge) !important; }
   .dt-body::after { animation: dt-edge-out linear both !important; animation-timeline: scroll(nearest) !important; animation-range: calc(100% - var(--edge)) 100% !important; }
-  .dt-lens-strip { animation: dt-lens-edges linear both !important; animation-timeline: scroll(self inline) !important; }
   @supports (animation-timeline: scroll()) {
+    .dt-lens-strip { animation: dt-lens-edges linear both !important; animation-timeline: scroll(self inline) !important; }
     .dt-expand-reach:not(:hover, :focus-within) { animation: dt-reach-start linear both !important; animation-timeline: --dt-code !important; animation-range: 0 16px !important; }
     [data-edge="below"] > .dt-expand-reach:not(:hover, :focus-within) { animation-name: dt-reach-end !important; animation-range: calc(100% - 16px) 100% !important; }
   }

@@ -78,14 +78,14 @@ export const propValueLabelSchema = z.union([
   z.unknown().transform(() => "{…}"),
 ]);
 
-export interface StyleWalk {
+interface StyleWalk {
   groupsOf: GroupsOfKey;
   inline: boolean;
   prop: string;
   scope: readonly string[];
 }
 
-export interface StylePlace {
+interface StylePlace {
   ancestors: readonly unknown[];
   within: StylePath;
 }

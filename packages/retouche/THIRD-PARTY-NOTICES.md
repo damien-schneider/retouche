@@ -4,11 +4,19 @@
 
 | Package | Version | Copyright | Source |
 | --- | --- | --- | --- |
+| `@base-ui/react` | 1.9.0 | Copyright (c) 2019 Material-UI SAS | https://github.com/mui/base-ui |
+| `@base-ui/utils` | 0.5.0 | Copyright (c) 2019 Material-UI SAS | https://github.com/mui/base-ui |
+| `@floating-ui/core` | 1.8.0 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
+| `@floating-ui/dom` | 1.8.0 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
+| `@floating-ui/react-dom` | 2.1.9 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
+| `@floating-ui/utils` | 0.2.12 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
+| `@lobehub/icons-static-svg` | 1.102.0 | Copyright (c) 2023 LobeHub | https://github.com/lobehub/lobe-icons |
 | `@zumer/snapdom` | 3.8.3 | Copyright (c) 2025 ZumerLab | https://github.com/zumerlab/snapdom |
 | `bippy` | 0.7.3 | Copyright 2024-present Aiden Bai | https://github.com/aidenybai/bippy |
 | `sugar-high` | 2.7.0 | Copyright (c) Jiachi Liu (huozhi) | https://github.com/huozhi/sugar-high |
+| `use-sync-external-store` | 1.7.0 | Copyright (c) Meta Platforms, Inc. and affiliates. | https://github.com/facebook/react |
 
-`sugar-high` ships no license file; its `package.json` declares MIT.
+Only the logo paths of `@lobehub/icons-static-svg` are copied. `sugar-high` ships no license file; its `package.json` declares MIT.
 
 ## MIT License
 

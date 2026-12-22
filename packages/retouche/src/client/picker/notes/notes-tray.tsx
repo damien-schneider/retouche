@@ -1,13 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 
 import { presence } from "../../motion/presence";
 import { claimLostFocus } from "../../shell/focused-element";
 import { CheckIcon, CopyIcon, TrashIcon } from "../../shell/icons";
+import { useUndoWindow } from "../../shell/undo/use-undo-window";
 import { isApplePlatform } from "../aim/keyboard";
 import type { Picker } from "../use-picker";
 import type { Notes } from "./use-notes";
-
-const UNDO_MS = 6000;
 
 function AimHint() {
   return (
@@ -58,31 +58,6 @@ function TrayStatus({ picker }: { picker: Picker }) {
   return <AimHint />;
 }
 
-// The undo stays while the pointer is on the tray, so reaching for it never loses it.
-function useUndoWindow(notes: Notes) {
-  const [isHovered, setIsHovered] = useState(false);
-  const forget = useEffectEvent(() => {
-    notes.forgetRemoved();
-  });
-  useEffect(() => {
-    if (notes.removed === null || isHovered) {
-      return;
-    }
-    const timer = window.setTimeout(forget, UNDO_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [notes.removed, isHovered]);
-  return {
-    onPointerEnter: () => {
-      setIsHovered(true);
-    },
-    onPointerLeave: () => {
-      setIsHovered(false);
-    },
-  };
-}
-
 function UndoButton({ notes }: { notes: Notes }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -91,13 +66,15 @@ function UndoButton({ notes }: { notes: Notes }) {
     claimLostFocus(buttonRef.current);
   }, []);
 
+  // Undo leaves with its press: the tray's next button takes the focus it held.
+  const undo = ({ currentTarget }: MouseEvent<HTMLElement>) => {
+    const tray = currentTarget.parentElement;
+    flushSync(notes.restore);
+    claimLostFocus(tray?.querySelector("button"));
+  };
+
   return (
-    <button
-      className="dt-copy"
-      onClick={notes.restore}
-      ref={buttonRef}
-      type="button"
-    >
+    <button className="dt-copy" onClick={undo} ref={buttonRef} type="button">
       <span>Undo</span>
     </button>
   );
@@ -143,7 +120,10 @@ function TraySection({
   hasActions: boolean;
   picker: Picker;
 }) {
-  const undoWindow = useUndoWindow(picker.notes);
+  const undoWindow = useUndoWindow(
+    picker.notes.removed,
+    picker.notes.forgetRemoved
+  );
   return (
     <section
       aria-label="Notes"

@@ -18,11 +18,13 @@ const MAX_CLONE_DEPTH = 3;
 const FIBER_KEY_PREFIXES = ["__reactFiber$", "__reactInternalInstance$"];
 const CONTAINER_KEY_PREFIXES = ["__reactContainer$"];
 const HOST_PORTAL_TAG = 4;
+const MEMO_COMPONENT_TAG = 14;
 
 export const COMPOSITE_TAGS: ReadonlySet<number> = new Set([0, 1, 11, 15]);
 
 export interface ComponentInfo extends ServerComponentInfo {
   props?: unknown;
+  stack?: unknown;
 }
 
 export type ReactOwner = Fiber | ComponentInfo;
@@ -69,9 +71,26 @@ export function typeName(type: ComponentType, depth = 0): string | null {
   return isString(type.name) && type.name !== "" ? type.name : null;
 }
 
+// Around a forwardRef, a class or a custom compare, memo gets a fiber of its own: that one holds the written element, the component's own says memo created it.
+export function writtenFiber(fiber: Fiber): Fiber {
+  let written = fiber;
+  while (written.return?.tag === MEMO_COMPONENT_TAG) {
+    written = written.return;
+  }
+  return written;
+}
+
+export function debugOwnerOf(creation: ReactOwner): ReactOwner | null {
+  return (
+    (isFiber(creation) ? writtenFiber(creation)._debugOwner : creation.owner) ??
+    null
+  );
+}
+
 export function componentName(fiber: Fiber): string | null {
-  const elementType: unknown = fiber.elementType;
-  const type: unknown = fiber.type;
+  const written = writtenFiber(fiber);
+  const elementType: unknown = written.elementType;
+  const type: unknown = written.type;
   const declared = isComponentType(elementType) ? typeName(elementType) : null;
   return declared ?? (isComponentType(type) ? typeName(type) : null);
 }
@@ -255,9 +274,10 @@ function passedOriginal(
 
 // cloneElement with a ref makes the cloning library the owner; the styling is written by whoever wrote the element.
 export function creatorOf(fiber: Fiber): ReactOwner | null {
-  let creator: ReactOwner | null = fiber._debugOwner ?? null;
+  const written = writtenFiber(fiber);
+  let creator = debugOwnerOf(written);
   for (let depth = 0; isFiber(creator) && depth < MAX_CLONE_DEPTH; depth++) {
-    const original = passedOriginal(creator, fiber);
+    const original = passedOriginal(creator, written);
     if (!original) {
       return creator;
     }
@@ -266,7 +286,7 @@ export function creatorOf(fiber: Fiber): ReactOwner | null {
   return creator;
 }
 
-export interface WrittenPlace {
+interface WrittenPlace {
   path: string;
   writer: Fiber;
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 
-import type { EditorId, SourceFile } from "../../protocol";
-import type { SourceRequest } from "../route/dev-route";
+import type { EditorId } from "../../protocol";
+import { DevRouteError, type SourceRequest } from "../route/dev-route";
+import { PairingBlockedError } from "../route/pairing-blocked-error";
 import { EditorIcon } from "../shell/icons";
 import { editorUrl } from "./editor-url";
-import { readSourceFile } from "./mapped/mapped-source";
+import { type CodeFile, readSourceFile } from "./mapped/mapped-source";
 import { SourcePath } from "./source-path";
 import { type CodeMarks, readSource } from "./source-reading";
 import { SourceView } from "./source-view";
@@ -12,7 +13,7 @@ import { SourceView } from "./source-view";
 type SourceState =
   | { kind: "failed"; message: string }
   | { kind: "loading" }
-  | { file: SourceFile; fileName: string; kind: "ready" };
+  | { file: CodeFile; fileName: string; kind: "ready" };
 
 interface LoadedSource {
   request: SourceRequest;
@@ -20,15 +21,20 @@ interface LoadedSource {
 }
 
 const LOADING: SourceState = { kind: "loading" };
+const UNANSWERED =
+  "The dev server didn’t answer. Check that it is running, then come back to this page.";
 
 async function readSourceState(request: SourceRequest): Promise<SourceState> {
   try {
     const file = await readSourceFile(request);
     return { file, fileName: request.fileName, kind: "ready" };
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not read the file.";
-    return { kind: "failed", message };
+    const isExplained =
+      error instanceof DevRouteError || error instanceof PairingBlockedError;
+    return {
+      kind: "failed",
+      message: isExplained ? error.message : UNANSWERED,
+    };
   }
 }
 
@@ -36,15 +42,25 @@ export function useSourceFile(request: SourceRequest): SourceState {
   const [loaded, setLoaded] = useState<LoadedSource | null>(null);
   useEffect(() => {
     let isCurrent = true;
+    let hasFailed = false;
     const load = async () => {
+      hasFailed = false;
       const state = await readSourceState(request);
       if (isCurrent) {
+        hasFailed = state.kind === "failed";
         setLoaded({ request, state });
       }
     };
+    const onFocus = () => {
+      if (hasFailed) {
+        void load();
+      }
+    };
     void load();
+    window.addEventListener("focus", onFocus);
     return () => {
       isCurrent = false;
+      window.removeEventListener("focus", onFocus);
     };
   }, [request]);
   if (loaded?.request === request) {
@@ -58,7 +74,7 @@ export function useSourceFile(request: SourceRequest): SourceState {
 
 export const EDITOR_NAME = "Open in editor";
 
-export function EditorLink({ href, title }: { href: string; title: string }) {
+function EditorLink({ href, title }: { href: string; title: string }) {
   return (
     <a aria-label={EDITOR_NAME} className="icon-btn" href={href} title={title}>
       <EditorIcon />
@@ -71,13 +87,17 @@ export function CodeHead({
   file,
 }: {
   editor: EditorId | null;
-  file: SourceFile;
+  file: CodeFile;
 }) {
+  const { absolutePath, column, line, path } = file;
   return (
     <div className="dt-code-head">
-      <SourcePath line={file.line} path={file.path} />
-      {editor && (
-        <EditorLink href={editorUrl(editor, file)} title={EDITOR_NAME} />
+      <SourcePath line={line} path={path} />
+      {editor !== null && absolutePath !== null && (
+        <EditorLink
+          href={editorUrl(editor, { absolutePath, column, line })}
+          title={EDITOR_NAME}
+        />
       )}
     </div>
   );

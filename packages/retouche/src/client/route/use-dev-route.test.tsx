@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -251,6 +253,38 @@ describe("checking the dev route again", () => {
   });
 });
 
+describe("a list of agents sent before every agent answered", () => {
+  it("is asked again until it is whole, without leaving the page", async () => {
+    let requests = 0;
+    serverAnswers(() => {
+      requests++;
+      const isListing = requests === 1;
+      return Response.json({
+        agents: isListing
+          ? []
+          : [{ id: "omp", kind: "acp", name: "Oh My Pi", state: "unchecked" }],
+        editor: "vscode",
+        isListing,
+        marker: STATUS_MARKER,
+        transcribers: [],
+        version: RETOUCHE_VERSION,
+      });
+    });
+    const { result } = renderHook(() => useDevRoute(true));
+
+    await waitFor(
+      () => {
+        expect(result.current[0]).toMatchObject({
+          status: { agents: [{ id: "omp" }] },
+        });
+      },
+      { timeout: 4000 }
+    );
+
+    expect(requests).toBe(2);
+  });
+});
+
 describe("a check that fails once the route was found", () => {
   it("keeps the route, so code already shown is not replaced by setup steps", async () => {
     let isFailing = false;
@@ -276,5 +310,45 @@ describe("a check that fails once the route was found", () => {
     });
 
     expect(result.current[0].kind).toBe("ready");
+  });
+});
+
+function statusOf(editor: string): Response {
+  return Response.json({
+    agents: [],
+    editor,
+    marker: STATUS_MARKER,
+    transcribers: [],
+    version: RETOUCHE_VERSION,
+  });
+}
+
+describe("two checks at once", () => {
+  it("keeps the latest answer when an older check answers after it", async () => {
+    const slow = Promise.withResolvers<null>();
+    const requests: string[] = [];
+    network.use(
+      http.all("*", async () => {
+        requests.push("status");
+        if (requests.length > 1) {
+          return statusOf("cursor");
+        }
+        await slow.promise;
+        return statusOf("vscode");
+      })
+    );
+    const { result } = renderHook(() => useDevRoute(false));
+    await waitFor(() => {
+      expect(requests).toHaveLength(1);
+    });
+    await act(async () => {
+      await result.current[1]();
+    });
+    slow.resolve(null);
+    await act(async () => {
+      await delay(20);
+    });
+
+    expect(result.current[0]).toMatchObject({ status: { editor: "cursor" } });
   });
 });

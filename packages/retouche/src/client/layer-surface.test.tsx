@@ -160,6 +160,18 @@ describe("letting go when the browser takes the pointer away mid-drag", () => {
     Element.prototype.setPointerCapture = () => {};
   });
 
+  it("keeps the chosen width when the seam is pressed without a drag", async () => {
+    const dock = { edge: "top", isPinned: true, side: "left", width: 700 };
+    localStorage.setItem("retouche-dock", JSON.stringify(dock));
+    render(<Page />);
+    const handle = control(await openPanel(), /resize/i);
+
+    fireEvent.pointerDown(handle, { button: 0, clientX: 300, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 300, pointerId: 1 });
+
+    expect(panelWidth()).toBe("700px");
+  });
+
   it("drops the bar instead of leaving it stuck to the pointer", async () => {
     render(<Page />);
     const layer = await waitFor(overlay);

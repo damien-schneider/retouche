@@ -26,6 +26,8 @@ const KEY_DIRECTIONS = new Map([
 const RESIZE_KEYS = [...KEY_DIRECTIONS.keys()].join(" ");
 
 interface ResizeDrag {
+  /** Null until the pointer moves: a press alone keeps the stored width, which a narrow window can show smaller. */
+  dragged: number | null;
   pointerX: number;
   width: number;
 }
@@ -34,7 +36,13 @@ function startResize(surface: HTMLElement, event: PointerEvent): ResizeDrag {
   event.currentTarget.setPointerCapture(event.pointerId);
   surface.dataset.resizing = "true";
   const { width } = surface.getBoundingClientRect();
-  return { pointerX: event.clientX, width };
+  return { dragged: null, pointerX: event.clientX, width };
+}
+
+function draggedWidth(drag: ResizeDrag, travel: number): number | null {
+  return travel === 0 && drag.dragged === null
+    ? null
+    : clampPanelWidth(drag.width + travel);
 }
 
 export function usePanelResize(options: {
@@ -43,15 +51,18 @@ export function usePanelResize(options: {
 }): ResizeProps {
   const { dock, surfaceRef } = options;
   const drag = useRef<ResizeDrag | null>(null);
-  const latest = useRef(dock.width);
   const outward = dock.side === "right" ? -1 : 1;
 
   const release = () => {
     const surface = surfaceRef.current;
-    if (surface && drag.current) {
-      drag.current = null;
-      delete surface.dataset.resizing;
-      dock.resizeTo(latest.current);
+    const released = drag.current;
+    drag.current = null;
+    if (!(surface && released)) {
+      return;
+    }
+    delete surface.dataset.resizing;
+    if (released.dragged !== null) {
+      dock.resizeTo(released.dragged);
     }
   };
 
@@ -72,7 +83,6 @@ export function usePanelResize(options: {
       const surface = surfaceRef.current;
       if (surface && event.button === 0) {
         drag.current = startResize(surface, event);
-        latest.current = drag.current.width;
       }
     },
     onPointerMove: (event) => {
@@ -80,8 +90,8 @@ export function usePanelResize(options: {
         return;
       }
       const travel = (event.clientX - drag.current.pointerX) * outward;
-      latest.current = clampPanelWidth(drag.current.width + travel);
-      dock.previewWidth(latest.current);
+      drag.current.dragged = draggedWidth(drag.current, travel);
+      dock.previewWidth(drag.current.dragged ?? dock.width);
     },
     onPointerUp: release,
   };

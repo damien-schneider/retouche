@@ -17,6 +17,7 @@ import {
   type ComponentType,
   containerRootFiber,
   creatorOf,
+  debugOwnerOf,
   firstHostNode,
   isComponentType,
   isOwnPortal,
@@ -25,6 +26,7 @@ import {
   type ReactOwner,
   writtenPlace,
 } from "./react-fiber";
+import { watchedComponent } from "./watched-component";
 
 export type InstanceOrigin =
   | { fiber: Fiber; kind: "client" }
@@ -70,17 +72,21 @@ function typeRevision(fiber: Fiber): number {
 
 // Fast Refresh swaps fiber.type in place: a new type means the component or its call site was edited.
 function hotRevision(fiber: Fiber): string {
-  const owner = fiber._debugOwner;
+  const owner = debugOwnerOf(fiber);
   const ownerRevision = isFiber(owner) ? typeRevision(owner) : 0;
   return `${typeRevision(fiber)}.${ownerRevision}`;
 }
 
+function isWatched(
+  owner: ReactOwner | null | undefined,
+  { components }: ScanContext
+): boolean {
+  return watchedComponent(ownerName(owner), components) !== null;
+}
+
 function clientInstance(fiber: Fiber, context: ScanContext): Scanned | null {
-  const component = componentName(fiber);
-  if (component === null || !context.components.includes(component)) {
-    return null;
-  }
-  if (context.components.includes(ownerName(creatorOf(fiber)) ?? "")) {
+  const component = watchedComponent(componentName(fiber), context.components);
+  if (component === null || isWatched(creatorOf(fiber), context)) {
     return null;
   }
   const overrides = findOverrides(
@@ -110,13 +116,10 @@ function serverInstance(
   if (!info || isFiber(info) || !(hostFiber.stateNode instanceof Element)) {
     return null;
   }
-  const component = info.name ?? "";
-  const isComposition = context.components.includes(
-    ownerName(info.owner) ?? ""
-  );
+  const component = watchedComponent(ownerName(info), context.components);
   if (
-    !context.components.includes(component) ||
-    isComposition ||
+    component === null ||
+    isWatched(info.owner, context) ||
     !isProps(info.props)
   ) {
     return null;

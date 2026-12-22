@@ -8,6 +8,7 @@ export type { ServerOptions } from "../options";
 export interface BunServer {
   readonly development: boolean;
   readonly requestIP: (request: Request) => { address: string } | null;
+  readonly timeout: (request: Request, seconds: number) => void;
 }
 
 export type BunRouteHandler = (
@@ -25,6 +26,8 @@ export function retoucheRoutes(
     if (!server.development) {
       return new Response(null, { status: 404 });
     }
+    // Bun cuts a connection silent for 10 seconds, and an agent often takes longer to answer.
+    server.timeout(request, 0);
     return (
       rejectOtherMachine(
         server.requestIP(request)?.address,

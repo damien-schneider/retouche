@@ -8,7 +8,7 @@ export const PICKER_STYLES = `
   background: color-mix(in srgb, var(--rt-accent) 8%, transparent); box-shadow: inset 0 0 0 1px var(--rt-accent);
 }
 .dt-pick-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--rt-accent) 12%, transparent); color: var(--rt-accent-ink); }
-.dt-outline[data-tone="note"] { --tone: var(--rt-primary); }
+.dt-outline[data-tone="note"] { --tone: var(--rt-text); }
 .dt-outline[data-kind="pick"] { --offset: 2px; transition-duration: 120ms; }
 .dt-outline[data-kind="pick"][data-glide="true"][data-shown="true"] {
   transition-property: opacity, translate, width, height;
@@ -30,13 +30,13 @@ export const PICKER_STYLES = `
 .dt-outline-label {
   position: absolute; bottom: calc(100% + var(--offset) + 6px); left: calc(-1 * var(--offset)); translate: var(--label-x, 0) 0;
   max-width: 260px; padding: 3px 7px;
-  border-radius: var(--rt-radius-tiny); background: var(--tone); box-shadow: var(--rt-shadow-popover); color: #fff;
-  font-size: 11.5px; font-weight: 600; letter-spacing: -.005em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-radius: var(--rt-radius-tiny); background: var(--rt-accent-solid); box-shadow: var(--rt-shadow-popover); color: var(--rt-accent-text);
+  font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dt-outline[data-label="below"] .dt-outline-label { top: calc(100% + var(--offset) + 6px); bottom: auto; }
 .dt-outline[data-label="inside"] .dt-outline-label { top: calc(var(--offset) + 4px); bottom: auto; left: 4px; }
 .dt-outline[data-label-align="end"] .dt-outline-label { left: auto; right: calc(-1 * var(--offset)); translate: none; }
-.dt-outline-tag { margin-left: 6px; font-size: 10.5px; font-weight: 500; letter-spacing: -.025em; opacity: .72; }
+.dt-outline-tag { margin-left: 6px; font-size: 10.5px; font-weight: 500; opacity: .72; }
 
 .dt-notes-page, .dt-card-page { position: absolute; top: 0; left: 0; width: 0; height: 0; contain: layout; }
 .dt-notes-page { z-index: ${Z_INDEX.notes}; }
@@ -50,13 +50,13 @@ export const PICKER_STYLES = `
 .dt-marker-pin {
   position: absolute; right: 0; bottom: 0; display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; border-radius: 11px 11px 3px 11px;
-  background: var(--rt-primary); color: var(--rt-primary-text);
+  background: var(--rt-text); color: var(--rt-bg);
   box-shadow: 0 0 0 1.5px var(--rt-bg), var(--rt-shadow-popover);
   font-size: 11.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums;
   transform-origin: right bottom; transition: scale 120ms var(--rt-ease), box-shadow 120ms var(--rt-ease);
 }
 .dt-marker[data-wide="true"] .dt-marker-pin { width: 29px; }
-.dt-marker-pin[aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--rt-bg), 0 0 0 3.5px var(--rt-primary), var(--rt-shadow-popover); }
+.dt-marker-pin[aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--rt-bg), 0 0 0 3.5px var(--rt-text), var(--rt-shadow-popover); }
 .dt-marker-pin:focus-visible { outline-offset: 3px; }
 .dt-marker-note {
   max-width: 240px; padding: 4px 8px; border-radius: var(--rt-radius-tiny); line-height: 1.4;
@@ -68,5 +68,8 @@ ${HOVER_CAPABLE} {
 }
 @media (pointer: coarse) {
   .dt-marker-pin::after { content: ""; position: absolute; inset: -11px; }
+}
+@media (forced-colors: active) {
+  .dt-marquee { forced-color-adjust: none; }
 }
 `;

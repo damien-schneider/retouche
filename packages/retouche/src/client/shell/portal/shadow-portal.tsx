@@ -1,7 +1,7 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { stopClicksAtHost, WIDGET_MARKER } from "../widget-events";
+import { stopEventsAtHost, WIDGET_MARKER } from "../widget-events";
 
 let mountedRoot: ShadowRoot | null = null;
 
@@ -12,7 +12,7 @@ function currentShadowRoot(): ShadowRoot | null {
 function mountShadowHost(onChange: () => void): () => void {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_MARKER, "");
-  stopClicksAtHost(host);
+  stopEventsAtHost(host);
   const root = host.attachShadow({ mode: "open" });
   document.body.append(host);
   mountedRoot = root;

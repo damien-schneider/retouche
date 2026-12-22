@@ -9,6 +9,7 @@ import {
 } from "../code/element-source";
 import { fiberOfNode, ownerName, type ReactOwner } from "../fiber/react-fiber";
 import type { OverrideInstance } from "../fiber/scan-overrides";
+import { nameInConfig } from "../fiber/watched-component";
 
 export type SiteState = CodeSite | { kind: "loading" };
 
@@ -50,7 +51,11 @@ export async function locateSites(
       ? componentSite({ component: creation, node }).catch(() => MISSING_SITE)
       : MISSING_SITE,
   ]);
-  return { callSite, component, componentName: ownerName(creation) };
+  return {
+    callSite,
+    component,
+    componentName: nameInConfig(ownerName(creation), components),
+  };
 }
 
 interface LocatedSites {

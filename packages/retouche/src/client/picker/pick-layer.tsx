@@ -5,12 +5,13 @@ import { type AreaDrag, createAreaDrag } from "./aim/area-drag";
 import { isAimKey, pageElementAt } from "./aim/element-walk";
 import { isTextField, matchesHotkey } from "./aim/keyboard";
 import { useComponentName } from "./notes/element-context";
-import { panThrough, scrollThrough } from "./scroll-through";
+import { type AreaPan, panThrough, scrollThrough } from "./scroll-through";
 import { type Aim, useAim } from "./use-aim";
 import type { Picker } from "./use-picker";
 
 interface PickSession {
   areaDrag: AreaDrag;
+  pan: AreaPan;
   pointer: { clientX: number; clientY: number } | null;
 }
 
@@ -100,7 +101,7 @@ function listenOnLayer(layer: HTMLElement, pick: Pick): () => void {
   };
   aimByPointer(on, pick);
   on("wheel", scrollThrough);
-  panThrough(layer, signal);
+  panThrough(layer, { pan: session.pan, signal });
   on("click", (event) => {
     if (session.areaDrag.claimClick()) {
       return;
@@ -168,6 +169,7 @@ function usePickEvents(picker: Picker, aim: Aim): PickRefs {
     }
     const session = sessionRef.current ?? {
       areaDrag: createAreaDrag(marquee),
+      pan: { area: null, last: null },
       pointer: null,
     };
     sessionRef.current = session;

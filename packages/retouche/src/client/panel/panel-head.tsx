@@ -21,6 +21,8 @@ export interface Crumb {
   back: { name: string; onBack: () => void } | null;
   isError: boolean;
   stepper: Stepper | null;
+  // Each tab has its own crumb: switching tabs fades one out and the other in, instead of sliding the new title past the old back button.
+  tab: "review" | "session";
   title: ReactNode;
   tools: ReactNode;
 }
@@ -76,7 +78,7 @@ function useTitleAfterBack(hasBack: boolean) {
 function PanelCrumb({ back, isError, stepper, title, tools }: Crumb) {
   const titleRef = useTitleAfterBack(back !== null);
   return (
-    <div className="dt-crumb" data-nested={back !== null}>
+    <div className="dt-crumb" data-nested={back !== null} ref={presence}>
       <div className="dt-crumb-trail">
         {back && (
           <button
@@ -129,7 +131,7 @@ export function PanelHead({
       >
         <CloseIcon />
       </button>
-      <PanelCrumb {...crumb} />
+      <PanelCrumb key={crumb.tab} {...crumb} />
     </>
   );
 }

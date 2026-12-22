@@ -2,6 +2,7 @@ const HEX_ESCAPE = /^[\da-f]{1,6}\s?/i;
 const ESCAPE = /\\(?:(?<hex>[\da-f]{1,6})\s?|(?<char>.))/gis;
 const LAST_COMBINATOR = /[\s>+~](?=[^\s>+~]*$)/;
 const CLASS_NAME = /\.[^\s.#:[\]()>+~,*]+/g;
+const MATCHES_ANY = /:(?:is|where)\((?<list>_*)\)/gi;
 const PSEUDO_ELEMENT = /::|:(?:after|before|first-letter|first-line)(?![\w-])/i;
 const OPENERS = new Set(["(", "["]);
 const CLOSERS = new Set([")", "]"]);
@@ -44,8 +45,18 @@ function compoundClasses(selector: string, mask: string): string[] {
   if (PSEUDO_ELEMENT.test(mask)) {
     return [];
   }
-  return [...mask.matchAll(CLASS_NAME)].map(({ 0: found, index }) =>
+  const own = [...mask.matchAll(CLASS_NAME)].map(({ 0: found, index }) =>
     unescapeClass(selector.slice(index + 1, index + found.length))
+  );
+  // Next to a class, the list is a condition, such as Tailwind's `:where(.dark, .dark *)`.
+  return own.length > 0 ? own : listedClasses(selector, mask);
+}
+
+function listedClasses(selector: string, mask: string): string[] {
+  return [...mask.matchAll(MATCHES_ANY)].flatMap(({ 0: found, index }) =>
+    subjectClasses(
+      selector.slice(index + found.indexOf("(") + 1, index + found.length - 1)
+    )
   );
 }
 

@@ -1,3 +1,5 @@
+import { cssPixels } from "../../css-pixels";
+
 export interface VisibleViewport {
   height: number;
   left: number;
@@ -14,11 +16,8 @@ function uncovered(
   seen: Span,
   page: { end: string; size: number; start: string }
 ): Span {
-  const start = Math.max(seen.start, Number.parseFloat(page.start) || 0);
-  const end = Math.min(
-    seen.start + seen.size,
-    page.size - (Number.parseFloat(page.end) || 0)
-  );
+  const start = Math.max(seen.start, cssPixels(page.start));
+  const end = Math.min(seen.start + seen.size, page.size - cssPixels(page.end));
   return { size: Math.max(0, end - start), start };
 }
 

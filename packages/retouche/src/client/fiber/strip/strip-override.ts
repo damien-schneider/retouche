@@ -1,6 +1,7 @@
 import {
   type Fiber,
   getLatestFiber,
+  getRenderer,
   type Props,
   type ReactRenderer,
 } from "bippy";
@@ -39,13 +40,17 @@ export interface OverrideMeasurement {
   readings: ComputedReading[];
 }
 
-function propsRenderer(): ReactRenderer | null {
+function onlyRenderer(): ReactRenderer | null {
   const renderers = window.__REACT_DEVTOOLS_GLOBAL_HOOK__?.renderers;
-  return (
-    [...(renderers?.values() ?? [])].find(
-      (renderer) => renderer.overrideProps !== undefined
-    ) ?? null
-  );
+  const [renderer = null] = renderers?.values() ?? [];
+  return renderers?.size === 1 ? renderer : null;
+}
+
+// A page can run several copies of React, and only the one that drew the fiber can render it.
+// Which one is unknown until its root commits under our watch, unless there is only one.
+function propsRenderer(fiber: Fiber): ReactRenderer | null {
+  const renderer = getRenderer(fiber) ?? onlyRenderer();
+  return renderer?.overrideProps ? renderer : null;
 }
 
 function clientFiber(instance: OverrideInstance): Fiber | null {
@@ -53,7 +58,8 @@ function clientFiber(instance: OverrideInstance): Fiber | null {
 }
 
 export function canStripOverride(instance: OverrideInstance): boolean {
-  return clientFiber(instance) !== null && propsRenderer() !== null;
+  const fiber = clientFiber(instance);
+  return fiber !== null && propsRenderer(getLatestFiber(fiber)) !== null;
 }
 
 function propsSwap(instance: OverrideInstance, fiber: Fiber): PropsSwap {
@@ -67,42 +73,57 @@ interface PropsPatch {
   props: Props;
 }
 
+interface StrippableInstance {
+  fiber: Fiber;
+  instance: OverrideInstance;
+}
+
 // Each overrideProps call copies memoizedProps: two calls in one flush drop the first.
 function applyProps(patches: PropsPatch[]): void {
-  const renderer = propsRenderer();
   renderUnrecorded(() => {
     flushSync(() => {
       for (const { fiber, props } of patches) {
         const latest = getLatestFiber(fiber);
-        renderer?.overrideProps?.(latest, [], {
-          ...latest.memoizedProps,
-          ...props,
-        });
+        propsRenderer(latest)?.overrideProps?.(latest, [], props);
       }
     });
   });
 }
 
+function stillHas({ fiber, props }: PropsPatch): boolean {
+  const { memoizedProps, pendingProps } = getLatestFiber(fiber);
+  // A hidden Activity renders the new props later.
+  return memoizedProps === props || pendingProps === props;
+}
+
+function stripAll(strippable: StrippableInstance[]): () => void {
+  const swaps = strippable.map(({ fiber, instance }) => {
+    const { original, stripped } = propsSwap(instance, fiber);
+    const { memoizedProps } = getLatestFiber(fiber);
+    return { fiber, original, props: { ...memoizedProps, ...stripped } };
+  });
+  applyProps(swaps);
+  return () => {
+    // Once the app has rendered the component again, its new props are the right ones.
+    applyProps(
+      swaps.filter(stillHas).map(({ fiber, original, props }) => ({
+        fiber,
+        props: { ...props, ...original },
+      }))
+    );
+  };
+}
+
 export function stripOverride(instance: OverrideInstance): () => void {
   const fiber = clientFiber(instance);
-  if (!(fiber && canStripOverride(instance))) {
-    return () => {};
-  }
-  const { original, stripped } = propsSwap(instance, fiber);
-  applyProps([{ fiber, props: stripped }]);
-  return () => {
-    applyProps([{ fiber, props: original }]);
-  };
+  return fiber && canStripOverride(instance)
+    ? stripAll([{ fiber, instance }])
+    : () => {};
 }
 
 function hostNode(instance: OverrideInstance): Element | null {
   const fiber = clientFiber(instance);
   return (fiber && firstHostNode(getLatestFiber(fiber))) ?? instance.node;
-}
-
-interface StrippableInstance {
-  fiber: Fiber;
-  instance: OverrideInstance;
 }
 
 function hasAncestorIn(fiber: Fiber, fibers: Set<Fiber>): boolean {
@@ -130,20 +151,14 @@ function outermost(strippable: StrippableInstance[]): StrippableInstance[] {
 function classesWithout(
   layer: StrippableInstance[]
 ): [OverrideInstance, string[]][] {
-  const swaps = layer.map(({ fiber, instance }) => ({
-    fiber,
-    ...propsSwap(instance, fiber),
-  }));
-  applyProps(swaps.map(({ fiber, stripped }) => ({ fiber, props: stripped })));
+  const restore = stripAll(layer);
   try {
     return layer.map(({ instance }) => [
       instance,
       [...(hostNode(instance)?.classList ?? [])],
     ]);
   } finally {
-    applyProps(
-      swaps.map(({ fiber, original }) => ({ fiber, props: original }))
-    );
+    restore();
   }
 }
 

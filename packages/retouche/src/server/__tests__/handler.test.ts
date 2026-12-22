@@ -162,11 +162,14 @@ describe("dev hostnames besides localhost", () => {
     });
   });
 
-  it("refuses to start on a name it cannot read", () => {
-    expect(() =>
-      createRouteHandler({ root: sandbox }, { RETOUCHE_HOSTS: "my app.test" })
-    ).toThrow('Retouche cannot read "my app.test" as a hostname');
-  });
+  it.each(["my app.test", "*", "**.app.test"])(
+    "refuses to start on %s, which it cannot match",
+    (name) => {
+      expect(() =>
+        createRouteHandler({ root: sandbox }, { RETOUCHE_HOSTS: name })
+      ).toThrow(`Retouche cannot read "${name}" as a hostname`);
+    }
+  );
 });
 
 describe("the editor code opens in", () => {
@@ -212,6 +215,7 @@ describe("route endpoints", () => {
       catalog: [],
       editor: "cursor",
       follow: null,
+      isListing: false,
       marker: "retouche",
       transcribers: [],
       version,

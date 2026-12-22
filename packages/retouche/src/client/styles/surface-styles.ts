@@ -7,7 +7,7 @@ import {
   sheetHeight,
   SURFACE_GAP,
 } from "../surface/dock-geometry";
-import { HOVER_CAPABLE, Z_INDEX } from "./tokens";
+import { HOVER_CAPABLE, safeInset, Z_INDEX } from "./tokens";
 
 const FLOATING_INSET = SURFACE_GAP * 2;
 const SEAM_REACH = 6;
@@ -56,6 +56,10 @@ export const SURFACE_STYLES = `
 .dt-surface[data-edge="bottom"] { bottom: var(--rt-gap); align-items: flex-end; }
 .dt-surface[data-side="left"] { left: var(--rt-gap); }
 .dt-surface[data-side="right"] { right: var(--rt-gap); justify-content: flex-end; }
+.dt-surface[data-state="bar"][data-edge="top"] { top: ${safeInset("top", "var(--rt-gap)")}; }
+.dt-surface[data-state="bar"][data-edge="bottom"] { bottom: ${safeInset("bottom", "var(--rt-gap)")}; }
+.dt-surface[data-state="bar"][data-side="left"] { left: ${safeInset("left", "var(--rt-gap)")}; }
+.dt-surface[data-state="bar"][data-side="right"] { right: ${safeInset("right", "var(--rt-gap)")}; }
 .dt-surface[data-state="bar"][data-centered="true"][data-side="left"] { left: calc(50% - var(--rt-bar-w) / 2); }
 .dt-surface[data-state="bar"][data-centered="true"][data-side="right"] { right: calc(50% - var(--rt-bar-w) / 2); }
 .dt-surface[data-state="panel"] {
@@ -103,6 +107,11 @@ ${HOVER_CAPABLE} {
   .dt-open:hover { background: var(--rt-bg-hover); color: var(--rt-text); }
 }
 .dt-open:active { background: var(--rt-bg-pressed); }
+@media (pointer: coarse) {
+  .dt-grip { position: relative; width: 28px; }
+  .dt-grip::after { content: ""; position: absolute; inset: -7px -2px -7px -5px; }
+  .dt-open::after { content: ""; position: absolute; inset: -7px -5px -7px -2px; }
+}
 
 .dt-panel {
   --origin-x: right; --origin-y: bottom;
@@ -143,8 +152,8 @@ ${HOVER_CAPABLE} {
 ${HOVER_CAPABLE} {
   .dt-surface + .dt-resize:hover { color: var(--rt-text-muted); }
 }
-.dt-surface + .dt-resize:focus-visible, .dt-surface[data-resizing="true"] + .dt-resize { color: var(--rt-accent); }
-.dt-surface + .dt-resize:focus-visible::before { box-shadow: 0 0 0 2px var(--rt-accent); }
+.dt-surface + .dt-resize:focus-visible, .dt-surface[data-resizing="true"] + .dt-resize { color: var(--rt-accent-ink); }
+.dt-surface + .dt-resize:focus-visible::before { box-shadow: 0 0 0 2px var(--rt-accent-ink); }
 
 .dt-sheet-handle {
   position: absolute; right: 0; left: 0; z-index: 1; height: 64px;
@@ -157,8 +166,11 @@ ${HOVER_CAPABLE} {
 }
 .dt-sheet-handle:active:not(:disabled) { cursor: grabbing; }
 .dt-sheet-handle:focus-visible { outline: none; }
-.dt-sheet-handle:focus-visible::after, .dt-surface[data-resizing="true"] .dt-sheet-handle::after { background: var(--rt-accent); opacity: 1; }
+.dt-sheet-handle:focus-visible::after, .dt-surface[data-resizing="true"] .dt-sheet-handle::after { background: var(--rt-accent-ink); opacity: 1; }
 .dt-surface[data-resizing="true"] .dt-sheet-handle::after { clip-path: inset(0 round var(--rt-pill)); }
+@media (forced-colors: active) {
+  .dt-resize:focus-visible, .dt-sheet-handle:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 
 @media (min-width: ${PIN_MIN_VIEWPORT}px) {
   .dt-sheet-handle { display: none; }
@@ -181,7 +193,8 @@ ${HOVER_CAPABLE} {
     width: max(100%, min(${floatingWidth("100vw")}, ${pinnedWidth("100vw")}));
     width: max(100%, min(${floatingWidth("100cqw")}, ${pinnedWidth("100cqw")}));
   }
-  .dt-surface[data-pinned="true"] .dt-panel { scale: .96; }
+  /* Pinned, the surface ends a full viewport tall, so the panel is that tall from the start: its foot never slides down as the open ends. */
+  .dt-surface[data-pinned="true"] .dt-panel { height: max(100%, 100vh); height: max(100%, 100cqh); scale: .96; }
   .dt-surface[data-pinned="true"][data-side="right"] .dt-panel { transform-origin: left center; }
   .dt-surface[data-pinned="true"][data-side="left"] .dt-panel { transform-origin: right center; }
   .dt-surface[data-state="panel"][data-pinned="true"] .dt-panel { scale: 1; }

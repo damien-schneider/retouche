@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -74,6 +75,18 @@ describe(resolveProjectRoots, () => {
   it("uses the nearest ancestor holding .git as the workspace", () => {
     expect(roots.workspaceRoot).toBe(dirname(dirname(roots.root)));
   });
+
+  it.runIf(existsSync(tmpdir().toUpperCase()))(
+    "reads files of a root typed in another case, where the file system ignores it",
+    async () => {
+      const outcome = await readSourceFile(
+        { column: null, fileName: "src/App.tsx", line: null },
+        resolveProjectRoots(roots.root.toUpperCase())
+      );
+
+      expect(outcome.ok && outcome.value.path).toBe("apps/web/src/App.tsx");
+    }
+  );
 });
 
 function rootsUnderHome(gitFolders: string[]): ProjectRoots {
@@ -149,6 +162,37 @@ describe(readSourceFile, () => {
     expect(fromUrl.ok && fromUrl.value.path).toBe("apps/web/src/App.tsx");
   });
 
+  it("resolves module paths under a Vite base, the ones outside its root included", async () => {
+    const names = ["/shop/src/App.tsx", `/shop/@fs${roots.root}/app/page.tsx`];
+    const outcomes = await Promise.all(
+      names.map(
+        async (fileName) =>
+          await readSourceFile(
+            { column: null, fileName, line: null },
+            roots,
+            "/shop/"
+          )
+      )
+    );
+
+    expect(
+      outcomes.map((outcome) => outcome.ok && outcome.value.path)
+    ).toStrictEqual(["apps/web/src/App.tsx", "apps/web/app/page.tsx"]);
+  });
+
+  it("resolves a [project] path against a workspace folder inside the repository", async () => {
+    const outcome = await read("turbopack:///[project]/web/app/page.tsx");
+    expect(outcome.ok && outcome.value.path).toBe("apps/web/app/page.tsx");
+  });
+
+  it("reads a file in a folder named with a #", async () => {
+    writeFile(join(roots.root, "src", "C#", "App.tsx"), PAGE_SOURCE);
+    const outcome = await read("/src/C#/App.tsx?t=1700");
+    expect(outcome.ok && outcome.value.path).toBe("apps/web/src/C#/App.tsx");
+  });
+});
+
+describe("readSourceFile on a file it finds", () => {
   it("returns the code and the lines of the element on the frame", async () => {
     const outcome = await read("app/page.tsx", 3);
     expect(outcome.ok && outcome.value.elementLines).toStrictEqual({
@@ -221,6 +265,23 @@ describe("readSourceFile on Server Component frames", () => {
         line: 4,
         path: "apps/web/app/page.tsx",
       },
+    });
+  });
+
+  // On Windows, React prints the server's own path, `C:%5Capp%5C.next`, where other systems have a file URL.
+  it("maps a frame that names its chunk by path rather than by URL", async () => {
+    const chunk = join(roots.root, ".next/dev/server/chunks/ssr/page.js");
+    const outcome = await readSourceFile(
+      {
+        column: 0,
+        fileName: `about://React/Server/${encodeURIComponent(chunk)}`,
+        line: 1,
+      },
+      roots
+    );
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { line: 4, path: "apps/web/app/page.tsx" },
     });
   });
 

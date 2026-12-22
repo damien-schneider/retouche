@@ -106,6 +106,19 @@ function usePageAttribute(name: string, value: string | null): void {
   }, [name, value]);
 }
 
+async function playSlide(update: () => void): Promise<void> {
+  const { ready } = document.startViewTransition({
+    types: [PAGE_SLIDE],
+    update,
+  });
+  try {
+    await ready;
+  } catch {
+    // A hidden tab or a repeated `view-transition-name` on the page skips the slide. The update still ran, and
+    // left unhandled the skip would open the app's error overlay.
+  }
+}
+
 export function slidePage(update: () => void): void {
   const canSlide =
     "ViewTransition" in window &&
@@ -116,7 +129,7 @@ export function slidePage(update: () => void): void {
     update();
     return;
   }
-  document.startViewTransition({ types: [PAGE_SLIDE], update });
+  void playSlide(update);
 }
 
 function usePageRoom(options: {

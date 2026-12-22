@@ -1,4 +1,9 @@
-import type { EditorId, SourceFile } from "../../protocol";
+import {
+  EDITOR_SCHEMES,
+  type EditorId,
+  type SourceFile,
+  type VoiceSite,
+} from "../../protocol";
 
 type EditorLink = (
   absolutePath: string,
@@ -20,16 +25,16 @@ const fileSchemeLink =
   };
 
 const EDITOR_LINKS: Record<EditorId, EditorLink> = {
-  cursor: fileSchemeLink("cursor"),
-  vscode: fileSchemeLink("vscode"),
+  cursor: fileSchemeLink(EDITOR_SCHEMES.cursor),
+  vscode: fileSchemeLink(EDITOR_SCHEMES.vscode),
   webstorm: (absolutePath, line, column) =>
-    `webstorm://open?${new URLSearchParams({
+    `${EDITOR_SCHEMES.webstorm}://open?${new URLSearchParams({
       column: String(column),
       file: absolutePath,
       line: String(line),
     })}`,
-  windsurf: fileSchemeLink("windsurf"),
-  zed: fileSchemeLink("zed"),
+  windsurf: fileSchemeLink(EDITOR_SCHEMES.windsurf),
+  zed: fileSchemeLink(EDITOR_SCHEMES.zed),
 };
 
 export function editorUrl(
@@ -41,4 +46,17 @@ export function editorUrl(
   }: Pick<SourceFile, "absolutePath" | "column" | "line">
 ): string {
   return EDITOR_LINKS[editor](absolutePath, line ?? 1, (column ?? 0) + 1);
+}
+
+export function siteEditorUrl(
+  editor: EditorId | null,
+  site: VoiceSite | null
+): string | null {
+  if (editor === null || site === null) {
+    return null;
+  }
+  const { absolutePath, line } = site;
+  return absolutePath === null
+    ? null
+    : editorUrl(editor, { absolutePath, column: null, line });
 }

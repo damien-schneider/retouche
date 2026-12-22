@@ -152,9 +152,10 @@ function sitesInLens(sites: CallSite[], lens: Lens | null): CallSite[] {
   if (lens === CORNER_LENS) {
     return [];
   }
-  const inLens = lens
-    ? sites.filter(({ lead }) => changesProperty(lead, lens))
-    : sites;
+  const inLens =
+    lens === null
+      ? sites
+      : sites.filter(({ lead }) => changesProperty(lead, lens));
   return groupByComponent(inLens).flatMap(([, group]) => group);
 }
 
@@ -230,10 +231,13 @@ function instanceActions(
 
 export function useLayerState(
   layerConfig: LayerConfig,
-  rememberDotVisibility?: boolean
+  options: {
+    isVoiceOffered: boolean;
+    rememberDotVisibility: boolean | undefined;
+  }
 ): LayerState {
-  const navigation = useLayerNavigation();
-  const toggles = usePageLayerToggles(rememberDotVisibility);
+  const navigation = useLayerNavigation(options.isVoiceOffered);
+  const toggles = usePageLayerToggles(options.rememberDotVisibility);
   const [hovered, setHovered] = useState<OverrideInstance | null>(null);
   const [isHolding, setIsHolding] = useState(false);
   const instances = useOverrideScan({

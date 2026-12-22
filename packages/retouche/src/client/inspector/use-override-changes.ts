@@ -8,7 +8,7 @@ import {
 } from "../fiber/strip/strip-override";
 import { readSheetGroups } from "../stylesheets/sheet-groups";
 
-export interface OverrideChanges {
+interface OverrideChanges {
   changes: PropertyChange[];
   measurement: OverrideMeasurement | null;
 }

@@ -1,4 +1,4 @@
-export interface ClassToken {
+interface ClassToken {
   important: boolean;
   raw: string;
   utility: string;
@@ -46,7 +46,7 @@ export function parseClassToken(raw: string): ClassToken {
   };
 }
 
-export interface ValueModifier {
+interface ValueModifier {
   base: string;
   modifier: string | null;
 }

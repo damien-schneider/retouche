@@ -183,6 +183,8 @@ function forgetUnmounted(_rendererId: number, fiber: Fiber): void {
     tallies.get(fiber) ?? (fiber.alternate && tallies.get(fiber.alternate));
   if (tally) {
     leavePlace(tally);
+    // A hidden tab runs no frame that would empty the set.
+    renderedThisFrame.delete(tally);
   }
 }
 
@@ -279,8 +281,10 @@ export function renderedComponents(): readonly ComponentRenders[] {
       ...counted,
       isLatest: frame === framesFlushed - 1,
     }))
-    .toSorted(
-      (first, second) => second.count - first.count || first.id - second.id
+    .toSorted((first, second) =>
+      first.count === second.count
+        ? first.id - second.id
+        : second.count - first.count
     );
   return componentsShown;
 }

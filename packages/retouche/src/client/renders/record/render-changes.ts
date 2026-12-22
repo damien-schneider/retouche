@@ -1,6 +1,11 @@
 import type { ContextDependency, Fiber, MemoizedState, Props } from "bippy";
 
-import { isElement, isRecord, ownerName } from "../../fiber/react-fiber";
+import {
+  debugOwnerOf,
+  isElement,
+  isRecord,
+  ownerName,
+} from "../../fiber/react-fiber";
 import {
   isAppFunction,
   isArrayValue,
@@ -269,7 +274,7 @@ export function renderChangeOf({
   return {
     contexts: contextChanges(previous.contexts, next.contexts),
     kind: "update",
-    owner: ownerName(fiber._debugOwner),
+    owner: ownerName(debugOwnerOf(fiber)),
     props: fieldChanges(previous.props, next.props).map(({ change, key }) => ({
       change,
       name: key,

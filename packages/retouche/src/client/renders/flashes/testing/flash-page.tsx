@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../../../instrument";
 import {
   act,
   cleanup,
@@ -10,8 +10,8 @@ import {
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 
-import Layer from "../../layer";
-import { config, OPEN_NAME, overlay } from "../../testing/layer-page";
+import Layer from "../../../layer";
+import { config, OPEN_NAME, overlay } from "../../../testing/layer-page";
 
 export const FRAME_MS = 20;
 const RENDERS_NAME = /renders/i;

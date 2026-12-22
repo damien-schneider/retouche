@@ -16,7 +16,9 @@ Not reported:
 - style values React never applies (`undefined`, `null`, booleans, empty strings);
 - overrides matching an `allow` entry.
 
-Stylesheets from another origin cannot be read.
+Nested rules, stylesheets loaded through `@import` and the ones the page adopts are read too. Stylesheets from another origin cannot be read.
+
+Bun's dev bundler renames some components, `Heading` to `Heading2`. On a page it serves, such a component counts under the name the config gives it.
 
 ## Measuring
 
@@ -24,7 +26,7 @@ To measure, Retouche re-renders the component through React's DevTools renderer 
 
 ## The dev route and the code view
 
-The dev route reads source files for the code view. The Vite plugin, the Next.js route handler and the Bun routes share one handler, which refuses non-localhost hostnames, cross-origin requests, files outside the repository, and `node_modules`. It also answers only a page that has paired with the machine running the dev server: the overlay fetches a token from a listener bound to `127.0.0.1`, which no other machine on the network reaches, and sends it with every request. A Next.js dev server listens on the whole network by default, so a request forged from another machine is refused without the token. The Vite plugin and the Bun routes also refuse non-loopback sockets.
+The dev route reads source files for the code view. The Vite plugin, the Next.js route handler and the Bun routes share one handler, which refuses hostnames besides localhost unless `allowedHosts` lists them, cross-origin requests, files outside the repository, and `node_modules`. It also answers only a page that has paired with the machine running the dev server: the overlay fetches a token from a listener bound to `127.0.0.1`, which no other machine on the network reaches, and sends it with every request. A Next.js dev server listens on the whole network by default, so a request forged from another machine is refused without the token. The Vite plugin and the Bun routes also refuse connections from another machine.
 
 - When a library hook such as Base UI's `useRender` creates the component's element, the code view shows the component's call to it.
 - Code written inside an installed package, such as a design system from npm, is named by its package instead.
@@ -32,7 +34,7 @@ The dev route reads source files for the code view. The Vite plugin, the Next.js
 
 ## Dev only
 
-In production builds `<Retouche>` renders nothing and `retouche-dev/instrument` installs nothing; a Vite build ships neither the overlay nor the hook code. The source route answers only in development, on localhost, to requests from the app's own origin.
+In production builds `<Retouche>` renders nothing and `retouche-dev/instrument` installs nothing; a Vite build ships neither the overlay nor the hook code. The dev route answers only in development, to requests from the app's own origin.
 
 ## Rescanning
 
@@ -43,6 +45,8 @@ A CSS-only edit, such as a theme token or a CSS Module change, does not trigger 
 ## Call sites
 
 Overrides are grouped by call site, the JSX element in your source that passed the override, read from the creation stack React records for each element in development.
+
+React 19.0 records none: overrides are found and measured there, and the component's code is shown, but no call site. Update to React 19.1 or later to see them.
 
 React records those stacks for 10,000 elements a second. Past that, elements written at the same place in the same component, with the same watched component and override, share a row, so a long list stays one row; the code trace reads their call site from an element React did record there.
 
@@ -86,6 +90,6 @@ How sessions listen, link speech to what you point at, store their data and run 
 
 ## Supported setups
 
-Verified on React 19 client components with Vite and with `Bun.serve`, and on Next.js 16 with Turbopack, client and server components alike. Server components are detected from React's server debug info; their diff cannot be measured in the browser.
+Verified on React 19 client components with Vite and with `Bun.serve`, and on Next.js 16 with Turbopack, client and server components alike. Server components are detected from React's server debug info; their diff cannot be measured in the browser. Safari leaves the server's addresses out of React's stacks: there, the code of a server component is located only when it writes another server component, and a client component written in a server component has no call site.
 
 Next's webpack dev server (`next dev --webpack`) is not supported: overrides are detected, but client call sites point at the compiled line and server components show no code. Frameworks other than React are out of scope.

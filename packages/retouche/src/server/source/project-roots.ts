@@ -9,9 +9,11 @@ export interface ProjectRoots {
   workspaceRoot: string;
 }
 
+// The native call, like the promises one source files go through: the other keeps
+// a mistyped case and a Windows mapped drive, and no file would sit inside the root.
 function realPath(path: string): string {
   const resolved = resolve(path);
-  return existsSync(resolved) ? realpathSync(resolved) : resolved;
+  return existsSync(resolved) ? realpathSync.native(resolved) : resolved;
 }
 
 export function resolveProjectRoots(appRoot: string): ProjectRoots {

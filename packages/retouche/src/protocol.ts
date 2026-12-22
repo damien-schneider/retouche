@@ -34,6 +34,15 @@ export const EDITORS = [
 
 export type EditorId = (typeof EDITORS)[number];
 
+// The link scheme each editor registers with the system when installed.
+export const EDITOR_SCHEMES: Record<EditorId, string> = {
+  cursor: "cursor",
+  vscode: "vscode",
+  webstorm: "webstorm",
+  windsurf: "windsurf",
+  zed: "zed",
+};
+
 export const STATUS_MARKER = "retouche";
 
 // The overlay and the dev route are built together, so a different version
@@ -181,6 +190,8 @@ export const statusSchema = routeMarkerSchema.extend({
   catalog: z.array(catalogAgentSchema).default([]),
   editor: z.enum(EDITORS),
   follow: followSetupSchema.nullable().default(null),
+  // An agent was still being asked when the list went out: ask again shortly.
+  isListing: z.boolean().default(false),
   transcribers: z.array(listedTranscriberSchema).default([]),
   version: z.string(),
 });
@@ -210,16 +221,54 @@ const voiceSiteSchema = z.object({
 
 export type VoiceSite = z.infer<typeof voiceSiteSchema>;
 
-const voiceElementSchema = z.object({
+const voiceElementFields = {
   callSite: voiceSiteSchema.nullable(),
   component: z.string().nullable(),
   componentSite: voiceSiteSchema.nullable(),
   role: z.string().nullable(),
   tag: z.string(),
-  text: z.string(),
-});
+};
+
+const voiceElementSchema = z.union([
+  // What the element reads as, as found on the page. `elementLabel` derives what views and prompts show.
+  z.object({
+    ...voiceElementFields,
+    ariaLabel: z.string().nullable(),
+    placeholder: z.string().nullable(),
+    textContent: z.string(),
+  }),
+  // Sessions recorded before the raw sources kept only the label, already derived.
+  z.object({ ...voiceElementFields, text: z.string() }),
+]);
 
 export type VoiceElement = z.infer<typeof voiceElementSchema>;
+
+const LABEL_LENGTH = 80;
+const WHITESPACE = /\s+/g;
+
+function onOneLine(text: string | null): string {
+  return text?.replaceAll(WHITESPACE, " ").trim() ?? "";
+}
+
+// What a view or a prompt calls the element: its accessible name when it has one, on one short line.
+export function elementLabel(element: VoiceElement): string {
+  if ("text" in element) {
+    return element.text;
+  }
+  // An empty aria-label names nothing: a screen reader falls through to the text too.
+  const text =
+    [element.ariaLabel, element.placeholder, element.textContent]
+      .map(onOneLine)
+      .find((line) => line !== "") ?? "";
+  return text.length > LABEL_LENGTH
+    ? `${text.slice(0, LABEL_LENGTH - 1).trimEnd()}…`
+    : text;
+}
+
+// Where the element is written: the line that renders it, or its component when that line is unknown.
+export function elementSite(element: VoiceElement): VoiceSite | null {
+  return element.callSite ?? element.componentSite;
+}
 
 const VOICE_MOMENT_KINDS = ["click", "point"] as const;
 
@@ -230,7 +279,10 @@ const voiceMomentSchema = z.object({
   id: voiceIdSchema,
   kind: z.enum(VOICE_MOMENT_KINDS),
   page: z.string(),
+  // getBoundingClientRect() and getClientRects() as measured, one box per line for an element that wraps.
+  // Sessions recorded before `rects` lack it, which is not the same as measuring none.
   rect: voiceRectSchema,
+  rects: z.array(voiceRectSchema).optional(),
   shotId: voiceIdSchema.nullable(),
 });
 
@@ -317,6 +369,9 @@ export const voiceSessionSchema = z.object({
   moments: z.array(voiceMomentSchema),
   origin: z.string(),
   passages: z.array(voicePassageSchema),
+  // Counts the writes to the session, so an answer that arrives late is told from a newer one.
+  // Sessions recorded before it lack it.
+  revision: z.number().int().default(0),
   shots: z.array(voiceStoredShotSchema),
   startedAt: z.number(),
   undoAsked: z.array(voiceIdSchema).default([]),
@@ -450,7 +505,7 @@ export const pairTokenSchema = z.object({ token: z.string().min(1) });
 
 export type PairToken = z.infer<typeof pairTokenSchema>;
 
-export const SERVER_FRAME_ORIGIN = "(?:about|rsc)://React/[^/\\s)]+/";
+export const SERVER_FRAME_ORIGIN = String.raw`(?:about|rsc)://React/[^/\s)]+/`;
 export const SERVER_FRAME_PREFIX = new RegExp(`^${SERVER_FRAME_ORIGIN}`);
 
 export function isServerFrame(fileName: string): boolean {

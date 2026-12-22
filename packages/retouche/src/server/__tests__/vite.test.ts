@@ -10,6 +10,7 @@ import {
 import { connect, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -52,6 +53,7 @@ afterAll(async () => {
 
 interface PluginCall {
   body?: Buffer;
+  host?: Record<string, string>;
   path?: string;
   remoteAddress?: string;
   target?: ViteDevServer;
@@ -75,7 +77,7 @@ async function answerFrom(call: PluginCall): Promise<PluginAnswer> {
     request.push(null);
   }
   request.headers = {
-    host: "localhost:5173",
+    ...(call.host ?? { host: "localhost:5173" }),
     [REQUEST_HEADER]: PAIR_TOKEN,
     "sec-fetch-site": "same-origin",
   };
@@ -124,6 +126,15 @@ describe("retouche vite plugin", () => {
 
   it("refuses a mapped non-loopback IPv4 peer", async () => {
     await expect(statusFrom("::ffff:10.0.0.4")).resolves.toBe(403);
+  });
+
+  it("checks the hostname of a page on https, which HTTP/2 sends in :authority", async () => {
+    const { body, status } = await answerFrom({
+      host: { ":authority": "app.test:5173" },
+    });
+
+    expect(status).toBe(403);
+    expect(body).toContain("does not answer on app.test");
   });
 
   it("hands posted bodies to the route", async () => {
@@ -175,6 +186,33 @@ describe("a body over the size limit", () => {
       { timeout: 5000 }
     );
     listener.close();
+  });
+});
+
+describe("a page reloaded while it uploads", () => {
+  it("ends the request without raising an error in the dev server", async () => {
+    const raised = vi.fn<() => void>();
+    const closed = vi.fn<() => void>();
+    const listener = createHttpServer((request, response) => {
+      response.once("close", closed);
+      server.middlewares(request, response, raised);
+    });
+    listener.listen(0, "127.0.0.1");
+    await once(listener, "listening");
+    const { port } = z.object({ port: z.number() }).parse(listener.address());
+    const client = connect(port, "127.0.0.1");
+    client.write(
+      `POST ${ROUTE_BASE}/voice/session HTTP/1.1\r\nHost: localhost:5173\r\nContent-Length: 1000\r\n\r\npartial`
+    );
+    await once(listener, "request");
+    client.destroy();
+    await vi.waitFor(() => {
+      expect(closed).toHaveBeenCalledOnce();
+    });
+    await sleep(20);
+    listener.close();
+
+    expect(raised).not.toHaveBeenCalled();
   });
 });
 

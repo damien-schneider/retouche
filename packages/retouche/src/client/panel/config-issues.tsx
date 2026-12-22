@@ -10,7 +10,8 @@ export function ConfigIssues({ issues }: { issues: ConfigIssue[] }) {
       <ul className="dt-issues">
         {issues.map((issue) => (
           <li key={`${issue.path}:${issue.message}`}>
-            <code>{issue.path || "config"}</code> {issue.message}
+            <code>{issue.path === "" ? "config" : issue.path}</code>{" "}
+            {issue.message}
           </li>
         ))}
       </ul>

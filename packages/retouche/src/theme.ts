@@ -18,10 +18,8 @@ const LIGHT_TOKENS = `
   --rt-tab-lift: drop-shadow(0 0 0.5px rgb(0 0 0 / 14%)) drop-shadow(0 1px 1px rgb(0 0 0 / 6%)) drop-shadow(0 3px 4px rgb(0 0 0 / 5%));
   --rt-border: rgb(0 0 0 / 7%);
   --rt-text: #191919;
-  --rt-text-muted: #6b6b6b;
-  --rt-text-faint: #737373;
-  --rt-primary: #191919;
-  --rt-primary-text: #ffffff;
+  --rt-text-muted: #575757;
+  --rt-text-faint: #696969;
   --rt-accent: #ff6900;
   --rt-accent-ink: #b64600;
   --rt-accent-solid: #c14900;
@@ -80,9 +78,7 @@ const DARK_TOKENS = `
   --rt-border: rgb(255 255 255 / 8%);
   --rt-text: #ededed;
   --rt-text-muted: #a0a0a0;
-  --rt-text-faint: #8c8c8c;
-  --rt-primary: #ededed;
-  --rt-primary-text: #141414;
+  --rt-text-faint: #959595;
   --rt-accent-ink: #ff8904;
   --rt-error: #e5484d;
   --rt-error-ink: #ff8f8d;

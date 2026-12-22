@@ -20,7 +20,11 @@ import {
   cornerFixPrompt,
 } from "./corner-prompts";
 import { placementOf, wantOf } from "./corner-text";
-import { type CornerFinding, cornerFindingOf } from "./measure/measure-corners";
+import {
+  type CornerFinding,
+  cornerFindingOf,
+  namedAsInConfig,
+} from "./measure/measure-corners";
 
 const RADIUS_TOKEN =
   /(?:^|:)!?(?:rounded(?:-|!|$)|\[border(?:-[a-z]+)*-radius:)/;
@@ -185,7 +189,7 @@ export function CornerFit({
   return finding ? (
     <CornerFitBody
       components={components}
-      finding={finding}
+      finding={namedAsInConfig(finding, components)}
       route={route}
       sites={sites}
     />

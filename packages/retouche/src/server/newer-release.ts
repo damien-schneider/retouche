@@ -35,14 +35,15 @@ function releaseOf(version: string): Release | null {
   };
 }
 
+const VERSION_PARTS = ["major", "minor", "patch"] as const;
+
 function isNewer(candidate: Release, running: Release): boolean {
-  const order =
-    candidate.major - running.major ||
-    candidate.minor - running.minor ||
-    candidate.patch - running.patch;
-  return order === 0
-    ? running.isPrerelease && !candidate.isPrerelease
-    : order > 0;
+  for (const part of VERSION_PARTS) {
+    if (candidate[part] !== running[part]) {
+      return candidate[part] > running[part];
+    }
+  }
+  return running.isPrerelease && !candidate.isPrerelease;
 }
 
 async function fetchLatest(): Promise<string | null> {

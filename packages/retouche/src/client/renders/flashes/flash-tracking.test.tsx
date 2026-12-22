@@ -14,7 +14,7 @@ import {
   setUpFlashPage,
   showPage,
   wait,
-} from "./flash-page";
+} from "./testing/flash-page";
 
 const SwapCount = createContext(0);
 
@@ -232,9 +232,9 @@ describe("many renders at once", () => {
 
     await click("Swap");
 
-    const labels = flashes().flatMap(({ textContent }) =>
-      textContent ? [textContent] : []
-    );
+    const labels = flashes()
+      .map(({ textContent }) => textContent)
+      .filter((label) => label !== "");
     expect(labels).toHaveLength(1);
     expect(labels[0]).toContain("Left");
     expect(labels[0]).toContain("Right");

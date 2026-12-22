@@ -12,7 +12,7 @@ import {
   onSettledLayoutChange,
   useIsScrolling,
 } from "../dots/page-layout";
-import { isCovered } from "../dots/visible-box";
+import { type ClipCache, isCovered, visibleBox } from "../dots/visible-box";
 import { presence } from "../motion/presence";
 import { useHeldWhileHovered } from "../shell/hover-target";
 import { keyOf, pairOf, wantOf } from "./corner-text";
@@ -40,21 +40,34 @@ function cornerOf(box: DOMRect, corner: Corner): Point {
   };
 }
 
+function isInside(box: DOMRect | null, { x, y }: Point): boolean {
+  return (
+    box !== null &&
+    x >= box.left &&
+    x <= box.right &&
+    y >= box.top &&
+    y <= box.bottom
+  );
+}
+
 function pointsOf(corners: CornerFinding[], origin: DOMRect): CornerPoint[] {
   const page = measurePage();
+  const clips: ClipCache = new Map();
   return corners.map((finding) => {
     const { element, misfit } = finding;
     const { corner } = misfit;
     const { x, y } = cornerOf(element.getBoundingClientRect(), corner);
     const inward = {
-      x: corner.endsWith("left") ? 1 : -1,
-      y: corner.startsWith("top") ? 1 : -1,
+      x: x + (corner.endsWith("left") ? 1 : -1),
+      y: y + (corner.startsWith("top") ? 1 : -1),
     };
     const tip = { x: x - origin.left, y: y - origin.top };
     return {
       aim: aimInside(AIM_AT[corner], tip, page),
       finding,
-      isCovered: isCovered(element, x + inward.x, y + inward.y),
+      isCovered:
+        !isInside(visibleBox(element, clips), inward) ||
+        isCovered(element, inward.x, inward.y),
       ...tip,
     };
   });

@@ -1,10 +1,10 @@
-export interface ElementNaming {
+interface ElementNaming {
   component: string | null;
   tag: string;
   text: string;
 }
 
-export interface SourceLocation {
+interface SourceLocation {
   line: number | null;
   path: string;
 }
@@ -18,5 +18,5 @@ export function locationText(site: SourceLocation | null): string | null {
 
 export function headingOf({ component, tag, text }: ElementNaming): string {
   const element = component === null ? `<${tag}>` : `<${component}> (${tag})`;
-  return text ? `${element} "${text}"` : element;
+  return text === "" ? element : `${element} "${text}"`;
 }

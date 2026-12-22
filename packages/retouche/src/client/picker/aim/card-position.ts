@@ -1,7 +1,7 @@
 import type { Size } from "../../motion/settled-size";
 import type { VisibleViewport } from "./visible-viewport";
 
-export type CardSide = "above" | "below" | "left" | "right";
+type CardSide = "above" | "below" | "left" | "right";
 
 type CardAnchor = "page" | "screen";
 
@@ -12,7 +12,7 @@ interface CardSpot {
   top: number;
 }
 
-export interface CardPlacement extends CardSpot {
+interface CardPlacement extends CardSpot {
   maxHeight: number;
   maxWidth: number;
 }

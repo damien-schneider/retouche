@@ -86,9 +86,10 @@ export function paintScan(): PaintScan {
       rest.length === CORNERS.length
         ? []
         : stateStylesOf(element).flatMap((state) =>
-            paintedCorners(
-              (property) => state.getPropertyValue(property) || atRest(property)
-            )
+            paintedCorners((property) => {
+              const value = state.getPropertyValue(property);
+              return value === "" ? atRest(property) : value;
+            })
           );
     const corners = CORNERS.filter(
       (corner) => rest.includes(corner) || states.includes(corner)

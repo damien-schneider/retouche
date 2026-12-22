@@ -115,20 +115,24 @@ function isVoiceNested(place: Place): boolean {
 }
 
 // The place, with whether it is the session kept across reloads.
-function useStoredPlace(): [Place, (next: Place) => void] {
+function useStoredPlace(
+  isVoiceOffered: boolean
+): [Place, (next: Place) => void] {
   const [view, setView] = useStoredPreference(STORED_VIEW);
   const [place, setPlace] = useState(
     view === "session" ? VOICE_SESSION : OVERVIEW
   );
+  // With voice turned off, nothing on screen leads out of a kept session.
+  const isStranded = place.voiceSpot !== null && !isVoiceOffered;
   const goTo = (next: Place) => {
     setPlace(next);
     setView(next.voiceSpot === null ? "review" : "session");
   };
-  return [place, goTo];
+  return [isStranded ? OVERVIEW : place, goTo];
 }
 
-function usePlace(): PlaceState {
-  const [place, setPlace] = useStoredPlace();
+function usePlace(isVoiceOffered: boolean): PlaceState {
+  const [place, setPlace] = useStoredPlace(isVoiceOffered);
   const [inspection, setInspection] = useState(0);
   const [lastMove, setLastMove] = useState<PanelMove | null>(null);
   const [propertyFilter, setPropertyFilter] = useState<Lens | null>(null);
@@ -177,10 +181,10 @@ function usePlace(): PlaceState {
   };
 }
 
-export function useLayerNavigation(): LayerNavigation {
+export function useLayerNavigation(isVoiceOffered: boolean): LayerNavigation {
   const [isOpen, setIsOpen] = useStoredOpen();
   const [isRestored, setIsRestored] = useState(isOpen);
-  const { inspect, move, navigation, place } = usePlace();
+  const { inspect, move, navigation, place } = usePlace(isVoiceOffered);
   const show = (next: Place) => {
     inspect(next, isOpen ? "push" : null);
     setIsOpen(true);

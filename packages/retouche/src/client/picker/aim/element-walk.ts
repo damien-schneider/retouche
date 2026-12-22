@@ -10,7 +10,7 @@ export const AIM_KEYS = [
 
 export type AimKey = (typeof AIM_KEYS)[number];
 
-export interface AimStep {
+interface AimStep {
   backwards: boolean;
   cameFrom: WeakMap<Element, Element>;
   from: Element | null;

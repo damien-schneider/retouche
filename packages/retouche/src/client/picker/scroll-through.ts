@@ -62,17 +62,24 @@ export function scrollThrough(event: WheelEvent): void {
   }
 }
 
+export interface AreaPan {
+  area: Element | null;
+  last: Point | null;
+}
+
 // A finger on the pick layer only pans the page, so the scroll area under it is moved by hand.
 // The first move decides: once the browser has started panning the page, later moves cannot be taken back.
-export function panThrough(layer: HTMLElement, signal: AbortSignal): void {
-  let last: Point | null = null;
-  let area: Element | null = null;
+// The pan outlives its listeners: they are renewed whenever the element under the finger changes.
+export function panThrough(
+  layer: HTMLElement,
+  { pan, signal }: { pan: AreaPan; signal: AbortSignal }
+): void {
   layer.addEventListener(
     "touchstart",
     ({ touches }) => {
       const [touch] = touches;
-      last = touches.length === 1 && touch ? touch : null;
-      area = null;
+      pan.last = touches.length === 1 && touch ? touch : null;
+      pan.area = null;
     },
     { passive: true, signal }
   );
@@ -80,24 +87,24 @@ export function panThrough(layer: HTMLElement, signal: AbortSignal): void {
     "touchmove",
     (event) => {
       const [touch] = event.touches;
-      if (!(last && touch && event.cancelable)) {
-        last = null;
+      if (!(pan.last && touch && event.cancelable)) {
+        pan.last = null;
         return;
       }
       const by = alongMainAxis(
-        last.clientX - touch.clientX,
-        last.clientY - touch.clientY
+        pan.last.clientX - touch.clientX,
+        pan.last.clientY - touch.clientY
       );
-      last = touch;
-      if (area) {
-        scrolled(area, by);
+      pan.last = touch;
+      if (pan.area) {
+        scrolled(pan.area, by);
       } else {
-        area = scrollAreaAt(touch, by);
+        pan.area = scrollAreaAt(touch, by);
       }
-      if (area) {
+      if (pan.area) {
         event.preventDefault();
       } else {
-        last = null;
+        pan.last = null;
       }
     },
     { passive: false, signal }

@@ -1,6 +1,6 @@
 import type { LineRange } from "../../../protocol";
 
-export interface SplicedConfig {
+interface SplicedConfig {
   code: string;
   inserted: LineRange;
 }

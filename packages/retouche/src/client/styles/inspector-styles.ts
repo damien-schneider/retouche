@@ -6,7 +6,7 @@ export const INSPECTOR_STYLES = `
 .dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
 .dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
 .dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
+.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
 .dt-inspector-head h2:focus { outline: none; }
 .dt-section { display: flex; flex-direction: column; gap: 8px; }
 .dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
@@ -37,7 +37,7 @@ export const INSPECTOR_STYLES = `
 .dt-corner-labels text { fill: var(--rt-text-muted); }
 .dt-corner-value { fill: var(--rt-text); font-variant-numeric: tabular-nums; font-weight: 550; }
 .dt-corner-label-element .dt-corner-value { fill: var(--rt-accent-ink); }
-.dt-value { color: var(--rt-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; letter-spacing: -.025em; line-height: 16px; overflow-wrap: anywhere; }
+.dt-value { color: var(--rt-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 16px; overflow-wrap: anywhere; }
 .dt-value[data-change="added"] { color: var(--rt-text); }
 .dt-render-facts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 3px 0; list-style: none; }
 .dt-trace { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
@@ -49,7 +49,7 @@ export const INSPECTOR_STYLES = `
 .dt-code-head .icon-btn { width: var(--head-h); height: var(--head-h); }
 .dt-code-head .icon-btn svg { width: 14px; height: 14px; }
 .dt-path {
-  flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 11px; letter-spacing: -.025em; line-height: 16px;
+  flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 11px; line-height: 16px;
   text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left;
 }
 .dt-path-dir { color: var(--rt-text-faint); }
@@ -128,5 +128,8 @@ ${HOVER_CAPABLE} {
   .dt-trace-step { --head-h: 44px; }
   .dt-prompt .dt-copy { height: 44px; }
   .dt-expand-pill::after { inset: -12px -8px; }
+}
+@media (forced-colors: active) {
+  .dt-code mark[data-change] { color: CanvasText; }
 }
 `;

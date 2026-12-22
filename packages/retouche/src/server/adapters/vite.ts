@@ -39,6 +39,15 @@ async function serveRequest(
   try {
     await sendWebResponse(await answer(handler, exchange), exchange.response);
   } catch (error) {
+    const { response } = exchange;
+    if (response.destroyed) {
+      // The browser left mid-request, a reload during an upload: nobody waits for an answer.
+      return;
+    }
+    if (response.headersSent) {
+      // Vite would end the half-sent answer with its HTML error page.
+      response.destroy();
+    }
     exchange.next(error);
   }
 }
@@ -58,7 +67,11 @@ export function retouche(options: ServerOptions = {}): Plugin {
         options
       );
       handler = createRouteHandler(
-        { ...options, root: options.root ?? config.root },
+        {
+          ...options,
+          root: options.root ?? config.root,
+          urlBase: config.base,
+        },
         env,
         spawnEnv
       );

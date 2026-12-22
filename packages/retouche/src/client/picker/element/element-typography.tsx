@@ -54,10 +54,10 @@ export function ElementTypography({ element }: { element: Element }) {
                 {token}
               </code>
             ))}
-            {value ? (
-              <Value group={group} isAdded value={value} />
-            ) : (
+            {value === "" ? (
               <span className="dt-value">not measured</span>
+            ) : (
+              <Value group={group} isAdded value={value} />
             )}
           </span>
         </li>

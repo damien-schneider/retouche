@@ -10,9 +10,12 @@ import { failure, type RouteOutcome } from "../json-response";
 import type { SourceRequest } from "./source-file";
 import { workspaceRelativePath } from "./workspace-path";
 
-export const QUERY_OR_HASH = /[?#].*$/;
+// Only past a file's extension: a folder may hold a `#` of its own, `/src/C#/App.tsx`.
+export const QUERY_OR_HASH = /(?<=\.\w+)[?#].*$/;
 const SOURCE_MAPPING_URL = /\/\/# sourceMappingURL=(?<url>\S+)\s*$/;
 const MAX_MAP_BYTES = 50 * 1_048_576;
+// Turbopack renames a chunk when its modules change, so maps of old chunks would pile up.
+const MAX_CACHED_MAPS = 20;
 
 const nullableStrings = z
   .array(z.string().nullable())
@@ -52,8 +55,23 @@ async function loadMap(mapPath: string): Promise<SourceMap> {
     JSON.parse(await readFile(mapPath, "utf-8"))
   );
   const map = new SourceMap(payload);
+  mapCache.delete(mapPath);
+  const [oldest] = mapCache.keys();
+  if (oldest !== undefined && mapCache.size >= MAX_CACHED_MAPS) {
+    mapCache.delete(oldest);
+  }
   mapCache.set(mapPath, { map, mtimeMs });
   return map;
+}
+
+// React prints the address its server had for the chunk: a file URL, or a bare path such as `C:%5Capp`.
+function chunkPathOf(frame: string): string {
+  const address = frame
+    .replace(SERVER_FRAME_PREFIX, "")
+    .replace(QUERY_OR_HASH, "");
+  return address.startsWith("file:")
+    ? fileURLToPath(address)
+    : decodeURIComponent(address);
 }
 
 // Server Component frames point into dev-server chunks; their maps live on disk only.
@@ -69,10 +87,7 @@ export async function mapServerFrame(
     return unreadable;
   }
   try {
-    const chunkUrl = request.fileName
-      .replace(SERVER_FRAME_PREFIX, "")
-      .replace(QUERY_OR_HASH, "");
-    const chunkPath = await realpath(fileURLToPath(chunkUrl));
+    const chunkPath = await realpath(chunkPathOf(request.fileName));
     if (workspaceRelativePath(chunkPath, workspaceRoot) === null) {
       return failure<SourceRequest>(
         "Retouche only reads files inside your repository.",

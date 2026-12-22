@@ -56,6 +56,13 @@ describe("the overlay's theme", () => {
     expect(isPressed(await openTheme())).toBeFalsy();
   });
 
+  it("takes a color scheme the app locks with only", async () => {
+    stubSystemTheme("dark");
+    document.documentElement.style.setProperty("color-scheme", "light only");
+
+    expect(isPressed(await openTheme())).toBeFalsy();
+  });
+
   it("follows the system when the app marks no theme", async () => {
     stubSystemTheme("dark");
 

@@ -5,12 +5,12 @@ import type {
   ValueChange,
 } from "./record/render-changes";
 
-export interface RenderFact {
+interface RenderFact {
   description: string;
   name: string | null;
 }
 
-export interface RenderFacts {
+interface RenderFacts {
   count: string;
   last: RenderFact[];
 }

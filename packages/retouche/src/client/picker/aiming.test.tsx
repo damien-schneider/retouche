@@ -82,7 +82,7 @@ function Plans({
   return (
     <ul>
       {isWrapped
-        ? plans.map((plan, index) => <Boxless key={index}>{plan}</Boxless>)
+        ? plans.map((each, index) => <Boxless key={index}>{each}</Boxless>)
         : plans}
     </ul>
   );
@@ -398,6 +398,21 @@ describe("panning the page with a finger while picking", () => {
 
     expect(area.top).toBe(0);
     expect(isLeftToPage).toBeTruthy();
+  });
+
+  it("keeps scrolling the area while the aim moves on to what comes under the finger", async () => {
+    const { layer } = await startPicking();
+    const area = makeScrollArea(screen.getByRole("list"), {
+      x: "hidden",
+      y: "auto",
+    });
+    hover(layer, plan("Free"));
+    pan(layer, 100, 60);
+
+    hover(layer, plan("Team"));
+    fireEvent.touchMove(layer, { touches: [{ clientX: 10, clientY: 40 }] });
+
+    expect(area.top).toBe(60);
   });
 });
 

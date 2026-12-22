@@ -14,7 +14,7 @@ export interface PropertyChange {
   removed: string[];
 }
 
-export interface ClassListChange {
+interface ClassListChange {
   change: "added" | "kept" | "removed";
   token: string;
 }

@@ -14,6 +14,8 @@ Hover a dot to see its number, the component and the overriding classes. The tip
 
 The floating bar counts what there is to review, the call sites behind the dots and the nested corners, or shows a check in the corner of its panel button when there is nothing. It also holds the dots switch, the picker and Session. Click the count and the bar grows into the panel.
 
+While the page shows a modal `<dialog>`, the browser puts it above the whole overlay and makes the rest of the page inert, Retouche included: close the dialog to use the bar.
+
 The bar starts in the middle of the top edge. Drag its grip to park it in any corner or in the middle of the top or bottom edge; the panel opens on the side it last took.
 
 ## The panel
@@ -100,7 +102,7 @@ Click, `Enter` or the end of a drag opens a note card on the element. It holds t
 
 Hovering the code shows how many lines lie above and below, and Expand widens the card to the whole file, scrolled to the element. The card scrolls with the page while it sits by the element, and holds still on the screen once the element has scrolled out from under it.
 
-Each note leaves a numbered marker; click one to edit or remove its note. The notes tray has Copy all and Clear. Copy all hands every note to your coding agent as markdown, with the component, its call site and component lines, its classes and its measured typography. Notes last until you clear them or reload the page. After Clear or a deleted note, the tray offers Undo for 6 seconds, held while the pointer is on the tray.
+Each note leaves a numbered marker; click one to edit or remove its note. The notes tray has Copy all and Clear. Copy all hands every note to your coding agent as markdown, with the component, its call site and component lines, its classes and its measured typography. Notes last until you clear them or reload the page. After Clear, or a note deleted or saved empty, the tray offers Undo for 6 seconds, held while the pointer is on the tray or the keyboard is on Undo.
 
 `⌘C` copies the aimed element alone.
 

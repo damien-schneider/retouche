@@ -10,7 +10,7 @@ import {
   rendersSwitch,
   setUpFlashPage,
   showPage,
-} from "../flashes/flash-page";
+} from "../flashes/testing/flash-page";
 
 const RENDERS_NAME = /renders/i;
 const COMPONENTS_NAME = /components/i;

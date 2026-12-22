@@ -141,9 +141,25 @@ if (typeof window !== "undefined") {
   window.addEventListener("keypress", hideFromHost, true);
 }
 
-// The replay already ran the click's activation; the real one stops at the host.
-export function stopClicksAtHost(host: Element): void {
-  host.addEventListener("click", (event) => {
-    event.stopPropagation();
-  });
+// Our own listeners run inside the shadow root first. Past the host, a page would take a paste meant for
+// a note, or cancel the wheel over the panel under its scroll lock. The replay already ran the click's activation.
+const HOST_BOUND_EVENTS = [
+  "click",
+  "copy",
+  "cut",
+  "paste",
+  "touchmove",
+  "wheel",
+] as const;
+
+export function stopEventsAtHost(host: Element): void {
+  for (const type of HOST_BOUND_EVENTS) {
+    host.addEventListener(
+      type,
+      (event) => {
+        event.stopPropagation();
+      },
+      { passive: true }
+    );
+  }
 }

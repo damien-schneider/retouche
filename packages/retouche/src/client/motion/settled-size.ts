@@ -1,3 +1,4 @@
+import { cssPixels } from "../css-pixels";
 import { animationsOf } from "./followers";
 
 export interface Size {
@@ -10,10 +11,8 @@ function landingOf(effect: KeyframeEffect, axis: keyof Size): number {
 }
 
 function widthCap(element: HTMLElement): number {
-  return (
-    Number.parseFloat(getComputedStyle(element).maxWidth) ||
-    Number.POSITIVE_INFINITY
-  );
+  const cap = cssPixels(getComputedStyle(element).maxWidth);
+  return cap > 0 ? cap : Number.POSITIVE_INFINITY;
 }
 
 export function settledSize(element: HTMLElement): Size {
