@@ -1,4 +1,5 @@
 import { recordedMs } from "../../../clock";
+import type { LiveCode } from "../../../live/live-protocol";
 import type { VoiceSession } from "../../../protocol";
 import type {
   SourceContext,
@@ -15,10 +16,15 @@ import type { VoiceSettings } from "../../voice/session/voice-host";
 import type { LiveListener, LiveSummary, LiveUpload } from "../live";
 import { ListenerLink } from "../send/listener-link";
 import { LiveSender } from "../send/live-sender";
-import { type Receiver, routeReceiver, sendClip } from "../send/receiver";
+import {
+  elementCode,
+  type Receiver,
+  routeReceiver,
+  sendClip,
+} from "../send/receiver";
 import { LiveStorage } from "../storage/live-storage";
 import { liveFile, liveFileName, saveFile } from "./live-file";
-import { LIVE_PAGE } from "./page/live-page";
+import { LIVE_PAGE, stampsOf } from "./page/live-page";
 
 export type SavedRecording = Omit<LiveSummary, "isRecording">;
 
@@ -29,6 +35,9 @@ export interface StudioState {
 }
 
 const LIVE_SLOT = sessionSlot("retouche-live");
+
+// The element's own code, and the nearest around it.
+const SHOWN_PLACES = 2;
 
 function savedRecording(session: VoiceSession): SavedRecording {
   const [first] = session.passages;
@@ -139,6 +148,18 @@ export class LiveStudio {
     }
     return id;
   };
+
+  readonly readCode = async (
+    element: Element,
+    signal: AbortSignal
+  ): Promise<LiveCode> =>
+    this.#route === null
+      ? { places: null }
+      : await elementCode(
+          this.#route,
+          stampsOf(element).slice(0, SHOWN_PLACES),
+          signal
+        );
 
   readonly connect = async (code: string): Promise<void> => {
     await this.#link.connect(code);

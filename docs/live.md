@@ -24,6 +24,17 @@ import { withRetoucheStamps } from "retouche-dev/next-config";
 export default withRetoucheStamps(nextConfig);
 ```
 
+```ts
+// build.ts, with Bun's own bundler
+import { retoucheStamps } from "retouche-dev/bun";
+
+await Bun.build({
+  entrypoints: ["index.html"],
+  outdir: "dist",
+  plugins: [retoucheStamps()],
+});
+```
+
 On Next.js 15, `next build --turbopack` writes no stamps; its webpack build does.
 
 ### 2. Show the button to your team
@@ -65,6 +76,7 @@ export const { GET, POST } = createLiveRoute({
 | `readToken` | What `retouche listen --route` reads with, 32 characters or more. Make one with `openssl rand -hex 32`. Without it, nobody can read |
 | `store` | Where recordings go. `folderStore(path)` needs a disk that stays between requests, which serverless hosts such as Vercel don't have. There, pass `put`, `get`, `list` and `delete` over your own storage, and give it a secret of its own: everyone who reads recordings has the read token |
 | `transcriber` | Optional. Lets people record in browsers without speech recognition, such as Dia, Brave or Firefox. See below |
+| `code` | Optional. Shows the source of the element someone writes a note about. See [Show the code](#show-the-code) |
 
 Recordings are hidden after 7 days and deleted as new ones arrive. If your storage can expire files, set that too: with no new recording, nothing triggers the deletion.
 
@@ -83,14 +95,44 @@ With `notes`, the panel gets a second button, Write a note. Press it, click an e
 - A note goes at once, to the same places as a recording: your route, the browser, the file, and `retouche listen`. To correct one, write another on the same element.
 - It needs no microphone, so it works in every browser.
 - Styles, under the note, shows the element's typography and whether its corner fits the corner around it, measured on the page.
+- Your team can also read [the element's code](#show-the-code) there, once you turn that on. Styles takes its place while open.
 - Escape discards the note, and a second one leaves. Done leaves too, and keeps what you typed.
 
-What needs your code or a development build stays in the [development overlay](overlay.md):
+### Show the code
+
+The note card can show the source of the element, its component, its file and its line. A deployed site has no source, so the build writes it to a file that only your route reads. It works the same with any bundler and any server.
+
+Run `retouche code` in your app's folder, as part of the production build:
+
+```json
+"build": "retouche code .retouche/code.json && next build"
+```
+
+Then let the route read the file:
+
+```ts
+export const { GET, POST } = createLiveRoute({
+  code: async () =>
+    await readFile(join(process.cwd(), ".retouche/code.json"), "utf-8"),
+  // access, readToken, store…
+});
+```
+
+- **Keep the file private.** It holds the source of all your elements. Add `.retouche` to `.gitignore`, and never write the file to a folder your app serves, such as `public` or `dist`.
+- **Everyone `access` lets in can read it**, one element at a time: the route answers with the picked element and the nearest one around it from another file, 40 lines at most each. Everyone else gets a 404.
+- **The file must reach the server.** Next.js copies it when the route names it as above. A build cache must keep it too: with Turborepo, add `.retouche/**` to the `outputs` of `build`. If your API is deployed on its own, copy the file with it. On a server without a disk, bundle it: `code: async () => (await import("./code.json")).default`.
+- **Build the file and the site from the same source.** A page left open during a deploy finds no code for what changed, until it is reloaded.
+
+`retouche code` reads every file Git doesn't ignore, in the whole repository. Without a `.git` folder, as in some Docker builds, it reads the folder it runs in: run it at the root of a monorepo.
+
+### What stays in development
+
+What needs a development build stays in the [development overlay](overlay.md):
 
 | Not on a deployed site | Why |
 | --- | --- |
-| Source code, file names and Open in editor | The page only has [stamps](#stamps). Your clone turns them into a file and a line |
-| Override dots, component names and render counts | They read data that React only keeps in development |
+| Open in editor | The server doesn't know where the code is on your computer |
+| Override dots and render counts | They read data that React only keeps in development |
 | Hold to compare | It re-renders a component, which nobody wants on a live page |
 | Agents changing the code from the page | There is no code there. An agent gets the note in your clone, once you approved it, and the page changes when you deploy |
 
@@ -138,6 +180,6 @@ A stamp looks like `data-rt="f1505d618e88.e"`: the start of the file's Git hash,
 
 The CLI looks the hash up in your clone. It shows the line as deployed and says so when the file has changed since. When it can't find the file, run `git fetch`: the deployed commit isn't in your clone.
 
-An element drawn by a library from npm has no stamp of its own. The recording then names the components of yours around it, nearest first.
+An element drawn by a library from npm has no stamp of its own. The recording then names the components of yours around it, nearest first, and the note card shows the code around it.
 
 Files stored in Git with Windows line endings or a byte order mark, and files in submodules, aren't found.

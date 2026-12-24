@@ -131,6 +131,7 @@ export default defineConfig({
         `${SRC}/live/retouche-live.tsx`,
         `${SRC}/retouche.tsx`,
         `${SRC}/server/handler.ts`,
+        `${SRC}/server/live/route/live-code.ts`,
         `${SRC}/server/live/route/live-route.ts`,
         `${SRC}/server/live/route/live-transcriber.ts`,
         `${SRC}/client/code/element-source.ts`,

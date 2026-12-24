@@ -31,7 +31,7 @@ function stampOf(element: Element): PlacedStamp | null {
 }
 
 /** The element's own stamp, or null when a library drew it, then those of the nearest elements around it written in other files. */
-function stampsOf(element: Element): (string | null)[] {
+export function stampsOf(element: Element): (string | null)[] {
   const own = stampOf(element);
   const byBlob = new Map<string, string>();
   for (const each of shownAncestry(element)) {

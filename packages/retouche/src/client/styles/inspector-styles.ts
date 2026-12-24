@@ -33,25 +33,8 @@ export const MEASURED_STYLES = `
 .dt-value[data-change="added"] { color: var(--rt-text); }
 `;
 
-export const INSPECTOR_STYLES = `${MEASURED_STYLES}
-.dt-inspector { display: flex; flex-direction: column; gap: 14px; }
-.dt-inspector-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; padding: 0 2px; }
-.dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
-.dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
-.dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
-.dt-inspector-head h2:focus { outline: none; }
-.dt-section { display: flex; flex-direction: column; gap: 8px; }
-.dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
-.dt-render-facts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 3px 0; list-style: none; }
-.dt-trace { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
-.dt-trace-step { --head-h: 26px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 10px; min-width: 0; }
-.dt-trace .dt-section-title { margin: 0 0 0 2px; line-height: var(--head-h); white-space: nowrap; }
-.dt-trace .dt-section-title svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -3px; color: var(--rt-accent-ink); }
-.dt-trace-step[data-change="removed"] .dt-section-title svg { color: var(--rt-text-faint); }
-.dt-code-head { display: flex; align-items: center; gap: 4px; min-width: 0; margin-right: calc((14px - var(--head-h)) / 2); }
-.dt-code-head .icon-btn { width: var(--head-h); height: var(--head-h); }
-.dt-code-head .icon-btn svg { width: 14px; height: 14px; }
+/** Lines of source, and the path they come from. */
+export const SOURCE_STYLES = `
 .dt-path {
   flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 11px; line-height: 16px;
   text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left;
@@ -59,16 +42,6 @@ export const INSPECTOR_STYLES = `${MEASURED_STYLES}
 .dt-path-dir { color: var(--rt-text-faint); }
 .dt-path-file { color: var(--rt-text); }
 .dt-path-line { color: var(--rt-text-muted); font-variant-numeric: tabular-nums; }
-.dt-status { margin: 0; color: var(--rt-text-muted); font-size: 12px; }
-.dt-trace-step > :is(.dt-status, .dt-error) { padding: 4px 0; font-size: 12px; line-height: 16px; text-wrap: pretty; }
-.dt-prompt {
-  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-left: 2px;
-  color: var(--rt-text-muted); font-size: 12.5px; line-height: 16px;
-}
-.dt-prompt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dt-prompt .dt-copy { flex: none; height: 28px; padding: 0 10px; font-size: 12px; transition: background-color 120ms var(--rt-ease), opacity 140ms var(--rt-ease); }
-.dt-prompt .dt-copy svg { width: 14px; height: 14px; }
-.dt-prompt [data-outcome="failed"], .dt-prompt [data-outcome="failed"] svg { color: var(--rt-error-ink); }
 .dt-code-frame { position: relative; grid-column: 1 / -1; min-width: 0; }
 .dt-code {
   --gutter: 52px; --edge-shade: light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 34%));
@@ -100,6 +73,44 @@ export const INSPECTOR_STYLES = `${MEASURED_STYLES}
 .dt-code mark { margin: 0 -1px; padding: 1px; border-radius: 3px; background: none; color: inherit; }
 .dt-code mark[data-change="added"] { background: color-mix(in srgb, var(--rt-accent) 22%, transparent); }
 .dt-code mark[data-change="removed"] { outline: 1px dashed color-mix(in srgb, var(--rt-text-faint) 70%, transparent); outline-offset: -1px; color: var(--rt-text-muted); }
+@supports (animation-timeline: scroll()) {
+  .dt-code-frame { timeline-scope: --dt-code; }
+  .dt-code { scroll-timeline: --dt-code block; }
+}
+@media (forced-colors: active) {
+  .dt-code mark[data-change] { color: CanvasText; }
+}
+`;
+
+export const INSPECTOR_STYLES = `${MEASURED_STYLES}${SOURCE_STYLES}
+.dt-inspector { display: flex; flex-direction: column; gap: 14px; }
+.dt-inspector-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; padding: 0 2px; }
+.dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
+.dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
+.dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
+.dt-inspector-head h2:focus { outline: none; }
+.dt-section { display: flex; flex-direction: column; gap: 8px; }
+.dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.dt-render-facts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 3px 0; list-style: none; }
+.dt-trace { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.dt-trace-step { --head-h: 26px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 10px; min-width: 0; }
+.dt-trace .dt-section-title { margin: 0 0 0 2px; line-height: var(--head-h); white-space: nowrap; }
+.dt-trace .dt-section-title svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -3px; color: var(--rt-accent-ink); }
+.dt-trace-step[data-change="removed"] .dt-section-title svg { color: var(--rt-text-faint); }
+.dt-code-head { display: flex; align-items: center; gap: 4px; min-width: 0; margin-right: calc((14px - var(--head-h)) / 2); }
+.dt-code-head .icon-btn { width: var(--head-h); height: var(--head-h); }
+.dt-code-head .icon-btn svg { width: 14px; height: 14px; }
+.dt-status { margin: 0; color: var(--rt-text-muted); font-size: 12px; }
+.dt-trace-step > :is(.dt-status, .dt-error) { padding: 4px 0; font-size: 12px; line-height: 16px; text-wrap: pretty; }
+.dt-prompt {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-left: 2px;
+  color: var(--rt-text-muted); font-size: 12.5px; line-height: 16px;
+}
+.dt-prompt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-prompt .dt-copy { flex: none; height: 28px; padding: 0 10px; font-size: 12px; transition: background-color 120ms var(--rt-ease), opacity 140ms var(--rt-ease); }
+.dt-prompt .dt-copy svg { width: 14px; height: 14px; }
+.dt-prompt [data-outcome="failed"], .dt-prompt [data-outcome="failed"] svg { color: var(--rt-error-ink); }
 .dt-expand { position: absolute; inset-inline: 0; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 16px; }
 .dt-expand[data-edge="above"] { top: -8px; }
 .dt-expand[data-edge="below"] { bottom: -8px; }
@@ -121,8 +132,6 @@ ${HOVER_CAPABLE} {
   .dt-code-frame:not(:hover) [data-edge="below"] .dt-expand-pill:not(:focus-visible) { translate: 0 -3px; }
 }
 @supports (animation-timeline: scroll()) {
-  .dt-code-frame { timeline-scope: --dt-code; }
-  .dt-code { scroll-timeline: --dt-code block; }
   .dt-expand-reach:not(:hover, :focus-within) { animation: dt-reach-start linear both; animation-timeline: --dt-code; animation-range: 0 16px; }
   [data-edge="below"] > .dt-expand-reach:not(:hover, :focus-within) { animation-name: dt-reach-end; animation-range: calc(100% - 16px) 100%; }
 }
@@ -132,8 +141,5 @@ ${HOVER_CAPABLE} {
   .dt-trace-step { --head-h: 44px; }
   .dt-prompt .dt-copy { height: 44px; }
   .dt-expand-pill::after { inset: -12px -8px; }
-}
-@media (forced-colors: active) {
-  .dt-code mark[data-change] { color: CanvasText; }
 }
 `;

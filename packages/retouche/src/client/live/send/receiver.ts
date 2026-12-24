@@ -4,6 +4,8 @@ import {
   LISTEN_ORIGIN,
   LIVE_HEADER,
   LIVE_SHOT_TYPE,
+  type LiveCode,
+  liveCodeSchema,
   livePairAnswerSchema,
   type LiveReceipt,
   liveReceiptSchema,
@@ -166,6 +168,21 @@ export async function offeredTranscribers(
   });
   const { transcribers } = await answerAs(response, voiceTranscribersSchema);
   return transcribers;
+}
+
+/** What the app's route shows of the source behind `stamps`. */
+export async function elementCode(
+  receiver: Receiver,
+  stamps: (string | null)[],
+  signal: AbortSignal
+): Promise<LiveCode> {
+  const response = await deliver(receiver, {
+    body: JSON.stringify({ stamps }),
+    path: "/code",
+    signal,
+    type: "application/json",
+  });
+  return await answerAs(response, liveCodeSchema);
 }
 
 export async function sendClip(

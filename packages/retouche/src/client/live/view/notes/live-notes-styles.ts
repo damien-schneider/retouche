@@ -13,6 +13,10 @@ export const LIVE_NOTES_STYLES = `
 }
 .dt-live-facts > .dt-hint { margin: 0; padding: 0 4px; }
 .dt-live-facts > .dt-diff { flex: none; }
+.dt-live-code { display: flex; flex: 0 1 auto; flex-direction: column; min-width: 0; min-height: 0; border-top: var(--hairline) solid var(--rt-border); overflow: clip; }
+.dt-live-code[hidden] { display: none; }
+.dt-element-code .dt-live-code .dt-code { max-height: 280px; }
+.dt-live-code-note { flex: none; margin: 0; padding: 10px 12px; color: var(--rt-text-muted); font-size: 12px; line-height: 16px; text-wrap: pretty; }
 /* iOS zooms the page into a field whose text is smaller than this. */
 @media (pointer: coarse) {
   .dt-note-field { font-size: 16px; line-height: 22px; }

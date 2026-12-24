@@ -3,6 +3,8 @@ import { vi } from "vitest";
 
 import {
   LIVE_HEADER,
+  type LiveCodePlace,
+  liveCodeRequestSchema,
   livePairRequestSchema,
   type LiveSession,
   liveSessionSchema,
@@ -14,6 +16,8 @@ import { network } from "../../../testing/network";
 type Answer = "lost" | number;
 
 export interface FakeReceiver {
+  /** Stamp to source. Null for a route that shows no code. */
+  places: Record<string, LiveCodePlace> | null;
   /** Null for a page that connects without a code, or the one-time code that pairs it. */
   code: string | null;
   hasAgent: boolean | null;
@@ -46,7 +50,13 @@ function refusal(answer: Answer): Response {
     : HttpResponse.json({ error: "Refused." }, { status: answer });
 }
 
-type Kind = "pair" | "session" | "shot" | "transcribers" | "transcript";
+type Kind =
+  | "code"
+  | "pair"
+  | "session"
+  | "shot"
+  | "transcribers"
+  | "transcript";
 
 function isPaired({ code }: FakeReceiver, request: Request): boolean {
   return (
@@ -62,7 +72,7 @@ function turnedAway(
 ): Response | null {
   receiver.requests.push(kind);
   const queued =
-    kind === "pair" || kind === "transcribers"
+    kind === "code" || kind === "pair" || kind === "transcribers"
       ? undefined
       : receiver.next[kind].shift();
   const answer = receiver.outage ?? queued;
@@ -83,6 +93,18 @@ async function pairAnswer(
   return code === receiver.code
     ? HttpResponse.json({ token: TOKEN })
     : refusal(401);
+}
+
+async function codeAnswer(
+  { places }: FakeReceiver,
+  request: Request
+): Promise<Response> {
+  const { stamps } = liveCodeRequestSchema.parse(await request.json());
+  return HttpResponse.json({
+    places:
+      places &&
+      stamps.map((stamp) => (stamp === null ? null : (places[stamp] ?? null))),
+  });
 }
 
 async function receipt(
@@ -110,19 +132,30 @@ async function keptShot(
   return new HttpResponse(null, { status: 204 });
 }
 
-/** Stands in for the app's route or for `retouche listen`: the same wire, kept in memory. */
-export function serveReceiver(base: string): FakeReceiver {
-  const receiver: FakeReceiver = {
+function newReceiver(): FakeReceiver {
+  return {
     code: null,
     hasAgent: null,
     next: { session: [], shot: [], transcript: [] },
     outage: null,
+    places: null,
     requests: [],
     sessions: new Map(),
     shots: new Map(),
     transcribers: [],
   };
+}
+
+/** Stands in for the app's route or for `retouche listen`: the same wire, kept in memory. */
+export function serveReceiver(base: string): FakeReceiver {
+  const receiver = newReceiver();
   network.use(
+    http.post(
+      `${base}/code`,
+      async ({ request }) =>
+        turnedAway(receiver, request, "code") ??
+        (await codeAnswer(receiver, request))
+    ),
     http.post(
       `${base}/pair`,
       async ({ request }) =>

@@ -12,6 +12,8 @@ export interface CodeMarks {
 
 export interface SourceReading {
   excerpt: LineRange | null;
+  /** The number the file gives to the first of `lines`. */
+  firstLine: number;
   focus: LineRange | null;
   inserted: LineRange | null;
   lines: readonly ParsedLine[];
@@ -97,11 +99,33 @@ export function readSource(
   const focus = (isFileWide ? tokenLines(lines, pattern) : null) ?? marked;
   return {
     excerpt: excerptOf(focus, lines.length, size),
+    firstLine: 1,
     focus,
     inserted: null,
     lines,
     marked,
     pattern,
+  };
+}
+
+/** Part of a file, from `line` on, where the rest of it is not known. */
+export function readExcerpt({
+  code,
+  line,
+  path,
+}: {
+  code: string;
+  line: number;
+  path: string;
+}): SourceReading {
+  return {
+    excerpt: null,
+    firstLine: line,
+    focus: null,
+    inserted: null,
+    lines: syntaxLines(code, path),
+    marked: null,
+    pattern: null,
   };
 }
 

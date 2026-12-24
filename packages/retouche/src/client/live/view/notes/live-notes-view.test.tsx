@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { clickOn, giveElementsSize } from "../../../testing/layer-page";
+import { giveElementsSize } from "../../../testing/layer-page";
 import {
   voicePassage,
   voiceSession,
@@ -10,69 +10,20 @@ import { OPEN_NAME } from "../live-dock";
 import { LIVE_HINTS } from "../live-problem";
 import { RECORD_NAME, WRITE_NAME } from "../panel/live-panel";
 import { openPanel, RECORDED, showLive } from "../testing/fake-live";
+import { NOTES_PAGE, onPage, showNotes } from "../testing/notes-page";
 import { SEND_NOTE_NAME, STYLES_NAME } from "./live-note-card";
 import { DONE_NAME } from "./picking-bar";
-
-type FirstState = Parameters<typeof showLive>[0];
 
 beforeAll(giveElementsSize);
 
 beforeEach(() => {
-  document.body.innerHTML =
-    '<main><button class="text-sm">Subscribe</button><p>$20 a month</p></main>';
+  document.body.innerHTML = NOTES_PAGE;
 });
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
 });
-
-function onPage(selector: string): Element {
-  const element = document.querySelector(`main ${selector}`);
-  if (element === null) {
-    throw new Error(`The page has no ${selector}`);
-  }
-  return element;
-}
-
-/** The overlay with notes on, its panel open. */
-function showNotes(
-  first: FirstState = {},
-  options: { isSentToSite?: boolean } = {}
-) {
-  const shown = showLive(first, { hasNotes: true, ...options });
-  const panel = openPanel(shown);
-  const { overlay } = shown;
-  const button = (name: string) =>
-    within(overlay).queryByRole("button", { name });
-  const press = (name: string) => {
-    fireEvent.click(within(overlay).getByRole("button", { name }));
-  };
-  const layer = () => within(overlay).queryByRole("application");
-  const field = () => within(overlay).queryByRole("textbox", { name: "Note" });
-  return {
-    ...shown,
-    button,
-    field,
-    layer,
-    panel,
-    pick: (selector: string) => {
-      const over = layer();
-      if (over === null) {
-        throw new Error("Nothing is being picked");
-      }
-      clickOn(over, onPage(selector));
-    },
-    press,
-    pressKey: (key: string) =>
-      fireEvent.keyDown(field() ?? document.body, { key }),
-    type: (text: string) => {
-      fireEvent.change(within(overlay).getByRole("textbox", { name: "Note" }), {
-        target: { value: text },
-      });
-    },
-  };
-}
 
 /** What the recorder reports once it has the notes with these ids. */
 function sessionWith(...ids: string[]) {

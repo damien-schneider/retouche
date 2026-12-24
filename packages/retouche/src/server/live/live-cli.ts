@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { z } from "zod";
 
 import { isLoopbackHostname } from "../../host/loopback-host";
@@ -5,6 +7,7 @@ import { failure, type RouteOutcome } from "../json-response";
 import { resolveProjectRoots } from "../source/project-roots";
 import { cliOptions } from "../voice/follow/follow-cli";
 import { projectFolder, projectId } from "../voice/user-folders";
+import { writeCodeTable } from "./code/write-table";
 import { listenToPage } from "./listen/listen-page";
 import { openRecording } from "./open/open-recording";
 import {
@@ -13,7 +16,7 @@ import {
 } from "./resolve/stamp-resolver";
 import { agentHint } from "./terminal/agent-hint";
 import { processTerminal } from "./terminal/terminal";
-import { LISTEN_USAGE, OPEN_USAGE } from "./usage";
+import { CODE_USAGE, LISTEN_USAGE, OPEN_USAGE } from "./usage";
 import { watchRoute } from "./watch/watch-route";
 
 const TOKEN_VARIABLE = "RETOUCHE_LIVE_TOKEN";
@@ -109,6 +112,19 @@ function listenSite(args: string[]): RouteOutcome<Site> {
   return path.ok
     ? { ok: true, value: { origin: origin.value, route: path.value } }
     : path;
+}
+
+export async function runCode(args: string[]): Promise<number> {
+  const [file, ...rest] = args;
+  if (file === undefined || file.startsWith("-") || rest.length > 0) {
+    return fail("Name one file.", CODE_USAGE);
+  }
+  const elements = await writeCodeTable(process.cwd(), resolve(file));
+  if (elements === 0) {
+    return fail("Found no element in the source of this app.", CODE_USAGE);
+  }
+  process.stdout.write(`Wrote the code of ${elements} elements to ${file}\n`);
+  return 0;
 }
 
 export async function runOpen(args: string[], script: string): Promise<number> {

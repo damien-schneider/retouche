@@ -88,7 +88,7 @@ function SourceLines({
 }) {
   const targetRef = useCenteredLine(viewRef);
   useScrollInBounds(viewRef);
-  const { focus, inserted, lines, marked, pattern } = reading;
+  const { firstLine, focus, inserted, lines, marked, pattern } = reading;
   const isFileWide = marks.scope === "file";
   return (
     <pre className="dt-code" ref={viewRef}>
@@ -105,7 +105,7 @@ function SourceLines({
               ref={number === focus?.start ? targetRef : undefined}
             >
               <span className="dt-line-number">
-                {lineLabel(number, inserted)}
+                {lineLabel(firstLine - 1 + number, inserted)}
               </span>
               <span>
                 <LineText

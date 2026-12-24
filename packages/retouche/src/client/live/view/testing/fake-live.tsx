@@ -49,6 +49,9 @@ function fakeActions(): FakeLiveActions {
     download: vi.fn<LiveActions["download"]>().mockResolvedValue(),
     loadShot: vi.fn<LiveActions["loadShot"]>().mockResolvedValue("blob:shot"),
     pause: vi.fn<LiveActions["pause"]>(),
+    readCode: vi
+      .fn<LiveActions["readCode"]>()
+      .mockResolvedValue({ places: null }),
     remove: vi.fn<LiveActions["remove"]>().mockResolvedValue(),
     resume: vi.fn<LiveActions["resume"]>(),
     retry: vi.fn<LiveActions["retry"]>(),

@@ -110,6 +110,41 @@ describe("a request typed on a deployed page", () => {
   });
 });
 
+const NEVER = new AbortController().signal;
+
+describe("the code of an element of a deployed page", () => {
+  const PLACE = {
+    code: "<button />",
+    component: "Upgrade",
+    isCut: false,
+    line: 3,
+    path: "src/upgrade.tsx",
+  };
+
+  it("comes from the app's route, with that of the nearest element around it", async () => {
+    const route = serveReceiver(location.origin + ROUTE);
+    route.places = { [PRICE_STAMP]: { ...PLACE, line: 9 }, [STAMP]: PLACE };
+    await openPage({ sendTo: ROUTE });
+    const section = addToPage(
+      `<section data-rt="ffffffffffff.1"><div data-rt="${STAMP}"><b data-rt="${PRICE_STAMP}"></b></div></section>`
+    );
+    const [inner] = section.querySelectorAll("b");
+
+    const { places } = await live().actions.readCode(inner ?? section, NEVER);
+
+    expect(places).toStrictEqual([{ ...PLACE, line: 9 }, null]);
+  });
+
+  it("is asked of nobody without a route", async () => {
+    await openPage();
+
+    await expect(
+      live().actions.readCode(upgradeButton(), NEVER)
+    ).resolves.toStrictEqual({ places: null });
+    expect(strayRequests()).toStrictEqual([]);
+  });
+});
+
 describe("a request typed on a page with a route", () => {
   it("is not called sent before the route has it", async () => {
     const route = serveReceiver(location.origin + ROUTE);

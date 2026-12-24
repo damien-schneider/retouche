@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { blobHash } from "../../../stamp/blob-hash";
 import { workspaceRelativePath } from "../../source/workspace-path";
 
+const FILES_READ_AT_ONCE = 64;
+
 export interface RepositoryFile {
   absolutePath: string;
   blob: string;
@@ -31,4 +33,21 @@ export async function readRepositoryFile(
   } catch {
     return null;
   }
+}
+
+/** The readable ones among `paths`. */
+export async function readRepositoryFiles(
+  repositoryRoot: string,
+  paths: readonly string[]
+): Promise<RepositoryFile[]> {
+  const files: RepositoryFile[] = [];
+  // Batches, because a large repository has more files than a process may open.
+  for (let from = 0; from < paths.length; from += FILES_READ_AT_ONCE) {
+    const batch = paths.slice(from, from + FILES_READ_AT_ONCE);
+    const read = await Promise.all(
+      batch.map(async (path) => await readRepositoryFile(repositoryRoot, path))
+    );
+    files.push(...read.filter((file) => file !== null));
+  }
+  return files;
 }

@@ -8,15 +8,13 @@ import {
   type ProjectRoots,
   resolveProjectRoots,
 } from "../../source/project-roots";
+import { elementOpening } from "./element-opening";
 import { GitRepository } from "./git-repository";
 import { type BlobPlace, RepositorySnapshot } from "./repository-snapshot";
 
-const DEPLOYED_LINES = 6;
-const DEPLOYED_CHARS = 600;
+const DEPLOYED = { chars: 600, lines: 6 };
 // One session names the same few files in hundreds of moments, while the agent edits them.
 const SNAPSHOT_MS = 2000;
-const LINE_BREAK = /\r?\n/u;
-const INDENT = /^[\t ]*/u;
 
 export interface ResolvedElement {
   around: VoiceSite[];
@@ -41,18 +39,6 @@ interface Version {
 interface Written {
   component: string | null;
   site: VoiceSite;
-}
-
-function openingLines(code: string, { column, end, start }: HostElement) {
-  const lineStart = start - column;
-  const indent = INDENT.exec(code.slice(lineStart, start))?.[0].length ?? 0;
-  const lines = code.slice(start, end).split(LINE_BREAK, DEPLOYED_LINES);
-  return lines
-    .map((text) =>
-      text.slice(Math.min(indent, INDENT.exec(text)?.[0].length ?? 0))
-    )
-    .join("\n")
-    .slice(0, DEPLOYED_CHARS);
 }
 
 class GitStampResolver implements StampResolver {
@@ -104,7 +90,10 @@ class GitStampResolver implements StampResolver {
       component: element.component,
       site: {
         absolutePath: place.file?.absolutePath ?? null,
-        deployed: { code: openingLines(version.code, element), isCurrent },
+        deployed: {
+          code: elementOpening(version.code, element, DEPLOYED).code,
+          isCurrent,
+        },
         line: element.line,
         path: place.path,
       },

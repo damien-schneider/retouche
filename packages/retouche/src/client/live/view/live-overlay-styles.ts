@@ -1,6 +1,6 @@
 import { CONTENT_STYLES } from "../../styles/content-styles";
 import { DOTS_STYLES } from "../../styles/dots-styles";
-import { MEASURED_STYLES } from "../../styles/inspector-styles";
+import { MEASURED_STYLES, SOURCE_STYLES } from "../../styles/inspector-styles";
 import { CARD_STYLES } from "../../styles/notes-styles";
 import { PICKER_STYLES } from "../../styles/picker-styles";
 import {
@@ -68,6 +68,7 @@ export const LIVE_OVERLAY_STYLES = [
   PICKER_STYLES,
   CARD_STYLES,
   MEASURED_STYLES,
+  SOURCE_STYLES,
   LIVE_STYLES,
   VIEW_STYLES,
   FEEDBACK_STYLES,

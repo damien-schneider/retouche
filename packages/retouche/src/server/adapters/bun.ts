@@ -1,4 +1,8 @@
+import { readFile } from "node:fs/promises";
+
 import { ROUTE_BASE } from "../../protocol";
+import { stampSource } from "../../stamp/stamp-source";
+import { STAMPED_FILE } from "../../stamp/stamped-files";
 import { machineAddresses, rejectOtherMachine } from "../guard/request-guard";
 import { createProcessRouteHandler } from "../handler";
 import type { ServerOptions } from "../options";
@@ -16,7 +20,46 @@ export type BunRouteHandler = (
   server: BunServer
 ) => Promise<Response>;
 
+interface BunLoaded {
+  contents: string;
+  loader: "jsx" | "tsx";
+}
+
+/** The part of Bun's own plugin type this one uses. */
+export interface BunStampPlugin {
+  name: string;
+  setup: (build: {
+    onLoad: (
+      constraints: { filter: RegExp },
+      load: (file: { path: string }) => Promise<BunLoaded | undefined>
+    ) => void;
+  }) => void;
+}
+
 const BUN_ROUTE = `${ROUTE_BASE}/*` as const;
+
+async function stampedModule(path: string): Promise<BunLoaded | undefined> {
+  const stamped = stampSource(await readFile(path, "utf-8"), path);
+  return stamped === null
+    ? undefined
+    : {
+        contents: stamped.code,
+        loader: path.endsWith(".tsx") ? "tsx" : "jsx",
+      };
+}
+
+/** Marks every element of a production build with the source line it comes from, for live recordings. */
+export function retoucheStamps(): BunStampPlugin {
+  return {
+    name: "retouche-stamps",
+    setup: (build) => {
+      build.onLoad(
+        { filter: STAMPED_FILE },
+        async ({ path }) => await stampedModule(path)
+      );
+    },
+  };
+}
 
 export function retoucheRoutes(
   options: ServerOptions = {}

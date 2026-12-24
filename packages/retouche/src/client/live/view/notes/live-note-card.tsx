@@ -7,6 +7,7 @@ import { isSubmitEnter } from "../../../picker/aim/keyboard";
 import { ElementTypography } from "../../../picker/element/element-typography";
 import { NoteForm } from "../../../picker/notes/note-form";
 import { ArrowUpIcon, ChevronDownIcon } from "../../../shell/icons";
+import { LiveElementCode } from "./live-element-code";
 import { PICKING_BAR_ROOM } from "./picking-bar";
 import type { LiveNotes } from "./use-live-notes";
 
@@ -40,7 +41,7 @@ function SendRow({ hasText }: { hasText: boolean }) {
   );
 }
 
-/** What the page alone tells about an element: a deployed site has no code to show. */
+/** What the page alone tells about an element. */
 function MeasuredStyles({ element }: { element: Element }) {
   const corner = measuredCornerOf(element);
   return (
@@ -65,7 +66,7 @@ function ElementStyles({
   subject: string;
 }) {
   return (
-    <div className="dt-element-code">
+    <>
       <button
         aria-expanded={isOpen}
         className="dt-element-code-head dt-live-facts-toggle"
@@ -77,7 +78,7 @@ function ElementStyles({
         <ChevronDownIcon />
       </button>
       {isOpen && <MeasuredStyles element={element} />}
-    </div>
+    </>
   );
 }
 
@@ -90,7 +91,8 @@ export function LiveNoteCard({
   layerRef: RefObject<HTMLElement | null>;
   notes: LiveNotes;
 }) {
-  const { draft, isInspecting, send, setDraft, setIsInspecting } = notes;
+  const { draft, isInspecting, readCode, send, setDraft, setIsInspecting } =
+    notes;
   const subject = elementTag(null, element.localName);
   return (
     <NoteForm
@@ -110,14 +112,21 @@ export function LiveNoteCard({
       placeholder="What should change?"
       subject={subject}
     >
-      <ElementStyles
-        element={element}
-        isOpen={isInspecting}
-        onToggle={() => {
-          setIsInspecting(!isInspecting);
-        }}
-        subject={subject}
-      />
+      <div className="dt-element-code">
+        <ElementStyles
+          element={element}
+          isOpen={isInspecting}
+          onToggle={() => {
+            setIsInspecting(!isInspecting);
+          }}
+          subject={subject}
+        />
+        <LiveElementCode
+          element={element}
+          isHidden={isInspecting}
+          readCode={readCode}
+        />
+      </div>
     </NoteForm>
   );
 }

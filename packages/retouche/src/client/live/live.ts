@@ -1,3 +1,4 @@
+import type { LiveCode } from "../../live/live-protocol";
 import type { ListedTranscriber, VoiceSession } from "../../protocol";
 import type { CaptureProblem, RecorderPhase, VoiceFeed } from "../voice/voice";
 
@@ -37,6 +38,8 @@ export interface LiveActions {
   /** Shot id to an object URL. */
   loadShot: (shotId: string) => Promise<string | null>;
   pause: () => void;
+  /** The source of the element, then of the nearest one around it written in another file. */
+  readCode: (element: Element, signal: AbortSignal) => Promise<LiveCode>;
   remove: (id: string) => Promise<void>;
   resume: () => void;
   retry: () => void;

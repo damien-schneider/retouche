@@ -1,4 +1,5 @@
 import type {
+  LiveCode,
   LiveListing,
   LivePairAnswer,
   LiveReceipt,
@@ -36,6 +37,7 @@ type RouteBody =
   | ApplyStatus
   | ErrorBody
   | FollowMode
+  | LiveCode
   | LiveListing
   | LivePairAnswer
   | LiveReceipt

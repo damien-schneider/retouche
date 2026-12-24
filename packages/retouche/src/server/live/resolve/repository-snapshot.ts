@@ -1,12 +1,13 @@
-import { join, relative, sep } from "node:path";
-
 import { STAMP_BLOB_LENGTH } from "../../../stamp/stamp";
 import { isStampedFile } from "../../../stamp/stamped-files";
 import type { ProjectRoots } from "../../source/project-roots";
 import type { GitRepository } from "./git-repository";
-import { readRepositoryFile, type RepositoryFile } from "./repository-file";
-
-const FILES_READ_AT_ONCE = 64;
+import { nearestPath } from "./nearest-path";
+import {
+  readRepositoryFile,
+  readRepositoryFiles,
+  type RepositoryFile,
+} from "./repository-file";
 
 /** The start of a blob hash, as a stamp has it, to the paths of the files with that content. */
 type PathsByBlob = ReadonlyMap<string, string[]>;
@@ -56,16 +57,16 @@ export class RepositorySnapshot {
     this.#tracked ??= this.#trackedPaths();
     const tracked = await this.#tracked;
     const known =
-      this.#nearest(tracked.get(blob)) ??
+      nearestPath(this.#roots, tracked.get(blob)) ??
       lastPath ??
-      this.#nearest(await this.#pastPaths(blob));
+      nearestPath(this.#roots, await this.#pastPaths(blob));
     const file = known === null ? null : await this.#read(known);
     if (known !== null && file !== null) {
       return { file, path: known };
     }
     this.#working ??= this.#workingPaths();
     const working = await this.#working;
-    const moved = this.#nearest(working.get(blob));
+    const moved = nearestPath(this.#roots, working.get(blob));
     if (moved !== null) {
       return { file: await this.#read(moved), path: moved };
     }
@@ -90,39 +91,15 @@ export class RepositorySnapshot {
   /** Every source file as it is on disk, for a build made from code nobody committed. */
   async #workingPaths(): Promise<PathsByBlob> {
     const listed = await this.#git.workingPaths();
-    const paths = listed.filter(isStampedFile);
-    const files: RepositoryFile[] = [];
-    // Batches, because a large repository has more files than a process may open.
-    for (let from = 0; from < paths.length; from += FILES_READ_AT_ONCE) {
-      const batch = paths.slice(from, from + FILES_READ_AT_ONCE);
-      const read = await Promise.all(
-        batch.map(async (path) => await this.#read(path))
-      );
-      files.push(...read.filter((file) => file !== null));
-    }
-    return pathsByBlob(files);
+    return pathsByBlob(
+      await readRepositoryFiles(
+        this.#roots.workspaceRoot,
+        listed.filter(isStampedFile)
+      )
+    );
   }
 
   async #read(path: string): Promise<RepositoryFile | null> {
     return await readRepositoryFile(this.#roots.workspaceRoot, path);
-  }
-
-  /** Files with the same content can't be told apart: take the one closest to the app. */
-  #nearest(paths: readonly string[] = []): string | null {
-    const [nearest] = paths.toSorted((one, other) => {
-      const stepsUp = this.#stepsUp(one) - this.#stepsUp(other);
-      const depth = one.split("/").length - other.split("/").length;
-      const order = Number(one > other) - Number(one < other);
-      return [stepsUp, depth, order].find((sign) => sign !== 0) ?? 0;
-    });
-    return nearest ?? null;
-  }
-
-  /** How many folders up from the app the file's nearest shared folder is. */
-  #stepsUp(path: string): number {
-    const { root, workspaceRoot } = this.#roots;
-    return relative(root, join(workspaceRoot, path))
-      .split(sep)
-      .filter((step) => step === "..").length;
   }
 }

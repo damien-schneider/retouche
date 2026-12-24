@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { MarkedNote } from "../../../picker/notes/note-markers";
-import type { Live } from "../../live";
+import type { Live, LiveActions } from "../../live";
 
 interface OpenNote {
   element: Element;
@@ -25,6 +25,7 @@ export interface LiveNotes extends NoteCardState {
   isInspecting: boolean;
   isPicking: boolean;
   list: MarkedNote<string>[];
+  readCode: LiveActions["readCode"];
   send: () => void;
   setIsInspecting: (isInspecting: boolean) => void;
   start: () => void;
@@ -74,6 +75,7 @@ export function useLiveNotes({
     isInspecting,
     isPicking,
     list: written.filter(({ id }) => passageIds.has(id)),
+    readCode: actions.readCode,
     send: () => {
       const text = note.draft.trim();
       if (note.card === null || text === "") {

@@ -1,5 +1,6 @@
 import type { Live, LiveActions, LiveSummary } from "../src/client/live/live";
 import type { VoiceFeed, VoiceLive } from "../src/client/voice/voice";
+import type { LiveCodePlace } from "../src/live/live-protocol";
 import type { VoiceMoment, VoicePassage, VoiceSession } from "../src/protocol";
 
 const SHOT = { height: 800, width: 1280 };
@@ -239,11 +240,38 @@ function handoverActions(update: LiveUpdate) {
   };
 }
 
+const DEMO_PLACES: LiveCodePlace[] = [
+  {
+    code: `<button
+  className={cn(buttonVariants({ size, variant }), className)}
+  type="button"
+  {...props}
+>
+  {children}
+</button>`,
+    component: "Button",
+    isCut: false,
+    line: 42,
+    path: "packages/ui/src/components/button.tsx",
+  },
+  {
+    code: `<section className="flex flex-col gap-6">
+  <h2 className="text-2xl font-semibold">Pricing</h2>
+  <Button size="lg">Upgrade</Button>
+</section>`,
+    component: "PricingPage",
+    isCut: false,
+    line: 118,
+    path: "apps/web/src/app/pricing/page.tsx",
+  },
+];
+
 export function fakeActions(update: LiveUpdate): LiveActions {
   return {
     ...handoverActions(update),
     ...recorderActions(update),
     loadShot: drawnPage,
+    readCode: async () => await Promise.resolve({ places: DEMO_PLACES }),
     remove: async (id) => {
       await Promise.resolve();
       update((live) => ({

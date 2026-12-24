@@ -101,6 +101,7 @@ function studioActions(
     download: studio.download,
     loadShot,
     pause,
+    readCode: studio.readCode,
     remove: studio.remove,
     retry: studio.retry,
     setLanguage: (language) => {

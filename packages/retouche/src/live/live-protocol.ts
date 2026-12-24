@@ -35,6 +35,10 @@ const { endedAt, language, moments, origin, passages, startedAt, revision } =
 
 const factSchema = z.string().max(1000);
 
+const elementStampsSchema = z
+  .array(stampSchema.nullable())
+  .max(LIVE_MAX_STAMPS);
+
 // No component and no source location: a page could name any file. Whoever receives the session
 // works both out from the stamps, against its own repository.
 const liveElementSchema = z.object({
@@ -42,7 +46,7 @@ const liveElementSchema = z.object({
   placeholder: factSchema.nullable(),
   role: factSchema.nullable(),
   /** The element's own stamp, then those of the nearest elements around it written in other files. Null when it has none of its own: a library drew it. */
-  stamps: z.array(stampSchema.nullable()).max(LIVE_MAX_STAMPS),
+  stamps: elementStampsSchema,
   tag: factSchema,
   textContent: factSchema,
 });
@@ -88,6 +92,7 @@ export type LiveFile = z.infer<typeof liveFileSchema>;
 //   POST {base}/sessions/{id}               LiveSession, whole every time   → LiveReceipt
 //   POST {base}/sessions/{id}/shots/{shot}  JPEG bytes                      → 204
 //   POST {base}/pair                        PairRequest, listener only      → PairAnswer
+//   POST {base}/code                        LiveCodeRequest, route only     → LiveCode
 //   POST {base}/transcribers                no body, route only             → VoiceTranscribers
 //   POST {base}/transcript                  audio bytes, route only         → VoiceTranscript
 //   GET  {base}/sessions                    read token, route only          → LiveListing
@@ -105,6 +110,27 @@ export const liveReceiptSchema = z.object({
 });
 
 export type LiveReceipt = z.infer<typeof liveReceiptSchema>;
+
+export const liveCodeRequestSchema = z.object({ stamps: elementStampsSchema });
+
+export const liveCodePlaceSchema = z.object({
+  /** The element from its first line on, without its indent. */
+  code: z.string(),
+  component: z.string().nullable(),
+  /** Whether the element goes on after `code`. */
+  isCut: z.boolean(),
+  line: z.number().int().positive(),
+  path: z.string(),
+});
+
+export type LiveCodePlace = z.infer<typeof liveCodePlaceSchema>;
+
+export const liveCodeSchema = z.object({
+  /** In the order of the stamps asked for, null for those not found. Null when the route shows no code. */
+  places: z.array(liveCodePlaceSchema.nullable()).nullable(),
+});
+
+export type LiveCode = z.infer<typeof liveCodeSchema>;
 
 export const livePairRequestSchema = z.object({ code: z.string().max(32) });
 
