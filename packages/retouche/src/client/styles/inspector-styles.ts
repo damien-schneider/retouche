@@ -1,15 +1,7 @@
 import { HOVER_CAPABLE } from "./tokens";
 
-export const INSPECTOR_STYLES = `
-.dt-inspector { display: flex; flex-direction: column; gap: 14px; }
-.dt-inspector-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; padding: 0 2px; }
-.dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
-.dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
-.dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
-.dt-inspector-head h2:focus { outline: none; }
-.dt-section { display: flex; flex-direction: column; gap: 8px; }
-.dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+/** What is measured on one element: its typography, and how its corners fit. */
+export const MEASURED_STYLES = `
 .dt-diff {
   display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none;
   border-radius: var(--rt-radius-card); background: var(--rt-card); box-shadow: var(--rt-card-ring);
@@ -39,6 +31,18 @@ export const INSPECTOR_STYLES = `
 .dt-corner-label-element .dt-corner-value { fill: var(--rt-accent-ink); }
 .dt-value { color: var(--rt-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 16px; overflow-wrap: anywhere; }
 .dt-value[data-change="added"] { color: var(--rt-text); }
+`;
+
+export const INSPECTOR_STYLES = `${MEASURED_STYLES}
+.dt-inspector { display: flex; flex-direction: column; gap: 14px; }
+.dt-inspector-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; padding: 0 2px; }
+.dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
+.dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
+.dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
+.dt-inspector-head h2:focus { outline: none; }
+.dt-section { display: flex; flex-direction: column; gap: 8px; }
+.dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
 .dt-render-facts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 3px 0; list-style: none; }
 .dt-trace { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .dt-trace-step { --head-h: 26px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 10px; min-width: 0; }

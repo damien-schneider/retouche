@@ -15,6 +15,7 @@ function FakeLive({ state }: { state: LiveState }) {
   const [values, setValues] = useState(() => liveValues(state));
   return (
     <LiveOverlay
+      hasNotes
       isSentToSite={state.isSentToSite === true}
       live={{ ...values, actions: fakeActions(setValues) }}
     />
@@ -52,6 +53,10 @@ const state = shownState();
 createRoot(placeFor("states")).render(<StateLinks />);
 createRoot(placeFor("live")).render(
   <StrictMode>
-    {state === undefined ? <RetoucheLive when /> : <FakeLive state={state} />}
+    {state === undefined ? (
+      <RetoucheLive notes when />
+    ) : (
+      <FakeLive state={state} />
+    )}
   </StrictMode>
 );

@@ -77,8 +77,8 @@ function Connected({
     <>
       <p role="status">
         {hasAgent
-          ? "Your coding agent is following. What you record reaches it as you talk."
-          : "Your project gets what you record, but no agent is following yet. Paste yours the prompt your terminal printed."}
+          ? "Your coding agent is following. What you ask for reaches it right away."
+          : "Your project gets what you ask for, but no agent is following yet. Paste yours the prompt your terminal printed."}
       </p>
       <div className="dt-live-actions">
         <button className="dt-btn" onClick={onDisconnect} type="button">

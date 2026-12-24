@@ -13,26 +13,52 @@ import {
 import type { Live } from "../../live";
 import { useShotUrls } from "./use-shot-urls";
 
-export const SAID_NAME = "What you said";
+export const SAID_NAME = "What you asked for";
+
+export interface Ways {
+  canRecord: boolean;
+  canWrite: boolean;
+}
+
+function howToAsk({ canRecord, canWrite }: Ways): string {
+  if (!canRecord) {
+    return "Press Write a note, click something on this page, and type what to change.";
+  }
+  const byVoice =
+    "Press Record, point at something on this page, and say what to change.";
+  return canWrite
+    ? `${byVoice} Or press Write a note, click it, and type.`
+    : byVoice;
+}
+
+function whatIsKept(
+  { canRecord, canWrite }: Ways,
+  isSentToSite: boolean
+): string {
+  const taken = canRecord
+    ? "It records your voice as text and takes screenshots of the page, leaving out what’s typed in fields."
+    : "It takes screenshots of the page with your notes, leaving out what’s typed in fields.";
+  if (!isSentToSite) {
+    return `${taken} It stays in this browser for ${LIVE_KEEP_DAYS} days unless you send it.`;
+  }
+  const when = canWrite ? "right away" : "as you talk";
+  return `${taken} It goes to this site’s team ${when}, and stays in this browser for ${LIVE_KEEP_DAYS} days.`;
+}
 
 export function FirstUse({
   isFirst,
   isSentToSite,
+  ways,
 }: {
   isFirst: boolean;
   isSentToSite: boolean;
+  ways: Ways;
 }) {
   return (
     <div className="dt-live-intro">
-      <p>
-        Press Record, point at something on this page, and say what to change.
-      </p>
+      <p>{howToAsk(ways)}</p>
       {isFirst && (
-        <p className="dt-voice-note">
-          {isSentToSite
-            ? `It records your voice as text and takes screenshots of the page, leaving out what’s typed in fields. It goes to this site’s team as you talk, and stays in this browser for ${LIVE_KEEP_DAYS} days.`
-            : `It records your voice as text and takes screenshots of the page, leaving out what’s typed in fields. It stays in this browser for ${LIVE_KEEP_DAYS} days unless you send it.`}
-        </p>
+        <p className="dt-voice-note">{whatIsKept(ways, isSentToSite)}</p>
       )}
     </div>
   );

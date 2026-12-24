@@ -1,13 +1,13 @@
 import { CornerFit } from "../../corners/corner-fit";
-import { cornerFindingOf } from "../../corners/measure/measure-corners";
+import { measuredCornerOf } from "../../corners/measure/measured-corner";
 import { CodeSection } from "../../inspector/code-section";
 import { useInstanceSites } from "../../inspector/use-instance-sites";
 import { presence } from "../../motion/presence";
 import { elementTag } from "../../panel/element-names";
 import type { DevRouteState } from "../../route/use-dev-route";
-import { useComponentName } from "../notes/element-context";
 import { ElementRenders } from "./element-renders";
 import { ElementTypography, rendersText } from "./element-typography";
+import { useComponentName } from "./located-sites";
 
 export function ElementView({
   components,
@@ -23,7 +23,7 @@ export function ElementView({
   const owner = useComponentName(element);
   // The corner drawn below is what such an element is inspected for: a note that it has no typography is noise.
   const isCornerOnly =
-    !rendersText(element) && cornerFindingOf(element) !== null;
+    !rendersText(element) && measuredCornerOf(element) !== null;
   return (
     <div className="dt-inspector" ref={presence}>
       <header className="dt-inspector-head">

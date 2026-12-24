@@ -257,6 +257,7 @@ export function fakeActions(update: LiveUpdate): LiveActions {
     setLanguage: (language) => {
       update((live) => ({ ...live, language }));
     },
+    write: () => crypto.randomUUID(),
   };
 }
 

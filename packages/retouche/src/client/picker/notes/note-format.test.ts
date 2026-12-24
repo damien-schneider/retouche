@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ElementContext, ElementSites } from "./element-context";
+import type { ElementSites } from "../element/located-sites";
+import type { ElementContext } from "./element-context";
 import { formatNote, formatNotes, type NoteFacts } from "./note-format";
 
 const HERO: ElementContext = {

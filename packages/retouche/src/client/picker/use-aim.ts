@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useLatestEvent } from "../use-latest-event";
 import { type AimKey, stepAim } from "./aim/element-walk";
-import { locate } from "./notes/element-context";
 
-const LOCATE_AFTER_MS = 100;
+const REST_MS = 100;
 
 interface AimState {
   element: Element | null;
@@ -27,21 +27,23 @@ function pointedAt(current: AimState, element: Element | null): AimState {
     : { element, isShown: true };
 }
 
-export function useAim(components: readonly string[]): Aim {
+/** `onRest` is called with each element the aim stays on for a moment. */
+export function useAim(onRest: (element: Element) => void): Aim {
   const [aim, setAim] = useState(UNAIMED);
   const cameFromRef = useRef<WeakMap<Element, Element>>(null);
   const aimed = aim.isShown ? aim.element : null;
+  const rest = useLatestEvent(onRest);
   useEffect(() => {
     if (!aimed) {
       return;
     }
     const timer = window.setTimeout(() => {
-      locate(aimed, components);
-    }, LOCATE_AFTER_MS);
+      rest(aimed);
+    }, REST_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [aimed, components]);
+  }, [aimed, rest]);
 
   return {
     aimAt: (element) => {

@@ -3,15 +3,32 @@ import { useRouteTranscribers } from "../core/use-route-transcribers";
 import type { LiveOptions } from "../live";
 import { LiveOverlay } from "./live-overlay";
 
-function LiveRecorder(options: LiveOptions) {
+interface LiveLayerProps extends Pick<LiveOptions, "sendTo"> {
+  hasNotes: boolean;
+}
+
+function LiveRecorder({
+  hasNotes,
+  ...options
+}: LiveOptions & Pick<LiveLayerProps, "hasNotes">) {
   const live = useLive(options);
-  return <LiveOverlay isSentToSite={options.sendTo !== null} live={live} />;
+  return (
+    <LiveOverlay
+      hasNotes={hasNotes}
+      isSentToSite={options.sendTo !== null}
+      live={live}
+    />
+  );
 }
 
 // A recording the last page left open resumes as the recorder mounts, so it must know how to listen by then.
-export default function LiveLayer({ sendTo }: Pick<LiveOptions, "sendTo">) {
+export default function LiveLayer({ hasNotes, sendTo }: LiveLayerProps) {
   const transcribers = useRouteTranscribers(sendTo);
   return transcribers === null ? null : (
-    <LiveRecorder sendTo={sendTo} transcribers={transcribers} />
+    <LiveRecorder
+      hasNotes={hasNotes}
+      sendTo={sendTo}
+      transcribers={transcribers}
+    />
   );
 }

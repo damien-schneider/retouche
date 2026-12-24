@@ -31,6 +31,20 @@ export const CLASS_GROUPS = [
 export type ClassGroup = (typeof CLASS_GROUPS)[number];
 export type WatchedGroup = (typeof WATCHED_GROUPS)[number];
 
+export const COMPUTED_PROPERTY: Record<WatchedGroup, string> = {
+  "font-family": "font-family",
+  "font-size": "font-size",
+  "font-smoothing": "-webkit-font-smoothing",
+  "font-style": "font-style",
+  "font-variant-numeric": "font-variant-numeric",
+  "font-weight": "font-weight",
+  "letter-spacing": "letter-spacing",
+  "line-height": "line-height",
+  "text-color": "color",
+  "text-decoration": "text-decoration-line",
+  "text-transform": "text-transform",
+};
+
 const WATCHED: ReadonlySet<ClassGroup> = new Set(WATCHED_GROUPS);
 
 export function isWatchedGroup(group: ClassGroup): group is WatchedGroup {

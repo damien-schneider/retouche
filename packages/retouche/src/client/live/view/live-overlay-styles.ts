@@ -1,5 +1,7 @@
 import { CONTENT_STYLES } from "../../styles/content-styles";
 import { DOTS_STYLES } from "../../styles/dots-styles";
+import { MEASURED_STYLES } from "../../styles/inspector-styles";
+import { CARD_STYLES } from "../../styles/notes-styles";
 import { PICKER_STYLES } from "../../styles/picker-styles";
 import {
   HOVER_CAPABLE,
@@ -16,6 +18,7 @@ import { HISTORY_STYLES } from "../../voice/view/history/history-styles";
 import { LIVE_STYLES, RECORDING_MARK } from "../../voice/view/live/live-styles";
 import { VIEW_STYLES } from "../../voice/view/view-styles";
 import { KEYBOARD_INSET_VAR } from "./keyboard-inset";
+import { LIVE_NOTES_STYLES } from "./notes/live-notes-styles";
 import { PANEL_STYLES } from "./panel/panel-styles";
 
 const GAP = "16px";
@@ -63,6 +66,8 @@ export const LIVE_OVERLAY_STYLES = [
   CONTENT_STYLES,
   DOTS_STYLES,
   PICKER_STYLES,
+  CARD_STYLES,
+  MEASURED_STYLES,
   LIVE_STYLES,
   VIEW_STYLES,
   FEEDBACK_STYLES,
@@ -71,5 +76,6 @@ export const LIVE_OVERLAY_STYLES = [
   HISTORY_STYLES,
   PANEL_STYLES,
   DOCK_STYLES,
+  LIVE_NOTES_STYLES,
   REDUCED_MOTION_STYLES,
 ].join("");

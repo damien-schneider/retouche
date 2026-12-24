@@ -131,6 +131,15 @@ export class LiveStudio {
     };
   }
 
+  /** Adds a typed request about `element`, and returns the id it has in the open session. */
+  readonly write = (element: Element, text: string): string => {
+    const id = this.controller.write(element, text);
+    if (this.#sender !== null) {
+      this.#set({ upload: "sending" });
+    }
+    return id;
+  };
+
   readonly connect = async (code: string): Promise<void> => {
     await this.#link.connect(code);
   };

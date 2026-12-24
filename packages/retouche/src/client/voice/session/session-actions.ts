@@ -1,12 +1,19 @@
 import type { PanelActions, VoiceActions, VoiceProblem } from "../voice";
 import type { ShotUrls } from "./shot-urls";
+import type { AnalysisRunner } from "./sync/analysis-runner";
 import type { SessionSync } from "./sync/session-sync";
 
 export type ControllerActions = Omit<VoiceActions, keyof PanelActions>;
 
 type SessionActions = Pick<
   VoiceActions,
-  "dismiss" | "loadShot" | "preview" | "restore" | "undo" | "uploadFigure"
+  | "analyze"
+  | "dismiss"
+  | "loadShot"
+  | "preview"
+  | "restore"
+  | "undo"
+  | "uploadFigure"
 >;
 
 /** The ways to record, doing nothing while `blocker` is sure to fail them. */
@@ -24,9 +31,13 @@ export function unlessBlocked(
 
 export function sessionActions(
   sync: SessionSync,
-  shotUrls: ShotUrls
+  shotUrls: ShotUrls,
+  analysis: AnalysisRunner
 ): SessionActions {
   return {
+    analyze: () => {
+      analysis.run();
+    },
     dismiss: (feedbackId) => {
       void sync.cards.dismiss(feedbackId);
     },

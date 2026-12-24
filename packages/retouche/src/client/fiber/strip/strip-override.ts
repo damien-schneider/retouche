@@ -7,25 +7,15 @@ import {
 } from "bippy";
 import { flushSync } from "react-dom";
 
-import { WATCHED_GROUPS, type WatchedGroup } from "../../../rules/class-groups";
+import {
+  COMPUTED_PROPERTY,
+  WATCHED_GROUPS,
+  type WatchedGroup,
+} from "../../../rules/class-groups";
 import { renderUnrecorded } from "../../renders/record/render-recorder";
 import { firstHostNode, isProps } from "../react-fiber";
 import type { OverrideInstance } from "../scan-overrides";
 import { type PropsSwap, swapProps } from "./stripped-props";
-
-export const COMPUTED_PROPERTY: Record<WatchedGroup, string> = {
-  "font-family": "font-family",
-  "font-size": "font-size",
-  "font-smoothing": "-webkit-font-smoothing",
-  "font-style": "font-style",
-  "font-variant-numeric": "font-variant-numeric",
-  "font-weight": "font-weight",
-  "letter-spacing": "letter-spacing",
-  "line-height": "line-height",
-  "text-color": "color",
-  "text-decoration": "text-decoration-line",
-  "text-transform": "text-transform",
-};
 
 export interface ComputedReading {
   after: string;

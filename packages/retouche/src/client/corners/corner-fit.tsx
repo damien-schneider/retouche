@@ -12,19 +12,14 @@ import type { SourceRequest } from "../route/dev-route";
 import type { DevRouteState } from "../route/use-dev-route";
 import { CallSiteIcon, ComponentIcon, ConfigIcon } from "../shell/icons";
 import { PromptButton } from "../shell/prompt-button";
-import { CornerDrawing } from "./corner-drawing";
 import {
   type CornerFacts,
   cornerAllowEntryOf,
   cornerAllowPrompt,
   cornerFixPrompt,
 } from "./corner-prompts";
-import { placementOf, wantOf } from "./corner-text";
-import {
-  type CornerFinding,
-  cornerFindingOf,
-  namedAsInConfig,
-} from "./measure/measure-corners";
+import { FitDrawing } from "./fit-drawing";
+import { type CornerFinding, cornerFindingOf } from "./measure/measure-corners";
 
 const RADIUS_TOKEN =
   /(?:^|:)!?(?:rounded(?:-|!|$)|\[border(?:-[a-z]+)*-radius:)/;
@@ -39,23 +34,6 @@ function radiusMarks(element: Element): CodeMarks {
     scope: "element",
     tokens: [...element.classList].filter((token) => RADIUS_TOKEN.test(token)),
   };
-}
-
-function FitDrawing({ finding }: { finding: CornerFinding }) {
-  const { misfit } = finding;
-  return (
-    <div className="dt-corner-figure">
-      <CornerDrawing
-        misfit={misfit}
-        summary={`${placementOf(finding)}, ${wantOf(finding)}`}
-      />
-      {misfit.profile && (
-        <p className="dt-diff-note">
-          {misfit.profile.inner} in a {misfit.profile.outer} corner
-        </p>
-      )}
-    </div>
-  );
 }
 
 interface CodeStepProps {
@@ -185,11 +163,11 @@ export function CornerFit({
   route: DevRouteState;
   sites: InstanceSites;
 }) {
-  const finding = cornerFindingOf(element);
+  const finding = cornerFindingOf(element, components);
   return finding ? (
     <CornerFitBody
       components={components}
-      finding={namedAsInConfig(finding, components)}
+      finding={finding}
       route={route}
       sites={sites}
     />

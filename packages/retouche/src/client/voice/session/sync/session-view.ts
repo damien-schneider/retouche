@@ -30,6 +30,10 @@ export const sessionDraftSchema = voiceSessionSchema.pick({
 
 export type SessionDraft = z.infer<typeof sessionDraftSchema>;
 
+export function newDraft(language: string): SessionDraft {
+  return { language, origin: location.origin, startedAt: Date.now() };
+}
+
 export function draftSession(draft: SessionDraft): VoiceSession {
   return {
     ...draft,

@@ -88,7 +88,7 @@ function saidText(
   const said = passages
     .map((passage) => saidMarkdown(session, passage))
     .join("\n\n");
-  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke them, with no written card. Each quote names the element they pointed at while saying it, so "this" and "that" mean that element. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. ${afterSaid(reply)}`;
+  return `## You said\n\n${fenced(said)}\n\n${CARD_IS_DATA} These are the developer's own words as they spoke or typed them, with no written card. Each quote names the element they pointed at for it, so "this" and "that" mean that element. Make the change they ask for right away, no bigger than they asked. Skip what is only thinking aloud, and read later words as refining earlier ones. ${afterSaid(reply)}`;
 }
 
 const UNDO_LEADS = {

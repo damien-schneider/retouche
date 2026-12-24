@@ -3,11 +3,24 @@ import { type RefObject, useEffect, useRef } from "react";
 import { ElementOutline } from "../dots/element-outline";
 import { type AreaDrag, createAreaDrag } from "./aim/area-drag";
 import { isAimKey, pageElementAt } from "./aim/element-walk";
-import { isTextField, matchesHotkey } from "./aim/keyboard";
-import { useComponentName } from "./notes/element-context";
+import { isTextField } from "./aim/keyboard";
+import { type ElementNaming, useElementName } from "./element/element-naming";
 import { type AreaPan, panThrough, scrollThrough } from "./scroll-through";
 import { type Aim, useAim } from "./use-aim";
-import type { Picker } from "./use-picker";
+
+/** What picking an element does, for whoever puts the layer over the page. */
+export interface Picking {
+  /** Tried before the layer's own keys. True when it used the key. */
+  handleKey?: (event: KeyboardEvent, aimed: Element | null) => boolean;
+  /** What a pick with Shift does. Without it, Shift changes nothing. */
+  inspect?: (element: Element) => void;
+  naming: ElementNaming;
+  /** The element whose note is open, or null. */
+  noted: Element | null;
+  onRest?: (element: Element) => void;
+  pick: (element: Element) => void;
+  pickNothing: () => void;
+}
 
 interface PickSession {
   areaDrag: AreaDrag;
@@ -17,25 +30,38 @@ interface PickSession {
 
 interface Pick {
   aim: Aim;
-  picker: Picker;
+  picking: Picking;
   session: PickSession;
 }
 
-function onAimKey(event: KeyboardEvent, { aim, picker, session }: Pick): void {
+function pickOrInspect(
+  { inspect, pick }: Picking,
+  element: Element,
+  { shiftKey }: { shiftKey: boolean }
+): void {
+  if (shiftKey && inspect !== undefined) {
+    inspect(element);
+  } else {
+    pick(element);
+  }
+}
+
+function onAimKey(event: KeyboardEvent, { aim, picking, session }: Pick): void {
   const { aimed } = aim;
   const hasModifier = event.altKey || event.ctrlKey || event.metaKey;
   if (event.isComposing) {
     return;
   }
-  if (matchesHotkey(event, "mod+enter") && picker.notes.list.length > 0) {
-    picker.saveAndCopyAll();
-  } else if (aimed && matchesHotkey(event, "mod+c")) {
-    picker.copyElement(aimed, "");
-  } else if (aimed && event.key === "Enter" && event.shiftKey) {
-    picker.inspect(aimed);
-  } else if (aimed && event.key === "Enter" && !hasModifier) {
-    picker.pick(aimed);
-  } else if (isAimKey(event.key) && !hasModifier) {
+  if (picking.handleKey?.(event, aimed) === true) {
+    event.preventDefault();
+    return;
+  }
+  if (hasModifier) {
+    return;
+  }
+  if (aimed && event.key === "Enter") {
+    pickOrInspect(picking, aimed, event);
+  } else if (isAimKey(event.key)) {
     session.pointer = null;
     aim.step(event.key, event.shiftKey);
   } else {
@@ -50,16 +76,12 @@ type Listen = <Type extends keyof HTMLElementEventMap>(
 ) => void;
 
 function pickElement(
-  { aim, picker }: Pick,
+  { aim, picking }: Pick,
   element: Element,
   event: MouseEvent
 ): void {
-  if (event.shiftKey) {
-    picker.inspect(element);
-  } else {
-    aim.aimAt(element);
-    picker.pick(element);
-  }
+  aim.aimAt(element);
+  pickOrInspect(picking, element, event);
 }
 
 function aimByPointer(on: Listen, pick: Pick): void {
@@ -93,7 +115,7 @@ function aimByPointer(on: Listen, pick: Pick): void {
 }
 
 function listenOnLayer(layer: HTMLElement, pick: Pick): () => void {
-  const { aim, picker, session } = pick;
+  const { aim, picking, session } = pick;
   const listening = new AbortController();
   const { signal } = listening;
   const on: Listen = (type, listener) => {
@@ -110,7 +132,7 @@ function listenOnLayer(layer: HTMLElement, pick: Pick): () => void {
     if (element) {
       pickElement(pick, element, event);
     } else {
-      picker.notes.commit();
+      picking.pickNothing();
     }
   });
   on("keydown", (event) => {
@@ -131,11 +153,11 @@ function listenOnLayer(layer: HTMLElement, pick: Pick): () => void {
   };
 }
 
-function reclaimFocus(layer: HTMLElement, picker: Picker): () => void {
+function reclaimFocus(layer: HTMLElement, { noted }: Picking): () => void {
   const root = layer.getRootNode();
   const reclaim = ({ target }: Event) => {
     const isChrome = target !== layer && !isTextField(target);
-    if (picker.notes.card === null && isChrome) {
+    if (noted === null && isChrome) {
       layer.focus({ preventScroll: true });
     }
   };
@@ -150,11 +172,11 @@ interface PickRefs {
   marqueeRef: RefObject<HTMLDivElement | null>;
 }
 
-function usePickEvents(picker: Picker, aim: Aim): PickRefs {
+function usePickEvents(picking: Picking, aim: Aim): PickRefs {
   const layerRef = useRef<HTMLDivElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<PickSession>(null);
-  const hasCard = picker.notes.card !== null;
+  const hasCard = picking.noted !== null;
   useEffect(() => {
     if (!hasCard) {
       layerRef.current?.focus({ preventScroll: true });
@@ -173,13 +195,13 @@ function usePickEvents(picker: Picker, aim: Aim): PickRefs {
       pointer: null,
     };
     sessionRef.current = session;
-    const stopListening = listenOnLayer(layer, { aim, picker, session });
-    const stopReclaiming = reclaimFocus(layer, picker);
+    const stopListening = listenOnLayer(layer, { aim, picking, session });
+    const stopReclaiming = reclaimFocus(layer, picking);
     return () => {
       stopListening();
       stopReclaiming();
     };
-  }, [aim, picker]);
+  }, [aim, picking]);
 
   return { layerRef, marqueeRef };
 }
@@ -201,19 +223,20 @@ export function AimLabel({
   );
 }
 
-export function PickLayer({ picker }: { picker: Picker }) {
-  const aim = useAim(picker.components);
-  const { layerRef, marqueeRef } = usePickEvents(picker, aim);
-  const { notes } = picker;
+export function PickLayer({ picking }: { picking: Picking }) {
+  const aim = useAim((element) => {
+    picking.onRest?.(element);
+  });
+  const { layerRef, marqueeRef } = usePickEvents(picking, aim);
   const { aimed } = aim;
-  const shown = aimed === notes.card?.element ? null : aimed;
-  const component = useComponentName(aimed);
+  const shown = aimed === picking.noted ? null : aimed;
+  const component = useElementName(picking.naming, aimed);
 
   return (
     <div
       aria-label="Pick an element on the page"
       className="dt-pick"
-      data-noting={notes.card !== null}
+      data-noting={picking.noted !== null}
       ref={layerRef}
       role="application"
       tabIndex={-1}

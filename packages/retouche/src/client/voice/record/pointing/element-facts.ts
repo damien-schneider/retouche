@@ -3,7 +3,7 @@ import {
   componentOf,
   locatedSites,
   type SiteLocation,
-} from "../../../picker/notes/element-context";
+} from "../../../picker/element/located-sites";
 import type { ElementReading } from "../page-reader";
 import { MAX_TEXT_CHARS, roleOf } from "./point-target";
 

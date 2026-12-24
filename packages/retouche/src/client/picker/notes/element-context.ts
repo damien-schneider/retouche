@@ -1,8 +1,5 @@
-import { useSyncExternalStore } from "react";
-
 import { isServerFrame } from "../../../protocol";
-import { type CodeFile, readSourceFile } from "../../code/mapped/mapped-source";
-import { fiberOfNode, ownerName } from "../../fiber/react-fiber";
+import { readSourceFile } from "../../code/mapped/mapped-source";
 import type { OverrideInstance } from "../../fiber/scan-overrides";
 import {
   type InstanceSites,
@@ -16,6 +13,13 @@ import {
   rendersText,
   type TypeReading,
 } from "../element/element-typography";
+import {
+  componentOf,
+  type ElementSites,
+  locatedSites,
+  type SiteLocation,
+  storeSites,
+} from "../element/located-sites";
 
 export interface ElementContext {
   classes: string[];
@@ -26,18 +30,6 @@ export interface ElementContext {
   tag: string;
   text: string;
   typography: TypeReading[];
-}
-
-export interface SiteLocation {
-  file: CodeFile | null;
-  line: number | null;
-  path: string;
-}
-
-export interface ElementSites {
-  callSite: SiteLocation | null;
-  component: SiteLocation | null;
-  componentName: string | null;
 }
 
 const EXCERPT_LENGTH = 48;
@@ -59,16 +51,7 @@ export function innermostInstance(
   return innermost;
 }
 
-const located = new WeakMap<Element, ElementSites>();
 const settling = new WeakMap<Element, Promise<void>>();
-const listeners = new Set<() => void>();
-
-export function componentOf(element: Element): string | null {
-  const sites = located.get(element);
-  return sites
-    ? sites.componentName
-    : ownerName(fiberOfNode(element)?._debugOwner);
-}
 
 function excerptOf(element: Element): string {
   const text = element.textContent.replaceAll(WHITESPACE, " ").trim();
@@ -116,13 +99,6 @@ async function resolveLocation(site: SiteState): Promise<SiteLocation | null> {
   }
 }
 
-function store(element: Element, sites: ElementSites): void {
-  located.set(element, sites);
-  for (const listener of listeners) {
-    listener();
-  }
-}
-
 async function settle(
   element: Element,
   components: readonly string[]
@@ -135,7 +111,7 @@ async function settle(
     return;
   }
   const { componentName } = sites;
-  store(element, {
+  storeSites(element, {
     callSite: requestLocation(sites.callSite),
     component: requestLocation(sites.component),
     componentName,
@@ -144,17 +120,13 @@ async function settle(
     resolveLocation(sites.callSite),
     resolveLocation(sites.component),
   ]);
-  store(element, { callSite, component, componentName });
+  storeSites(element, { callSite, component, componentName });
 }
 
 export function locate(element: Element, components: readonly string[]): void {
   if (!settling.has(element)) {
     settling.set(element, settle(element, components));
   }
-}
-
-export function locatedSites(element: Element): ElementSites | null {
-  return located.get(element) ?? null;
 }
 
 // A copy made before the aim rests would otherwise leave out where the element is written.
@@ -165,19 +137,4 @@ export async function sitesOf(
   locate(element, components);
   await settling.get(element);
   return locatedSites(element);
-}
-
-export function onSitesLocated(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function useComponentName(element: Element | null): string | null {
-  return useSyncExternalStore(
-    onSitesLocated,
-    () => element && componentOf(element),
-    () => null
-  );
 }

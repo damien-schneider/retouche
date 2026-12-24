@@ -2,7 +2,8 @@ import { headingOf, locationText } from "../../../element-markdown";
 import type { RenderReport } from "../../renders/record/render-changes";
 import { factText, renderFacts } from "../../renders/render-facts";
 import type { TypeReading } from "../element/element-typography";
-import type { ElementContext, ElementSites } from "./element-context";
+import type { ElementSites } from "../element/located-sites";
+import type { ElementContext } from "./element-context";
 
 export interface NoteFacts {
   context: ElementContext;

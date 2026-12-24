@@ -38,6 +38,8 @@ Nothing loads for anyone else. Install `retouche-dev` as a regular dependency, s
 
 That is enough to record, download the file and send to your own computer. Step 3 is for a team.
 
+Add `notes` to let people type as well: `<RetoucheLive notes when={user.isStaff} />`. See [Written notes](#written-notes).
+
 ### 3. Collect what others record
 
 Add a route in your app, then give its path to the button: `<RetoucheLive sendTo="/api/retouche-live" when={user.isStaff} />`.
@@ -74,6 +76,24 @@ Set `provider` to `"groq"`, `"mistral"` or `"openai"`, and `apiKey` to your key.
 
 Without `transcriber`, or while `apiKey` is empty, those browsers are told to open the page in Chrome, Edge or Safari. The same goes for a page without `sendTo`.
 
+## Written notes
+
+With `notes`, the panel gets a second button, Write a note. Press it, click an element, type what should change and press Enter. It is off by default.
+
+- A note goes at once, to the same places as a recording: your route, the browser, the file, and `retouche listen`. To correct one, write another on the same element.
+- It needs no microphone, so it works in every browser.
+- Styles, under the note, shows the element's typography and whether its corner fits the corner around it, measured on the page.
+- Escape discards the note, and a second one leaves. Done leaves too, and keeps what you typed.
+
+What needs your code or a development build stays in the [development overlay](overlay.md):
+
+| Not on a deployed site | Why |
+| --- | --- |
+| Source code, file names and Open in editor | The page only has [stamps](#stamps). Your clone turns them into a file and a line |
+| Override dots, component names and render counts | They read data that React only keeps in development |
+| Hold to compare | It re-renders a component, which nobody wants on a live page |
+| Agents changing the code from the page | There is no code there. An agent gets the note in your clone, once you approved it, and the page changes when you deploy |
+
 ## Get a recording to your agent
 
 Run these in your app's folder, in a clone that has the deployed commit.
@@ -93,6 +113,7 @@ With `--route`, the words come from someone else, so you answer for each request
 ## What is recorded
 
 - Your words, through the browser's speech recognition. Chrome sends the audio to Google's speech service. In a browser without recognition, your route sends it to the provider you set in `transcriber`, and Retouche keeps no audio.
+- What you type in a note.
 - The elements you point at: tag, role, visible text and stamp.
 - The page's path, without its query string.
 - Screenshots of the page. What is typed or chosen in fields is left out.

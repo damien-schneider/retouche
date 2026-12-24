@@ -174,6 +174,49 @@ describe("a session read again", () => {
   });
 });
 
+function typed(id: string, text: string, atMs: number): VoicePassage {
+  return { ...said(id, text, atMs), endMs: atMs };
+}
+
+describe("requests typed on the page, each ending the recording it joins", () => {
+  it("asks for each, and hands over one that comes after the agent was told it ended", async () => {
+    const first = typed("p1", "make it blue", 0);
+    const route = await routeWith([first]);
+    const project = liveProject();
+    const terminal = terminalAnswering(["y", "y"]);
+    startWatch({ project, terminal }, route.origin);
+    await postSession(
+      route,
+      liveSession({ endedAt: Date.now(), passages: [first], revision: 2 })
+    );
+    await vi.waitFor(async () => {
+      await expect(project.sessions()).resolves.toHaveLength(1);
+    });
+    const told = await project.follow();
+    await project.follow();
+
+    await postSession(
+      route,
+      liveSession({
+        endedAt: Date.now(),
+        passages: [first, typed("p2", "show it per month", 2101)],
+        revision: 3,
+      })
+    );
+    await vi.waitFor(async () => {
+      const [session] = await project.sessions();
+      expect(session?.passages).toHaveLength(2);
+    });
+    const toldNext = await project.follow();
+
+    expect(terminal.asked).toHaveLength(2);
+    expect(told).toContain("make it blue");
+    expect(told).toContain("src/price.tsx:4");
+    expect(toldNext).toContain("show it per month");
+    expect(toldNext).toContain("src/price.tsx:4");
+  });
+});
+
 describe("when a session is read", () => {
   it("waits for a screenshot on its way before it asks", async () => {
     const route = await runningRoute();

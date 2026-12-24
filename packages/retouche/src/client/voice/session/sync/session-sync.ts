@@ -6,7 +6,7 @@ import type {
 } from "../../../../protocol";
 import type { VoiceRunStep } from "../../../../voice/analysis-wire";
 import type { MomentLog } from "../../record/pointing/moment-log";
-import type { SpokenPassage } from "../../record/voice-recorder";
+import type { NotedElement, SpokenPassage } from "../../record/voice-recorder";
 import type { SessionBackend } from "../session-backend";
 import type { AnalysisAsk } from "./analysis-run";
 import { CardChanges } from "./card-changes";
@@ -29,6 +29,11 @@ interface SyncHost {
   onRecorded: () => void;
   onSaved: (isSaved: boolean) => void;
   page: () => string;
+}
+
+/** A request typed about an element. */
+interface TypedNote extends NotedElement {
+  text: string;
 }
 
 interface UnsentShot {
@@ -158,6 +163,23 @@ export class SessionSync {
   addPassage(spoken: SpokenPassage): void {
     this.#queue.add(spoken);
     this.#events.onChange();
+  }
+
+  /** Returns the id of the passage that says it. */
+  addNote({ atMs, momentId, text }: TypedNote): string {
+    const id = crypto.randomUUID();
+    this.#queue.adopt([
+      {
+        endMs: atMs,
+        id,
+        momentIds: [momentId],
+        page: this.#events.page(),
+        startMs: atMs,
+        text,
+      },
+    ]);
+    this.#events.onChange();
+    return id;
   }
 
   addShot(shot: VoiceShot, image: Blob): void {

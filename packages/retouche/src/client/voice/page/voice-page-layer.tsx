@@ -1,4 +1,4 @@
-import { useComponentName } from "../../picker/notes/element-context";
+import { useComponentName } from "../../picker/element/located-sites";
 import { AimLabel } from "../../picker/pick-layer";
 import { useLive } from "../view/live/live-values";
 import { PHASE_TRAITS, type RecorderPhase, type Voice } from "../voice";

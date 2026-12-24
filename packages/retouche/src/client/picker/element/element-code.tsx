@@ -22,7 +22,7 @@ import {
   locatedSites,
   onSitesLocated,
   type SiteLocation,
-} from "../notes/element-context";
+} from "./located-sites";
 
 type SiteRole = "callSite" | "component";
 

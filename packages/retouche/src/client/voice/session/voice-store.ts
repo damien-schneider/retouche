@@ -45,6 +45,8 @@ export class VoiceStore {
     sync: "saved",
   };
 
+  #saving: Promise<void> | null = null;
+
   readonly read = (): VoiceState => this.#state;
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -74,6 +76,24 @@ export class VoiceStore {
 
   stopCapture(problem: CaptureProblem | null): void {
     this.set({ capture: { phase: "idle", problem }, isSettling: true });
+  }
+
+  /** The save of a recording that ended, or null. */
+  get saving(): Promise<void> | null {
+    return this.#saving;
+  }
+
+  /** Settles once `saving` is done, unless a later recording ended since. */
+  async settleAfter(saving: Promise<void>): Promise<void> {
+    this.#saving = saving;
+    try {
+      await saving;
+    } finally {
+      if (this.#saving === saving) {
+        this.#saving = null;
+        this.set({ isSettling: false });
+      }
+    }
   }
 
   set(next: Partial<VoiceState>): void {

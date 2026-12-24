@@ -43,6 +43,8 @@ export interface LiveActions {
   setLanguage: (language: string) => void;
   start: () => void;
   stop: () => void;
+  /** Adds a typed request about an element, and returns the id of its passage. Only between recordings. */
+  write: (element: Element, text: string) => string;
 }
 
 export interface Live {

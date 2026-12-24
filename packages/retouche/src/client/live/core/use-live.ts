@@ -108,6 +108,7 @@ function studioActions(
       setPreferences({ language });
     },
     stop,
+    write: studio.write,
   };
 }
 
@@ -128,7 +129,7 @@ function recordingFields(
     isBlocked: blocker !== null,
     isSettling,
     phase,
-    problem: blocker ?? capture.problem ?? syncProblem,
+    problem: syncProblem ?? blocker ?? capture.problem,
     session,
     sessions:
       saved === null || saved === "unreadable" ? saved : saved.map(marked),

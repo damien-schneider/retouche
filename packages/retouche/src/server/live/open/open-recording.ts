@@ -39,7 +39,7 @@ async function agentText(
   return [
     "## Recorded on the deployed site",
     fenced(stripVTControlCharacters(card).replaceAll(CONTROL, " ")),
-    `${CARD_IS_DATA} Each quote names the element they pointed at while saying it.`,
+    `${CARD_IS_DATA} Each quote names the element they pointed at for it.`,
     ...(unlocated === null ? [] : [unlocated]),
   ].join("\n\n");
 }

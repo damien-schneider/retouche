@@ -3,6 +3,8 @@ import type { CaptureProblem, Hearing, SpeechHearing } from "../voice";
 import { createLiveFeed, type LiveFeed } from "./live-feed";
 import { type MicMeter, openMeteredMic, openMic } from "./mic-level";
 import type { PageReader } from "./page-reader";
+import { LOOK_BEHIND_MS } from "./passage-links";
+import { isOnScreen } from "./pointing/element-boxes";
 import { MomentLog } from "./pointing/moment-log";
 import { PointerWatch } from "./pointing/pointer-watch";
 import { ScreenShots } from "./screens/screen-shots";
@@ -29,6 +31,12 @@ export interface SpokenPassage {
   startMs: number;
   text: string;
   wordMs: number[];
+}
+
+/** When an element was pointed at for a typed request, and the moment that says so. */
+export interface NotedElement {
+  atMs: number;
+  momentId: string;
 }
 
 interface RecorderEvents {
@@ -198,8 +206,26 @@ export class VoiceRecorder {
     this.#halt();
   }
 
+  /** Points at `element` for a typed request. Only between recordings. */
+  note(element: Element): NotedElement {
+    this.#watch.bump();
+    if (isOnScreen(element.getBoundingClientRect())) {
+      this.#shots.ensure();
+    }
+    const atMs = this.elapsedMs;
+    const momentId = this.#log.record({ element, kind: "click" });
+    this.#log.leave();
+    this.#leaveBehind();
+    return { atMs, momentId };
+  }
+
   async settled(): Promise<void> {
     await Promise.all([this.#shots.settled(), this.#speech?.settled?.()]);
+  }
+
+  // What is said next must not take the element a typed request is about for its own.
+  #leaveBehind(): void {
+    this.#run = { ...this.#run, base: this.#run.base + LOOK_BEHIND_MS + 1 };
   }
 
   #sourceFor(hearing: Hearing): SpeechSourceMaker {

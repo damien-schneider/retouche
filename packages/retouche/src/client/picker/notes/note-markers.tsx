@@ -18,11 +18,15 @@ import { claimLostFocus } from "../../shell/focused-element";
 import { useHeldWhileHovered } from "../../shell/hover-target";
 import { PopupContainer } from "../../shell/portal/overlay-root";
 import { visibleViewport } from "../aim/visible-viewport";
-import type { Picker } from "../use-picker";
-import type { Note } from "./use-notes";
+
+export interface MarkedNote<Id extends number | string> {
+  element: Element;
+  id: Id;
+  text: string;
+}
 
 interface MarkerAnchor {
-  id: number;
+  id: number | string;
   isClipped: boolean;
   x: number;
   y: number;
@@ -75,7 +79,9 @@ function freeX(
   return x;
 }
 
-function measure(notes: Note[], origin: DOMRect): MarkerAnchor[] {
+type AnyNote = MarkedNote<number | string>;
+
+function measure(notes: readonly AnyNote[], origin: DOMRect): MarkerAnchor[] {
   const placed: MarkerAnchor[] = [];
   const edge = visibleViewport().left - origin.left + VIEWPORT_EDGE;
   const clips: ClipCache = new Map();
@@ -118,7 +124,7 @@ function sameAnchors(a: MarkerAnchor[], b: MarkerAnchor[]): boolean {
 
 function useMarkerAnchors(
   layerRef: RefObject<HTMLElement | null>,
-  notes: Note[]
+  notes: readonly AnyNote[]
 ): MarkerAnchor[] {
   const [anchors, setAnchors] = useState<MarkerAnchor[]>([]);
   const published = useRef(anchors);
@@ -184,24 +190,25 @@ function MarkerNote({ text }: { text: string }) {
 
 function Marker({
   anchor,
+  isEditing,
   isOut,
-  note,
+  isPicking,
   number,
-  picker,
   onHover,
+  onOpen,
+  text,
 }: {
   anchor: MarkerAnchor;
+  isEditing: boolean;
   isOut: boolean;
-  note: Note;
+  isPicking: boolean;
   number: number;
-  onHover: (note: Note | null) => void;
-  picker: Picker;
+  onHover: (isHovered: boolean) => void;
+  onOpen: () => void;
+  text: string;
 }) {
-  const isEditing = picker.notes.card?.noteId === note.id;
-  const buttonRef = useFocusAfterEditing(isEditing, picker.isPicking);
-  const [place, hover] = useHeldWhileHovered(anchor, (isHovered) => {
-    onHover(isHovered ? note : null);
-  });
+  const buttonRef = useFocusAfterEditing(isEditing, isPicking);
+  const [place, hover] = useHeldWhileHovered(anchor, onHover);
 
   return (
     <span
@@ -215,37 +222,46 @@ function Marker({
       <Tooltip.Root disableHoverablePopup disabled={isEditing}>
         <Tooltip.Trigger
           aria-expanded={isEditing}
-          aria-label={`Note ${number}: ${note.text}`}
+          aria-label={`Note ${number}: ${text}`}
           className="dt-marker-pin"
           delay={0}
-          onClick={() => {
-            picker.notes.open({ element: note.element, noteId: note.id });
-          }}
+          onClick={onOpen}
           {...hover}
           ref={buttonRef}
           type="button"
         >
           <span>{number}</span>
         </Tooltip.Trigger>
-        <MarkerNote text={note.text} />
+        <MarkerNote text={text} />
       </Tooltip.Root>
     </span>
   );
 }
 
-export function NoteMarkers({
-  layerRef,
-  picker,
-}: {
+interface NoteMarkersProps<Id extends number | string> {
+  isPicking: boolean;
   layerRef: RefObject<HTMLElement | null>;
-  picker: Picker;
-}) {
-  const { card, list } = picker.notes;
+  list: readonly MarkedNote<Id>[];
+  /** The element whose note is open, or null. */
+  noted: Element | null;
+  onOpen: (note: MarkedNote<Id>) => void;
+  /** The note being edited, or null. */
+  openId: Id | null;
+}
+
+export function NoteMarkers<Id extends number | string>({
+  isPicking,
+  layerRef,
+  list,
+  noted,
+  onOpen,
+  openId,
+}: NoteMarkersProps<Id>) {
   const anchors = useMarkerAnchors(layerRef, list);
   const isScrolling = useIsScrolling();
-  const [hovered, setHovered] = useState<Note | null>(null);
+  const [hovered, setHovered] = useState<MarkedNote<Id> | null>(null);
   const shownHover =
-    hovered && list.includes(hovered) && hovered.element !== card?.element
+    hovered && list.includes(hovered) && hovered.element !== noted
       ? hovered.element
       : null;
 
@@ -264,12 +280,18 @@ export function NoteMarkers({
           note && (
             <Marker
               anchor={anchor}
+              isEditing={note.id === openId}
               isOut={isScrolling(note.element)}
+              isPicking={isPicking}
               key={note.id}
-              note={note}
               number={index + 1}
-              onHover={setHovered}
-              picker={picker}
+              onHover={(isHovered) => {
+                setHovered(isHovered ? note : null);
+              }}
+              onOpen={() => {
+                onOpen(note);
+              }}
+              text={note.text}
             />
           )
         );

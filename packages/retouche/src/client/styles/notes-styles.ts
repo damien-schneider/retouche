@@ -12,7 +12,7 @@ const BAR_CLEARANCE = `calc(${safeInset("bottom", `${SURFACE_GAP}px`)} + 60px)`;
 const FLOATING_SPAN = `calc(${floatingWidth("100vw")} + ${SURFACE_GAP * 2}px)`;
 const PINNED_SPAN = `calc(${pinnedWidth("100vw")} + ${SURFACE_GAP}px)`;
 
-const CARD_STYLES = `
+export const CARD_STYLES = `
 .dt-note {
   --origin: top left; --tuck: 12px; --sheet-from: calc(-1 * var(--tuck)); --resize: 150ms var(--rt-ease-exit);
   position: absolute; top: 0; left: 0; display: flex; flex-direction: column;

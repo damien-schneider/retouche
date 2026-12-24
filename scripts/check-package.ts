@@ -62,6 +62,27 @@ function noticeProblems(installed: string): string[] {
     .map((row) => `THIRD-PARTY-NOTICES.md: no row starts with ${row}`);
 }
 
+const CHUNK_IMPORT = /(?:from|import)\s*\(?"\.\/(?<file>[^"]+)"/gu;
+
+function chunksFrom(dist: string, entry: string): Set<string> {
+  const reached = new Set([entry]);
+  for (const file of reached) {
+    const code = readFileSync(join(dist, file), "utf-8");
+    for (const [, imported = ""] of code.matchAll(CHUNK_IMPORT)) {
+      reached.add(imported);
+    }
+  }
+  return reached;
+}
+
+/** Importing bippy installs React's DevTools hook, which a deployed site must never get. */
+function liveProblems(installed: string): string[] {
+  const dist = join(installed, "dist");
+  return [...chunksFrom(dist, "live.js")]
+    .filter((file) => readFileSync(join(dist, file), "utf-8").includes("bippy"))
+    .map((file) => `retouche-dev/live reaches bippy, in ${file}`);
+}
+
 function checkInstalled(app: string): string[] {
   const { name } = manifestSchema.parse(
     JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf-8"))
@@ -94,6 +115,7 @@ function checkInstalled(app: string): string[] {
     ...entries
       .filter(({ types }) => !existsSync(join(installed, types)))
       .map(({ path, types }) => `${path}: no types at ${types}`),
+    ...liveProblems(installed),
     ...noticeProblems(installed),
   ];
 }

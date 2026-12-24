@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { claimLostFocus } from "../../../shell/focused-element";
-import { CloseIcon, MicIcon } from "../../../shell/icons";
+import { CloseIcon, MicIcon, PickIcon } from "../../../shell/icons";
 import { LanguageSelect } from "../../../voice/view/settings/language-select";
 import { closesOnEscape } from "../../../voice/view/tray-dismiss";
 import type { Live } from "../../live";
@@ -16,6 +16,7 @@ export const PANEL_NAME = "Retouche";
 export const CLOSE_NAME = "Close";
 export const RECORD_NAME = "Record";
 export const RECORD_MORE_NAME = "Record more";
+export const WRITE_NAME = "Write a note";
 export const NEW_RECORDING_NAME = "New recording";
 
 /** The open recording's id once this browser has stored it: before that, there is no file to hand over. */
@@ -35,13 +36,14 @@ function hasWords({ session }: Live): boolean {
   return session !== null && session.passages.length > 0;
 }
 
-function RecordingOrIntro({
-  isSentToSite,
-  live,
-}: {
+interface PanelProps {
   isSentToSite: boolean;
   live: Live;
-}) {
+  /** Starts picking an element to write about. Null when the site has not turned notes on. */
+  onWrite: (() => void) | null;
+}
+
+function RecordingOrIntro({ isSentToSite, live, onWrite }: PanelProps) {
   if (hasRecording(live)) {
     return (
       <>
@@ -52,26 +54,23 @@ function RecordingOrIntro({
       </>
     );
   }
-  // Nobody can press Record here: the problem above says what to do instead.
-  return live.isBlocked ? null : (
+  const ways = { canRecord: !live.isBlocked, canWrite: onWrite !== null };
+  // Nothing can be pressed here: the problem above says what to do instead.
+  return ways.canRecord || ways.canWrite ? (
     <FirstUse
       isFirst={live.sessions?.length === 0}
       isSentToSite={isSentToSite}
+      ways={ways}
     />
-  );
+  ) : null;
 }
 
-function PanelBody({
-  isSentToSite,
-  live,
-}: {
-  isSentToSite: boolean;
-  live: Live;
-}) {
+function PanelBody(props: PanelProps) {
+  const { live } = props;
   const openId = storedId(live);
   return (
     <div className="dt-live-body">
-      <RecordingOrIntro isSentToSite={isSentToSite} live={live} />
+      <RecordingOrIntro {...props} />
       <div className="dt-live-more">
         <AgentSection hasFile={openId !== null} live={live} />
         <SavedRecordings
@@ -91,13 +90,27 @@ function PanelBody({
   );
 }
 
+function WriteButton({ live, onWrite }: { live: Live; onWrite: () => void }) {
+  return (
+    <button
+      className="dt-btn"
+      // The only way left to ask for a change once the microphone is out.
+      data-variant={live.isBlocked ? "primary" : undefined}
+      disabled={live.isSettling}
+      onClick={onWrite}
+      type="button"
+    >
+      <PickIcon />
+      <span>{WRITE_NAME}</span>
+    </button>
+  );
+}
+
 function PanelFoot({
   live,
+  onWrite,
   problemId,
-}: {
-  live: Live;
-  problemId: string | undefined;
-}) {
+}: Omit<PanelProps, "isSentToSite"> & { problemId: string | undefined }) {
   const { actions, isBlocked } = live;
   const isAdding = hasWords(live);
   const id = storedId(live);
@@ -106,7 +119,7 @@ function PanelFoot({
       <button
         aria-describedby={problemId}
         className="dt-btn"
-        data-variant="primary"
+        data-variant={isBlocked && onWrite !== null ? undefined : "primary"}
         disabled={isBlocked}
         onClick={isAdding ? actions.resume : actions.start}
         type="button"
@@ -114,6 +127,7 @@ function PanelFoot({
         <MicIcon />
         <span>{isAdding ? RECORD_MORE_NAME : RECORD_NAME}</span>
       </button>
+      {onWrite !== null && <WriteButton live={live} onWrite={onWrite} />}
       {id !== null && (
         <DownloadButton
           onDownload={async () => {
@@ -161,11 +175,8 @@ export function LivePanel({
   isSentToSite,
   live,
   onClose,
-}: {
-  isSentToSite: boolean;
-  live: Live;
-  onClose: () => void;
-}) {
+  onWrite,
+}: PanelProps & { onClose: () => void }) {
   const headingId = useId();
   const problemId = useId();
   const { problem } = live;
@@ -182,9 +193,10 @@ export function LivePanel({
         onNew={hasWords(live) && !live.isBlocked ? live.actions.start : null}
       />
       {problem !== null && <LiveProblemNote id={problemId} problem={problem} />}
-      <PanelBody isSentToSite={isSentToSite} live={live} />
+      <PanelBody isSentToSite={isSentToSite} live={live} onWrite={onWrite} />
       <PanelFoot
         live={live}
+        onWrite={onWrite}
         problemId={problem === null ? undefined : problemId}
       />
     </div>

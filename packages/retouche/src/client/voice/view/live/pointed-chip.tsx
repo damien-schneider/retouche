@@ -1,5 +1,5 @@
 import { elementTag } from "../../../panel/element-names";
-import { useComponentName } from "../../../picker/notes/element-context";
+import { useComponentName } from "../../../picker/element/located-sites";
 import type { VoiceFeed } from "../../voice";
 import { useLive } from "./live-values";
 

@@ -9,7 +9,7 @@ export const LIVE_HINTS: Record<LiveProblem, string> = {
   "mic-insecure":
     "Browsers only share the microphone with a secure page: open this one over HTTPS.",
   "save-failed":
-    "This browser couldn’t save the recording. It may be out of space: download the file now, or delete recordings you no longer need.",
+    "This browser couldn’t save your latest requests. It may be out of space: download the file now, or delete recordings you no longer need.",
   "speech-network":
     "Speech recognition couldn’t reach its service: check your connection, then try again.",
   "speech-silent":

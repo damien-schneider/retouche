@@ -55,6 +55,7 @@ function fakeActions(): FakeLiveActions {
     setLanguage: vi.fn<LiveActions["setLanguage"]>(),
     start: vi.fn<LiveActions["start"]>(),
     stop: vi.fn<LiveActions["stop"]>(),
+    write: vi.fn<LiveActions["write"]>(),
   };
 }
 
@@ -81,7 +82,7 @@ function overlayIn(host: Element | undefined): HTMLElement {
 /** The overlay over a recorder a test speaks for. */
 export function showLive(
   first: LiveState = {},
-  { isSentToSite = false } = {}
+  { hasNotes = false, isSentToSite = false } = {}
 ): ShownLive {
   const actions = fakeActions();
   const { live: hear, voice } = fakeVoice();
@@ -99,7 +100,9 @@ export function showLive(
     upload: null,
     ...first,
   };
-  const place = () => <LiveOverlay isSentToSite={isSentToSite} live={live} />;
+  const place = () => (
+    <LiveOverlay hasNotes={hasNotes} isSentToSite={isSentToSite} live={live} />
+  );
   const { rerender } = render(place());
   const host = [...document.querySelectorAll("[data-retouche]")].at(-1);
   return {

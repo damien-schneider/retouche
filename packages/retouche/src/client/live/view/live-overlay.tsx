@@ -12,6 +12,9 @@ import type { Live } from "../live";
 import { liftAboveKeyboard } from "./keyboard-inset";
 import { OpenButton, RecordingBar } from "./live-dock";
 import { LIVE_OVERLAY_STYLES } from "./live-overlay-styles";
+import { NotesLayer } from "./notes/notes-layer";
+import { PickingBar } from "./notes/picking-bar";
+import { type LiveNotes, useLiveNotes } from "./notes/use-live-notes";
 import { LivePanel } from "./panel/live-panel";
 
 const PHASE_ANNOUNCEMENTS: Record<RecorderPhase, string> = {
@@ -34,20 +37,35 @@ function LiveOutline({ live }: { live: Live }) {
 
 function needsAttention({ isBlocked, listener, problem, upload }: Live) {
   const isListenerLost = listener.kind === "off" && listener.problem === "gone";
-  return (
-    isListenerLost || upload === "failed" || (problem !== null && !isBlocked)
-  );
+  const isNewProblem =
+    problem === "save-failed" || (problem !== null && !isBlocked);
+  return isListenerLost || upload === "failed" || isNewProblem;
 }
 
-interface LivePlaceProps {
+export interface LiveOverlayProps {
+  /** Whether an element can be picked and written about, as well as talked about. */
+  hasNotes: boolean;
   isSentToSite: boolean;
   live: Live;
+}
+
+interface LivePlaceProps extends LiveOverlayProps {
   openRef: RefObject<HTMLButtonElement | null>;
 }
 
-// The panel stays open underneath a recording: it comes back when the recording stops or can't start.
-function LivePlace({ isSentToSite, live, openRef }: LivePlaceProps) {
+function WritingPlace({ live, notes }: { live: Live; notes: LiveNotes }) {
+  return (
+    <>
+      <NotesLayer notes={notes} />
+      <PickingBar live={live} notes={notes} />
+    </>
+  );
+}
+
+// The panel stays open underneath a recording or a note: it comes back when that ends or can't start.
+function LivePlace({ hasNotes, isSentToSite, live, openRef }: LivePlaceProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const notes = useLiveNotes(live);
   if (PHASE_TRAITS[live.phase].isUnderway) {
     return (
       <RecordingBar
@@ -59,6 +77,9 @@ function LivePlace({ isSentToSite, live, openRef }: LivePlaceProps) {
         }}
       />
     );
+  }
+  if (hasNotes && notes.isPicking) {
+    return <WritingPlace live={live} notes={notes} />;
   }
   if (!isOpen) {
     return (
@@ -82,17 +103,13 @@ function LivePlace({ isSentToSite, live, openRef }: LivePlaceProps) {
         });
         openRef.current?.focus({ preventScroll: true });
       }}
+      onWrite={hasNotes ? notes.start : null}
     />
   );
 }
 
-export function LiveOverlay({
-  isSentToSite,
-  live,
-}: {
-  isSentToSite: boolean;
-  live: Live;
-}) {
+export function LiveOverlay(props: LiveOverlayProps) {
+  const { live } = props;
   const { theme } = useTheme();
   const openRef = useRef<HTMLButtonElement>(null);
   return (
@@ -102,7 +119,7 @@ export function LiveOverlay({
         <span className="dt-sr-only" role="status">
           {PHASE_ANNOUNCEMENTS[live.phase]}
         </span>
-        <LivePlace isSentToSite={isSentToSite} live={live} openRef={openRef} />
+        <LivePlace {...props} openRef={openRef} />
       </OverlayRoot>
     </ShadowPortal>
   );

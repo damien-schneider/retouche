@@ -7,7 +7,7 @@ import type { RunFeed } from "./sync/analysis-run";
 import { AnalysisRunner } from "./sync/analysis-runner";
 import { isResumable, RecordingBeat } from "./sync/recording-beat";
 import { type SessionLoad, SessionSync } from "./sync/session-sync";
-import { hasNews, type SessionDraft } from "./sync/session-view";
+import { hasNews, newDraft, type SessionDraft } from "./sync/session-view";
 import {
   readKeptSession,
   type StoredSession,
@@ -39,7 +39,6 @@ export class VoiceController {
   #isRestored = false;
   #isAttached = true;
   #isLeft = false;
-  #stopping: Promise<void> | null = null;
 
   constructor(settings: VoiceSettings, host: VoiceHost) {
     this.#settings = settings;
@@ -85,6 +84,20 @@ export class VoiceController {
     const before = this.#settings.preferences;
     this.configure({ ...this.#settings, preferences: { ...before, ...next } });
     this.#store.dropFixedProblem(before, next);
+  }
+
+  /** Adds a typed request about `element` to the open session, or to a new one. Only between recordings. */
+  write(element: Element, text: string): string {
+    if (this.read().session === null) {
+      this.#generation++;
+      this.#isRestored = true;
+      this.#restart();
+      this.#sync.begin(newDraft(this.#settings.preferences.language));
+    }
+    const id = this.#sync.addNote({ ...this.recorder.note(element), text });
+    this.#beat.store(false);
+    void this.#store.settleAfter(this.#settle(Date.now()));
+    return id;
   }
 
   async restore(): Promise<void> {
@@ -166,14 +179,14 @@ export class VoiceController {
     this.#isRestored = true;
     this.#isLeft = true;
     storeSession(null, this.#host.slot);
-    await this.#stopping;
+    await this.#store.saving;
     this.#reset();
   }
 
   /** Closes the open session for good, once nothing of it is still being saved. */
   async drop(): Promise<void> {
     this.#generation++;
-    await this.#stopping;
+    await this.#store.saving;
     this.#restart();
     this.#store.set({ capture: { phase: "idle", problem: null } });
   }
@@ -227,10 +240,7 @@ export class VoiceController {
 
   #createActions(): ControllerActions {
     return {
-      ...sessionActions(this.#sync, this.#shotUrls),
-      analyze: () => {
-        this.#analysis.run();
-      },
+      ...sessionActions(this.#sync, this.#shotUrls, this.#analysis),
       pause: this.#pause,
       resume: this.#resume,
       retrySync: () => {
@@ -248,11 +258,7 @@ export class VoiceController {
       return;
     }
     this.#isRestored = true;
-    this.#openFrom("idle", {
-      language: this.#settings.preferences.language,
-      origin: location.origin,
-      startedAt: Date.now(),
-    });
+    this.#openFrom("idle", newDraft(this.#settings.preferences.language));
   };
 
   readonly #resume = (): void => {
@@ -274,8 +280,8 @@ export class VoiceController {
 
   async #open(draft: SessionDraft | null): Promise<void> {
     const generation = ++this.#generation;
-    if (this.#stopping) {
-      await this.#stopping;
+    if (this.#store.saving) {
+      await this.#store.saving;
     }
     if (generation !== this.#generation) {
       return;
@@ -323,17 +329,10 @@ export class VoiceController {
     this.#generation++;
     this.#halt();
     this.#store.stopCapture(capture.problem);
-    if (capture.phase === "starting" && this.#stopping) {
+    if (capture.phase === "starting" && this.#store.saving) {
       return;
     }
-    const stopping = this.#settle(endedAt);
-    this.#stopping = stopping;
-    try {
-      await stopping;
-    } finally {
-      this.#stopping = null;
-      this.#store.set({ isSettling: false });
-    }
+    await this.#store.settleAfter(this.#settle(endedAt));
   }
 
   async #settle(endedAt: number): Promise<void> {

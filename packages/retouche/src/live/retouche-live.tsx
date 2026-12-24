@@ -10,6 +10,11 @@ const LiveLayer = lazy(
 
 export interface RetoucheLiveProps {
   /**
+   * Whether an element can also be picked on the page, its styles read, and a note typed about it.
+   * A note travels like something said in a recording. Off by default.
+   */
+  notes?: boolean;
+  /**
    * The path of the app's own `createLiveRoute` route. With it, recordings are sent there as they
    * are made. Without it, they stay in the browser until they are downloaded or sent to a computer.
    */
@@ -31,7 +36,11 @@ function subscribeToNothing(): () => void {
 }
 
 /** Live recording on a deployed site, for the people who work on it. Nothing loads until `when` is true. */
-export function RetoucheLive({ sendTo, when }: RetoucheLiveProps) {
+export function RetoucheLive({
+  notes = false,
+  sendTo,
+  when,
+}: RetoucheLiveProps) {
   const isInBrowser = useSyncExternalStore(
     subscribeToNothing,
     () => true,
@@ -43,7 +52,7 @@ export function RetoucheLive({ sendTo, when }: RetoucheLiveProps) {
   return (
     <OverlayBoundary onCrash={logCrash}>
       <Suspense fallback={null}>
-        <LiveLayer sendTo={sendTo ?? null} />
+        <LiveLayer hasNotes={notes} sendTo={sendTo ?? null} />
       </Suspense>
     </OverlayBoundary>
   );

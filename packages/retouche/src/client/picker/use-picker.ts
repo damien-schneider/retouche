@@ -6,8 +6,8 @@ import { copyText } from "../shell/copy/copy-text";
 import { useBriefState } from "../shell/copy/use-brief-state";
 import { COPY_FEEDBACK_MS } from "../shell/prompt-button";
 import type { LayerNavigation } from "../use-layer-navigation";
+import { componentOf } from "./element/located-sites";
 import {
-  componentOf,
   contextOf,
   innermostInstance,
   locate,
