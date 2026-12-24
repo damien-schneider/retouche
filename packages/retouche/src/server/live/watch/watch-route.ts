@@ -86,16 +86,20 @@ async function readRound({
   stop,
 }: Round): Promise<void> {
   const listing = await client.listing();
-  for (const { key, revision } of changed.in(listing)) {
+  for (const { key } of changed.in(listing)) {
+    // The route lists a session before it saves it, so this one can be missing
+    // or older than listed. Only what was read counts as read.
     const session = await client.session(key);
-    const reviewed =
-      session === null ? "done" : await approvals.review(key, session);
+    if (session === null) {
+      continue;
+    }
+    const reviewed = await approvals.review(key, session);
     if (reviewed === "quit") {
       stop.abort();
       return;
     }
     if (reviewed === "done") {
-      changed.markRead(key, revision);
+      changed.markRead(key, session.revision);
     }
   }
 }

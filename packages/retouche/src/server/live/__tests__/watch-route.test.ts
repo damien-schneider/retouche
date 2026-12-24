@@ -1,12 +1,17 @@
 import { once } from "node:events";
+import { mkdtempSync } from "node:fs";
 // @vitest-environment node
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { VoicePassage } from "../../../protocol";
+import { deferred } from "../../deferred";
 import { JPEG_BYTES } from "../../voice/__tests__/voice-fixture";
+import { folderStore, type LiveStore } from "../route/live-route";
 import { watchRoute } from "../watch/watch-route";
 import {
   type FakeTerminal,
@@ -214,6 +219,89 @@ describe("requests typed on the page, each ending the recording it joins", () =>
     expect(told).toContain("src/price.tsx:4");
     expect(toldNext).toContain("show it per month");
     expect(toldNext).toContain("src/price.tsx:4");
+  });
+});
+
+function isSession(key: string): boolean {
+  return key.endsWith("/session.json");
+}
+
+/** A store whose next save of a session waits, once the listing already names it. */
+function slowStore() {
+  const store = folderStore(mkdtempSync(join(tmpdir(), "retouche-slow-")));
+  const readEarly = deferred<true>();
+  const saved = deferred<true>();
+  let isSaving = false;
+  const slow: LiveStore = {
+    ...store,
+    get: async (key) => {
+      const bytes = await store.get(key);
+      if (isSaving && isSession(key)) {
+        readEarly.resolve(true);
+      }
+      return bytes;
+    },
+    put: async (key, bytes) => {
+      if (isSession(key)) {
+        isSaving = true;
+        await saved.promise;
+      }
+      await store.put(key, bytes);
+    },
+  };
+  return {
+    finishSaving: () => {
+      saved.resolve(true);
+    },
+    readEarly: readEarly.promise,
+    slow,
+    store,
+  };
+}
+
+describe("a session read while the route still saves it", () => {
+  it("is read again when it was not there yet", async () => {
+    const { finishSaving, readEarly, slow } = slowStore();
+    const route = await runningRoute({ store: slow });
+    const project = liveProject();
+    const terminal = terminalAnswering(["y"]);
+    startWatch({ project, terminal }, route.origin);
+    const posted = postSession(route, liveSession({ shots: [] }));
+    await readEarly;
+    finishSaving();
+    await posted;
+    await vi.waitFor(async () => {
+      await expect(project.sessions()).resolves.toHaveLength(1);
+    });
+  });
+
+  it("is read again when what it got was the one before", async () => {
+    const { finishSaving, readEarly, slow, store } = slowStore();
+    const before = await runningRoute({ store });
+    const first = typed("p1", "make it blue", 0);
+    await postSession(before, liveSession({ passages: [first], shots: [] }));
+    const route = await runningRoute({ store: slow });
+    const project = liveProject();
+    const terminal = terminalAnswering(["y", "y"]);
+    startWatch({ project, terminal }, route.origin);
+    await vi.waitFor(async () => {
+      await expect(project.sessions()).resolves.toHaveLength(1);
+    });
+    const posted = postSession(
+      route,
+      liveSession({
+        passages: [first, typed("p2", "show it per month", 2101)],
+        revision: 2,
+        shots: [],
+      })
+    );
+    await readEarly;
+    finishSaving();
+    await posted;
+    await vi.waitFor(async () => {
+      const [session] = await project.sessions();
+      expect(session?.passages).toHaveLength(2);
+    });
   });
 });
 
