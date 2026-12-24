@@ -8,8 +8,9 @@ import {
   voiceShot,
 } from "../client/voice/testing/voice-fixture";
 import { clock } from "../clock";
+import type { VoiceElement } from "../protocol";
 import { reviewItems } from "./review-items";
-import { sessionMarkdown } from "./voice-markdown";
+import { cardMarkdown, saidMarkdown, sessionMarkdown } from "./voice-markdown";
 
 describe("the spoken clock", () => {
   it("reads minutes and padded seconds", () => {
@@ -140,5 +141,81 @@ describe("a copied session handed to any coding agent", () => {
 
     expect(itemSaying(copied, "Shorten the header")).toContain(figure);
     expect(itemSaying(copied, "The footer is cramped")).toContain(pathOf("h2"));
+  });
+});
+
+const DEPLOYED_CODE = "<button\n  title={`Save`}\n>\n```";
+
+function deployedElement(
+  isCurrent: boolean,
+  absolutePath: string | null = "/repo/src/save.tsx"
+): VoiceElement {
+  return {
+    ...voiceMoment("m1").element,
+    around: [
+      { absolutePath: null, line: 40, path: "src/page.tsx" },
+      {
+        absolutePath: "/repo/src/shell.tsx",
+        deployed: { code: "<main>", isCurrent: false },
+        line: 7,
+        path: "src/shell.tsx",
+      },
+    ],
+    callSite: {
+      absolutePath,
+      deployed: { code: DEPLOYED_CODE, isCurrent },
+      line: 4,
+      path: "src/save.tsx",
+    },
+    componentSite: null,
+  };
+}
+
+function recorded(element: VoiceElement) {
+  const passage = voicePassage("p1", { momentIds: ["m1"] });
+  const session = voiceSession({
+    moments: [voiceMoment("m1", { atMs: 1000, element })],
+    passages: [passage],
+  });
+  return { items: reviewItems(session), passage, session };
+}
+
+/** The deployed code in its fence, as deep as the bullet it belongs to. */
+function quoted(indent: string): string {
+  return ["````tsx", ...DEPLOYED_CODE.split("\n"), "````"]
+    .map((line) => `\n${indent}${line}`)
+    .join("");
+}
+
+describe("an element recorded on a deployed site", () => {
+  it("quotes no code while the file is as deployed", () => {
+    const { items, session } = recorded(deployedElement(true));
+    const markdown = sessionMarkdown(session, items);
+
+    expect(markdown).toContain("Call site: src/save.tsx:4");
+    expect(markdown).not.toContain("title={`Save`}");
+  });
+
+  it("lists the places the element is rendered inside", () => {
+    const { items, session } = recorded(deployedElement(true));
+    const markdown = sessionMarkdown(session, items);
+
+    expect(markdown).toContain("Rendered inside: src/page.tsx:40\n");
+    expect(markdown).toMatch(/Rendered inside: src\/shell\.tsx:7 \(changed/u);
+  });
+
+  it("quotes the deployed code inside its bullet once the file changed", () => {
+    const { items, passage, session } = recorded(deployedElement(false));
+    const [item] = items;
+
+    expect(sessionMarkdown(session, items)).toContain(quoted("     "));
+    expect(item && cardMarkdown(item)).toContain(quoted("  "));
+    expect(saidMarkdown(session, passage)).toContain(quoted("    "));
+  });
+
+  it("says when the file is gone", () => {
+    const { items, session } = recorded(deployedElement(false, null));
+
+    expect(sessionMarkdown(session, items)).toContain("is gone since");
   });
 });

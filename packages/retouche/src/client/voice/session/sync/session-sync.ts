@@ -1,17 +1,14 @@
-import {
-  ENDPOINTS,
-  type VoiceAnalysisPreview,
-  type VoiceFigureUpload,
-  type VoiceSession,
-  type VoiceShot,
-  voiceAnalysisPreviewSchema,
-  voiceSessionSchema,
+import type {
+  VoiceAnalysisPreview,
+  VoiceFigureUpload,
+  VoiceSession,
+  VoiceShot,
 } from "../../../../protocol";
 import type { VoiceRunStep } from "../../../../voice/analysis-wire";
-import { callDevRoute, DevRouteError } from "../../../route/dev-route";
 import type { MomentLog } from "../../record/pointing/moment-log";
 import type { SpokenPassage } from "../../record/voice-recorder";
-import { type AnalysisAsk, streamAnalysis } from "./analysis-run";
+import type { SessionBackend } from "../session-backend";
+import type { AnalysisAsk } from "./analysis-run";
 import { CardChanges } from "./card-changes";
 import { PassageQueue } from "./passage-queue";
 import {
@@ -24,30 +21,26 @@ import {
 } from "./session-view";
 import type { UnsentRecord } from "./voice-storage";
 
-interface SyncEvents {
+interface SyncHost {
+  backend: SessionBackend;
   moments: () => MomentLog;
   onChange: () => void;
   onCreated: (id: string) => void;
   onRecorded: () => void;
   onSaved: (isSaved: boolean) => void;
-}
-
-interface SessionCall {
-  body: object;
-  endpoint: string;
-  save: string | null;
-  signal: AbortSignal;
+  page: () => string;
 }
 
 interface UnsentShot {
-  image: string;
+  image: Blob;
   shot: VoiceShot;
 }
 
 export type SessionLoad = "failed" | "found" | "missing";
 
 export class SessionSync {
-  readonly #events: SyncEvents;
+  readonly #backend: SessionBackend;
+  readonly #events: Omit<SyncHost, "backend">;
   readonly #queue: PassageQueue;
   readonly cards: CardChanges;
   #draft: SessionDraft | null = null;
@@ -62,7 +55,8 @@ export class SessionSync {
   #pending = new Set<Promise<unknown>>();
   #aborter = new AbortController();
 
-  constructor(events: SyncEvents) {
+  constructor({ backend, ...events }: SyncHost) {
+    this.#backend = backend;
     this.#events = events;
     this.cards = new CardChanges({
       onChange: events.onChange,
@@ -74,6 +68,7 @@ export class SessionSync {
         this.#events.onChange();
         void this.flush();
       },
+      page: events.page,
     });
   }
 
@@ -133,21 +128,18 @@ export class SessionSync {
   async load(id: string): Promise<SessionLoad> {
     const { signal } = this.#aborter;
     try {
-      const session = await callDevRoute({
-        endpoint: ENDPOINTS.voiceSession,
-        schema: voiceSessionSchema,
-        search: new URLSearchParams({ id }),
-        signal,
-      });
+      const session = await this.#backend.read(id, signal);
+      if (session === null) {
+        return "missing";
+      }
       if (signal.aborted) {
         return "failed";
       }
       this.#id = session.id;
       this.apply(session);
       return "found";
-    } catch (error) {
-      const isMissing = error instanceof DevRouteError && error.status === 404;
-      return isMissing ? "missing" : "failed";
+    } catch {
+      return "failed";
     }
   }
 
@@ -168,7 +160,7 @@ export class SessionSync {
     this.#events.onChange();
   }
 
-  addShot(shot: VoiceShot, image: string): void {
+  addShot(shot: VoiceShot, image: Blob): void {
     this.#unsentShots.set(shot.id, { image, shot });
     void this.#track(this.#upload(shot.id));
   }
@@ -208,20 +200,16 @@ export class SessionSync {
   }
 
   async post(request: SessionChange): Promise<VoiceSession | null> {
-    const { signal } = this.#aborter;
     const id = this.#id;
-    if (id === null || signal.aborted) {
+    if (id === null) {
       return null;
     }
-    return await this.#call({
-      body: { ...request, id },
-      endpoint: ENDPOINTS.voiceSession,
-      save:
-        request.kind === "record" || request.kind === "end"
-          ? request.kind
-          : null,
-      signal,
-    });
+    const save =
+      request.kind === "record" || request.kind === "end" ? request.kind : null;
+    return await this.#call(
+      save,
+      async (signal) => await this.#backend.change({ ...request, id }, signal)
+    );
   }
 
   async analyze(
@@ -229,18 +217,16 @@ export class SessionSync {
     onStep: (step: VoiceRunStep) => void
   ): Promise<VoiceSession | null> {
     const { signal } = this.#aborter;
+    const { feedback } = this.#backend;
     const id = await this.#ensureId();
-    if (id === null) {
+    if (feedback === null || id === null) {
       return null;
     }
     await this.#resend();
     if (this.#queue.ready.length > 0) {
       return null;
     }
-    const session = await streamAnalysis({
-      body: { ...ask, session: id },
-      onStep,
-    });
+    const session = await feedback.analyze({ ...ask, session: id }, onStep);
     if (!signal.aborted) {
       this.apply(session);
     }
@@ -249,35 +235,33 @@ export class SessionSync {
 
   async preview(images: number): Promise<VoiceAnalysisPreview> {
     const { signal } = this.#aborter;
+    const { feedback } = this.#backend;
+    if (feedback === null) {
+      throw new Error("No agent writes feedback on this page.");
+    }
     await this.flush();
     if (this.#id === null) {
       throw new Error("Nothing is saved yet.");
     }
-    return await callDevRoute({
-      endpoint: ENDPOINTS.voiceAnalysis,
-      schema: voiceAnalysisPreviewSchema,
-      search: new URLSearchParams({
-        images: String(images),
-        session: this.#id,
-      }),
-      signal,
-    });
+    return await feedback.preview({ images, session: this.#id }, signal);
   }
 
   async uploadFigure(
     upload: Omit<VoiceFigureUpload, "session">
   ): Promise<string | null> {
-    const { signal } = this.#aborter;
+    const { feedback } = this.#backend;
     const sessionId = this.#id;
     const session =
-      sessionId === null
+      feedback === null || sessionId === null
         ? null
-        : await this.#call({
-            body: { ...upload, session: sessionId },
-            endpoint: ENDPOINTS.voiceFigure,
-            save: null,
-            signal,
-          });
+        : await this.#call(
+            null,
+            async (signal) =>
+              await feedback.addFigure(
+                { ...upload, session: sessionId },
+                signal
+              )
+          );
     const item = session?.feedback.find(({ id }) => id === upload.feedback);
     return item?.figure ?? null;
   }
@@ -327,18 +311,16 @@ export class SessionSync {
   }
 
   async #upload(shotId: string): Promise<void> {
-    const { signal } = this.#aborter;
     const unsent = this.#unsentShots.get(shotId);
     const id = this.#id;
     if (!unsent || id === null) {
       return;
     }
-    const session = await this.#call({
-      body: { image: unsent.image, session: id, shot: unsent.shot },
-      endpoint: ENDPOINTS.voiceShot,
-      save: shotId,
-      signal,
-    });
+    const session = await this.#call(
+      shotId,
+      async (signal) =>
+        await this.#backend.addShot({ ...unsent, session: id }, signal)
+    );
     if (session) {
       this.#unsentShots.delete(shotId);
     }
@@ -369,16 +351,14 @@ export class SessionSync {
 
   async #create(): Promise<string | null> {
     const draft = this.#draft;
-    const { signal } = this.#aborter;
     if (!draft) {
       return null;
     }
-    const session = await this.#call({
-      body: { ...draft, kind: "create" },
-      endpoint: ENDPOINTS.voiceSession,
-      save: "create",
-      signal,
-    });
+    const session = await this.#call(
+      "create",
+      async (signal) =>
+        await this.#backend.change({ ...draft, kind: "create" }, signal)
+    );
     if (session) {
       this.#id = session.id;
       this.#events.onCreated(session.id);
@@ -389,21 +369,21 @@ export class SessionSync {
     return session?.id ?? null;
   }
 
-  async #call(request: SessionCall): Promise<VoiceSession | null> {
-    const { save, ...call } = request;
+  async #call(
+    save: string | null,
+    ask: (signal: AbortSignal) => Promise<VoiceSession>
+  ): Promise<VoiceSession | null> {
+    const { signal } = this.#aborter;
     try {
-      const session = await callDevRoute({
-        ...call,
-        schema: voiceSessionSchema,
-      });
-      if (call.signal.aborted) {
+      const session = await ask(signal);
+      if (signal.aborted) {
         return null;
       }
       this.apply(session);
       this.#saved(save, true);
       return session;
     } catch {
-      if (!call.signal.aborted) {
+      if (!signal.aborted) {
         this.#saved(save, false);
       }
       return null;

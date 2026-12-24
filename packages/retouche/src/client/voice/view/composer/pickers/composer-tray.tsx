@@ -150,7 +150,12 @@ function TrayBody({ tray, voice }: { tray: TrayId; voice: Voice }) {
     );
   }
   return listeningOffer(voice) === "language" ? (
-    <LanguageSelect voice={voice} />
+    <LanguageSelect
+      language={voice.preferences.language}
+      onPick={(language) => {
+        voice.actions.setPreferences({ language });
+      }}
+    />
   ) : (
     <ListeningOptions voice={voice} />
   );

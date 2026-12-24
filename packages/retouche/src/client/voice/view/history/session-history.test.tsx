@@ -23,15 +23,14 @@ import {
   SESSIONS_NAME,
 } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
-import {
-  DELETE_SESSION_NAME,
-  CONFIRM_DELETE_NAME,
-  KEEP_NAME,
-} from "./history-row";
+import { KEEP_NAME } from "./delete-control";
 import { SAVED_SESSIONS_NAME, TRY_AGAIN_NAME } from "./session-history";
 
 const route = setUpVoicePage();
 const READY = readyRoute();
+
+const DELETE_SESSION_NAME = "Delete session";
+const CONFIRM_DELETE_NAME = "Delete this session";
 
 function VoicePlace() {
   const voice = useVoice({

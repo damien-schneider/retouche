@@ -44,6 +44,8 @@ export interface SourceContext {
   transcriber: string | null;
 }
 
+export type SpeechSourceMaker = (context: SourceContext) => SpeechSource;
+
 export const SPEAKING_TAIL_MS = 1500;
 export const LEAD_MS = 300;
 export const SPEECH_LEVEL = 0.35;

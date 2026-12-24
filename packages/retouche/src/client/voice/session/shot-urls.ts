@@ -1,13 +1,14 @@
-import { ENDPOINTS } from "../../../protocol";
-import { fetchDevRouteBlob } from "../../route/dev-route";
+import type { SessionBackend } from "./session-backend";
 
 export class ShotUrls {
+  readonly #backend: SessionBackend;
   readonly #onChange: () => void;
   #urls: ReadonlyMap<string, string> = new Map();
   #loading = new Map<string, Promise<string | null>>();
   #aborter = new AbortController();
 
-  constructor(onChange: () => void) {
+  constructor(backend: SessionBackend, onChange: () => void) {
+    this.#backend = backend;
     this.#onChange = onChange;
   }
 
@@ -41,11 +42,7 @@ export class ShotUrls {
   async #fetch(session: string, shot: string): Promise<string | null> {
     const { signal } = this.#aborter;
     try {
-      const image = await fetchDevRouteBlob({
-        endpoint: ENDPOINTS.voiceShot,
-        search: new URLSearchParams({ session, shot }),
-        signal,
-      });
+      const image = await this.#backend.readShot({ session, shot }, signal);
       return signal.aborted ? null : this.add(shot, image);
     } catch {
       return null;

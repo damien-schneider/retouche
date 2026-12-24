@@ -2,7 +2,7 @@
 
 A dev overlay for React apps. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in. Click a dot to see the call site, the component it overrides, and a before/after diff measured in the browser.
 
-It also highlights renders, takes notes for your coding agent, and turns what you say while pointing at the page into feedback cards. Production builds render nothing and install nothing.
+It also highlights renders, takes notes for your coding agent, and turns what you say while pointing at the page into feedback cards. In production the overlay renders nothing and installs nothing. A separate component, off unless you add it, lets your team record changes on the deployed site.
 
 ## Setup
 

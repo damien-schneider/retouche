@@ -6,6 +6,7 @@ import type { SpokenPassage } from "../../record/voice-recorder";
 interface PassageEvents {
   moments: () => MomentLog;
   onSettled: () => void;
+  page: () => string;
 }
 
 const SETTLE_MS = 1200;
@@ -54,7 +55,7 @@ export class PassageQueue {
       endMs: spoken.endMs,
       id: crypto.randomUUID(),
       momentIds: [],
-      page: `${location.pathname}${location.search}`,
+      page: this.#events.page(),
       startMs: spoken.startMs,
       text: spoken.text,
     };

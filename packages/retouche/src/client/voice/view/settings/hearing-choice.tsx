@@ -137,7 +137,14 @@ function ChosenExtras({
 }) {
   const { actions, hearings, preferences } = voice;
   if (hearings.some((each) => each === preferences.hearing)) {
-    return <LanguageSelect voice={voice} />;
+    return (
+      <LanguageSelect
+        language={preferences.language}
+        onPick={(language) => {
+          actions.setPreferences({ language });
+        }}
+      />
+    );
   }
   const chosen = chosenTranscriber(voice);
   if (chosen?.source !== "saved") {

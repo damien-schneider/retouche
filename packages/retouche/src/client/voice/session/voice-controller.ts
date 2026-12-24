@@ -1,14 +1,7 @@
 import { recordedMs } from "../../../clock";
-import type { VoiceAgent } from "../../../protocol";
 import { VoiceRecorder } from "../record/voice-recorder";
-import type {
-  CaptureProblem,
-  HaltedPhase,
-  PanelActions,
-  VoiceActions,
-  VoicePreferences,
-} from "../voice";
-import { sessionActions } from "./session-actions";
+import type { CaptureProblem, HaltedPhase, VoicePreferences } from "../voice";
+import { type ControllerActions, sessionActions } from "./session-actions";
 import { ShotUrls } from "./shot-urls";
 import type { RunFeed } from "./sync/analysis-run";
 import { AnalysisRunner } from "./sync/analysis-runner";
@@ -20,6 +13,7 @@ import {
   type StoredSession,
   storeSession,
 } from "./sync/voice-storage";
+import type { VoiceHost, VoiceSettings } from "./voice-host";
 import {
   isCapturing,
   isRecording,
@@ -27,24 +21,15 @@ import {
   VoiceStore,
 } from "./voice-store";
 
-export interface VoiceSettings {
-  agents: readonly VoiceAgent[];
-  components: readonly string[];
-  preferences: VoicePreferences;
-}
-
-export type ControllerActions = Omit<VoiceActions, keyof PanelActions>;
-
 export class VoiceController {
   readonly recorder: VoiceRecorder;
   readonly actions: ControllerActions;
   readonly #sync: SessionSync;
   readonly #analysis: AnalysisRunner;
   readonly #beat: RecordingBeat;
-  readonly #shotUrls = new ShotUrls(() => {
-    this.#store.set({ shotUrls: this.#shotUrls.urls });
-  });
-  readonly #store = new VoiceStore(this.#shotUrls.urls);
+  readonly #host: VoiceHost;
+  readonly #shotUrls: ShotUrls;
+  readonly #store = new VoiceStore();
   readonly read: () => VoiceState = this.#store.read;
   readonly subscribe = this.#store.subscribe;
   #settings: VoiceSettings;
@@ -56,14 +41,19 @@ export class VoiceController {
   #isLeft = false;
   #stopping: Promise<void> | null = null;
 
-  constructor(settings: VoiceSettings) {
+  constructor(settings: VoiceSettings, host: VoiceHost) {
     this.#settings = settings;
+    this.#host = host;
+    this.#shotUrls = new ShotUrls(host.backend, () => {
+      this.#store.set({ shotUrls: this.#shotUrls.urls });
+    });
     this.recorder = this.#createRecorder();
     this.#sync = this.#createSync();
     this.#beat = new RecordingBeat({
       elapsedMs: () => this.recorder.elapsedMs,
       id: () => (this.#isLeft ? null : this.#sync.id),
       isRecording: () => isRecording(this.read().capture, this.#isAutoResume),
+      slot: host.slot,
       unsent: () => {
         this.recorder.flush();
         return this.#isLeft ? null : this.#sync.unsent;
@@ -98,7 +88,7 @@ export class VoiceController {
   }
 
   async restore(): Promise<void> {
-    const stored = this.#isRestored ? null : readKeptSession();
+    const stored = this.#isRestored ? null : readKeptSession(this.#host.slot);
     this.#isRestored = true;
     if (!stored) {
       return;
@@ -108,7 +98,7 @@ export class VoiceController {
     if (generation === this.#generation && outcome === "failed") {
       this.#isRestored = false;
     } else if (generation === this.#generation && outcome === "missing") {
-      storeSession(null);
+      storeSession(null, this.#host.slot);
     }
   }
 
@@ -175,9 +165,17 @@ export class VoiceController {
     this.#generation++;
     this.#isRestored = true;
     this.#isLeft = true;
-    storeSession(null);
+    storeSession(null, this.#host.slot);
     await this.#stopping;
     this.#reset();
+  }
+
+  /** Closes the open session for good, once nothing of it is still being saved. */
+  async drop(): Promise<void> {
+    this.#generation++;
+    await this.#stopping;
+    this.#restart();
+    this.#store.set({ capture: { phase: "idle", problem: null } });
   }
 
   #createRecorder(): VoiceRecorder {
@@ -194,15 +192,18 @@ export class VoiceController {
       onProblem: (problem) => {
         this.#fail(problem);
       },
-      onShot: (shot, screen) => {
-        this.#shotUrls.add(shot.id, screen.blob);
-        this.#sync.addShot(shot, screen.dataUrl);
+      onShot: (shot, image) => {
+        this.#shotUrls.add(shot.id, image);
+        this.#sync.addShot(shot, image);
       },
+      page: this.#host.page,
+      transcribe: this.#host.transcribe,
     });
   }
 
   #createSync(): SessionSync {
     return new SessionSync({
+      backend: this.#host.backend,
       moments: () => this.recorder.moments,
       onChange: () => {
         this.#store.set({ session: this.#sync.session });
@@ -220,6 +221,7 @@ export class VoiceController {
       onSaved: (isSaved) => {
         this.#store.set({ sync: isSaved ? "saved" : "unsaved" });
       },
+      page: this.#host.page.address,
     });
   }
 
@@ -229,25 +231,19 @@ export class VoiceController {
       analyze: () => {
         this.#analysis.run();
       },
-      pause: () => {
-        this.#pause();
-      },
-      resume: () => {
-        this.#resume();
-      },
+      pause: this.#pause,
+      resume: this.#resume,
       retrySync: () => {
         void this.#retrySync();
       },
-      start: () => {
-        this.#start();
-      },
+      start: this.#start,
       stop: () => {
         void this.#stop();
       },
     };
   }
 
-  #start(): void {
+  readonly #start = (): void => {
     if (isCapturing(this.read().capture)) {
       return;
     }
@@ -257,9 +253,9 @@ export class VoiceController {
       origin: location.origin,
       startedAt: Date.now(),
     });
-  }
+  };
 
-  #resume(): void {
+  readonly #resume = (): void => {
     const { capture, session } = this.read();
     if (
       capture.phase === "paused" ||
@@ -268,7 +264,7 @@ export class VoiceController {
       this.#isAutoResume = false;
       this.#openFrom(capture.phase, null);
     }
-  }
+  };
 
   #openFrom(fallback: HaltedPhase, draft: SessionDraft | null): void {
     this.#fallback = fallback;
@@ -311,12 +307,12 @@ export class VoiceController {
     this.#beat.start();
   }
 
-  #pause(): void {
+  readonly #pause = (): void => {
     if (this.read().capture.phase === "recording") {
       this.#halt();
       this.#store.set({ capture: { phase: "paused", problem: null } });
     }
-  }
+  };
 
   async #stop(): Promise<void> {
     const { capture } = this.read();
@@ -411,7 +407,7 @@ export class VoiceController {
 
   #restart(): void {
     this.#reset();
-    storeSession(null);
+    storeSession(null, this.#host.slot);
     this.recorder.begin({ elapsedMs: 0, shotCount: 0 });
     this.#store.set({
       session: null,

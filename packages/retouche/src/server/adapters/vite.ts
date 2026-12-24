@@ -3,12 +3,16 @@ import type { ServerResponse } from "node:http";
 import { type Connect, loadEnv, type Plugin } from "vite";
 
 import { ROUTE_BASE } from "../../protocol";
+import { stampSource } from "../../stamp/stamp-source";
+import { INSTALLED_PACKAGE, STAMPED_FILE } from "../../stamp/stamped-files";
 import { machineAddresses, rejectOtherMachine } from "../guard/request-guard";
 import { createRouteHandler, type RouteHandler } from "../handler";
 import { appEnvs, type ServerOptions } from "../options";
 import { sendWebResponse, toWebRequest } from "./node-http";
 
 export type { ServerOptions } from "../options";
+
+const QUERY = /\?.*$/u;
 
 interface Exchange {
   next: Connect.NextFunction;
@@ -86,5 +90,21 @@ export function retouche(options: ServerOptions = {}): Plugin {
       });
     },
     name: "retouche",
+  };
+}
+
+/** Marks every element of a production build with the source line it comes from, for live recordings. */
+export function retoucheStamps(): Plugin {
+  return {
+    apply: "build",
+    enforce: "pre",
+    name: "retouche-stamps",
+    transform: {
+      // Vite before 6.3 ignores this filter: stampSource checks the file again.
+      filter: { id: { exclude: INSTALLED_PACKAGE, include: STAMPED_FILE } },
+      handler: (code, id) => stampSource(code, id.replace(QUERY, "")),
+      // A stamp names the file as written, so it comes before every plugin that rewrites it.
+      order: "pre",
+    },
   };
 }

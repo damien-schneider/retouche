@@ -1,34 +1,15 @@
 import { locationText } from "../../../element-markdown";
 import {
   type EditorId,
-  elementLabel,
   elementSite,
   type VoiceMoment,
 } from "../../../protocol";
 import { siteEditorUrl } from "../../code/editor-url";
-import { elementTag } from "../../panel/element-names";
 import type { Voice } from "../voice";
-import { thumbCrop } from "./figure/figure-geometry";
+import { PointedElement } from "./figure/pointed-element";
 import { useShot } from "./figure/use-shot";
 
 export const POINTED_NAME = "Pointed at";
-
-// Cropped from the shot the recorder already took, so a thumbnail costs no capture and no copied DOM.
-function Thumb({ moment, voice }: { moment: VoiceMoment; voice: Voice }) {
-  const { shot, url } = useShot(voice, moment.shotId);
-  if (!shot || url === undefined) {
-    return <span aria-hidden="true" className="dt-voice-thumb" />;
-  }
-  const crop = thumbCrop(moment, shot);
-  return (
-    <span aria-hidden="true" className="dt-voice-thumb" data-shot="true">
-      <img alt="" draggable={false} src={url} style={crop.image} />
-      <svg style={crop.image} viewBox={`0 0 ${shot.width} ${shot.height}`}>
-        <path className="dt-voice-thumb-mark" d={crop.mark} />
-      </svg>
-    </span>
-  );
-}
 
 // With a known editor a chip opens its call site there, as the outline on a feedback's picture does.
 function Attachment({
@@ -40,9 +21,8 @@ function Attachment({
   moment: VoiceMoment;
   voice: Voice;
 }) {
-  const { element } = moment;
-  const label = elementLabel(element);
-  const site = elementSite(element);
+  const { shot, url } = useShot(voice, moment.shotId);
+  const site = elementSite(moment.element);
   const href = siteEditorUrl(editor, site);
   const Chip = href === null ? "span" : "a";
   return (
@@ -51,11 +31,7 @@ function Attachment({
       href={href ?? undefined}
       title={locationText(site) ?? undefined}
     >
-      <Thumb moment={moment} voice={voice} />
-      <span className="dt-voice-attachment-name">
-        <strong>{elementTag(element.component, element.tag)}</strong>
-        {label !== "" && <span>{label}</span>}
-      </span>
+      <PointedElement moment={moment} shot={shot} url={url} />
     </Chip>
   );
 }

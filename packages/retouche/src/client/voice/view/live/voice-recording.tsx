@@ -5,7 +5,8 @@ import {
   type Voice,
   type VoiceFeed,
 } from "../../voice";
-import { LiveCaption, PointedChip, SpaceHint } from "./live-caption";
+import { LiveCaption, SpaceHint } from "./live-caption";
+import { PointedChip } from "./pointed-chip";
 
 interface RecordingLook {
   caption: string | null;

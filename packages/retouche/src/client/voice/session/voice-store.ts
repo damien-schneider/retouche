@@ -35,19 +35,15 @@ export function isRecording(capture: Capture, isAutoResume: boolean): boolean {
 
 export class VoiceStore {
   readonly #listeners = new Set<() => void>();
-  #state: VoiceState;
-
-  constructor(shotUrls: ReadonlyMap<string, string>) {
-    this.#state = {
-      analysis: { kind: "idle" },
-      capture: { phase: "idle", problem: null },
-      isSettling: false,
-      recordStarts: 0,
-      session: null,
-      shotUrls,
-      sync: "saved",
-    };
-  }
+  #state: VoiceState = {
+    analysis: { kind: "idle" },
+    capture: { phase: "idle", problem: null },
+    isSettling: false,
+    recordStarts: 0,
+    session: null,
+    shotUrls: new Map(),
+    sync: "saved",
+  };
 
   readonly read = (): VoiceState => this.#state;
 

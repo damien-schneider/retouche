@@ -16,24 +16,22 @@ import { useLatestEvent } from "../use-latest-event";
 import { useEdits } from "./edits/use-edits";
 import { useFollow } from "./follow/use-follow";
 import { useMicBlocker } from "./record/use-mic-blocker";
+import { DEV_HOST } from "./session/dev-host";
+import { unlessBlocked } from "./session/session-actions";
 import {
   isLeftLongAgo,
   markSessionSeen,
   readStoredSession,
   storeSession,
 } from "./session/sync/voice-storage";
-import {
-  type ControllerActions,
-  VoiceController,
-  type VoiceSettings,
-} from "./session/voice-controller";
+import { VoiceController } from "./session/voice-controller";
+import type { VoiceSettings } from "./session/voice-host";
 import type { SyncState, VoiceState } from "./session/voice-store";
 import { useListening } from "./use-listening";
 import { useListeningActions, useWarmModel } from "./use-listening-actions";
 import {
   HEARINGS,
   type Voice,
-  type VoiceActions,
   type VoicePreferences,
   type VoiceProblem,
 } from "./voice";
@@ -242,7 +240,7 @@ function useNewSessionOnReturn(
 
 function useVoiceController(settings: VoiceSettings) {
   const [controller, setController] = useState(
-    () => new VoiceController(settings)
+    () => new VoiceController(settings, DEV_HOST)
   );
   const state = useSyncExternalStore(
     controller.subscribe,
@@ -255,7 +253,7 @@ function useVoiceController(settings: VoiceSettings) {
     newSession: () => {
       latestChoice.current++;
       void controller.leave();
-      setController(new VoiceController(settings));
+      setController(new VoiceController(settings, DEV_HOST));
     },
     openSession: async (id: string) => {
       const choice = ++latestChoice.current;
@@ -267,7 +265,7 @@ function useVoiceController(settings: VoiceSettings) {
         isRecording: false,
         unsent: null,
       };
-      const next = new VoiceController(settings);
+      const next = new VoiceController(settings, DEV_HOST);
       const outcome = await next.show(opened);
       if (outcome !== "found" || choice !== latestChoice.current) {
         next.dispose();
@@ -280,18 +278,6 @@ function useVoiceController(settings: VoiceSettings) {
     },
   } satisfies Pick<Voice["actions"], "newSession" | "openSession">;
   return { controller, sessionActions, state };
-}
-
-function unlessBlocked(
-  actions: ControllerActions,
-  blocker: VoiceProblem | null
-): Pick<VoiceActions, "resume" | "start"> {
-  const guarded = (action: () => void) => () => {
-    if (blocker === null) {
-      action();
-    }
-  };
-  return { resume: guarded(actions.resume), start: guarded(actions.start) };
 }
 
 function useRouteFollow(

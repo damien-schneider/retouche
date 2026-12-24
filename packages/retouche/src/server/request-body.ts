@@ -6,23 +6,27 @@ export const MAX_BODY_BYTES = 25 * 1024 * 1024;
 
 export const BODY_LIMIT_ERROR = "Retouche requests are limited to 25 MB.";
 
-async function readCappedText(request: Request): Promise<string | null> {
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+/** The whole body, or null as soon as it passes `maxBytes`, so no more than that is ever held. */
+export async function readCappedBytes(
+  { body, headers }: Pick<Request | Response, "body" | "headers">,
+  maxBytes: number
+): Promise<Buffer<ArrayBuffer> | null> {
+  if (Number(headers.get("content-length")) > maxBytes) {
     return null;
   }
-  if (request.body === null) {
-    return "";
+  if (body === null) {
+    return Buffer.alloc(0);
   }
-  const reader = request.body.getReader();
+  const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) {
-      return Buffer.concat(chunks).toString("utf-8");
+      return Buffer.concat(chunks);
     }
     size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       return null;
     }
@@ -36,11 +40,11 @@ export async function readJson<T>(
 ): Promise<RouteOutcome<T>> {
   let body: unknown;
   try {
-    const text = await readCappedText(request);
-    if (text === null) {
+    const bytes = await readCappedBytes(request, MAX_BODY_BYTES);
+    if (bytes === null) {
       return failure(BODY_LIMIT_ERROR, 413);
     }
-    body = JSON.parse(text);
+    body = JSON.parse(bytes.toString("utf-8"));
   } catch {
     return failure("Retouche expected a JSON body.", 400);
   }

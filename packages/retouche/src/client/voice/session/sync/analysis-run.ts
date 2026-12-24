@@ -1,16 +1,9 @@
-import {
-  ENDPOINTS,
-  type VoiceAgent,
-  type VoiceAnalysisRequest,
-  type VoiceSession,
-} from "../../../../protocol";
-import {
-  type RunToolState,
-  type ToolAct,
-  type VoiceRunStep,
-  voiceAnalysisLineSchema,
+import type { VoiceAgent, VoiceAnalysisRequest } from "../../../../protocol";
+import type {
+  RunToolState,
+  ToolAct,
+  VoiceRunStep,
 } from "../../../../voice/analysis-wire";
-import { DevRouteError, streamDevRoute } from "../../../route/dev-route";
 
 export interface RunTool {
   act: ToolAct;
@@ -117,34 +110,4 @@ export class RunActivityStore implements RunFeed {
       listener();
     }
   }
-}
-
-export async function streamAnalysis(request: {
-  body: VoiceAnalysisRequest;
-  onStep: (step: VoiceRunStep) => void;
-}): Promise<VoiceSession> {
-  const done: VoiceSession[] = [];
-  await streamDevRoute({
-    body: request.body,
-    endpoint: ENDPOINTS.voiceAnalysis,
-    onLine: (line) => {
-      if (line.kind === "failed") {
-        throw new DevRouteError(line.error, line.status);
-      }
-      if (line.kind === "step") {
-        request.onStep(line.step);
-        return;
-      }
-      done.push(line.session);
-    },
-    schema: voiceAnalysisLineSchema,
-  });
-  const [session] = done;
-  if (session === undefined) {
-    throw new DevRouteError(
-      "The dev server stopped before the feedback was written.",
-      502
-    );
-  }
-  return session;
 }

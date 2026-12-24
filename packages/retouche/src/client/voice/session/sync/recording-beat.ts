@@ -1,4 +1,5 @@
 import {
+  type SessionSlot,
   type StoredSession,
   storeSession,
   type UnsentRecord,
@@ -8,6 +9,7 @@ interface BeatHost {
   elapsedMs: () => number;
   id: () => string | null;
   isRecording: () => boolean;
+  slot: SessionSlot;
   unsent: () => UnsentRecord | null;
 }
 
@@ -69,12 +71,15 @@ export class RecordingBeat {
   }): void {
     const id = this.#host.id();
     if (id !== null || beat.unsent !== null) {
-      storeSession({
-        ...beat,
-        beatAt: Date.now(),
-        elapsedMs: this.#host.elapsedMs(),
-        id,
-      });
+      storeSession(
+        {
+          ...beat,
+          beatAt: Date.now(),
+          elapsedMs: this.#host.elapsedMs(),
+          id,
+        },
+        this.#host.slot
+      );
     }
   }
 

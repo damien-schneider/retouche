@@ -1,4 +1,5 @@
 import { PHRASE_MAX_LENGTH } from "../../../../voice/transcription-wire";
+import type { ElementReading, PageReader } from "../page-reader";
 import type { PhraseBook } from "./speech-source";
 
 const LABELLED = [
@@ -20,17 +21,20 @@ const MAX_WORDS = 4;
 const MAX_PHRASES = 60;
 const WHITESPACE = /\s+/g;
 
-function labelOf(element: Element): string {
-  const named = element.getAttribute("aria-label") ?? "";
+function labelOf({ ariaLabel, textContent }: ElementReading): string {
+  const named = ariaLabel ?? "";
   // Browsers read the text of an element whose `aria-label` is blank.
-  const spoken = named.trim() === "" ? element.textContent : named;
+  const spoken = named.trim() === "" ? textContent : named;
   return spoken.replaceAll(WHITESPACE, " ").trim();
 }
 
-function pagePhrases(components: readonly string[]): string[] {
+function pagePhrases(
+  page: PageReader,
+  components: readonly string[]
+): string[] {
   const labels = [...document.querySelectorAll(LABELLED)]
     .filter((element) => element.checkVisibility())
-    .map(labelOf);
+    .map((element) => labelOf(page.reading(element)));
   const seen = new Set<string>();
   const phrases: string[] = [];
   for (const phrase of [...components, ...labels]) {
@@ -47,11 +51,12 @@ function pagePhrases(components: readonly string[]): string[] {
 }
 
 export function pagePhraseBook(
+  page: PageReader,
   components: () => readonly string[]
 ): PhraseBook {
   let isRefused = false;
   return {
-    read: () => (isRefused ? [] : pagePhrases(components())),
+    read: () => (isRefused ? [] : pagePhrases(page, components())),
     refuse: () => {
       isRefused = true;
     },

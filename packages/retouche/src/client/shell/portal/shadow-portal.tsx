@@ -1,27 +1,16 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { stopEventsAtHost, WIDGET_MARKER } from "../widget-events";
 
-let mountedRoot: ShadowRoot | null = null;
-
-function currentShadowRoot(): ShadowRoot | null {
-  return mountedRoot;
-}
-
-function mountShadowHost(onChange: () => void): () => void {
+function mountShadowHost(onRoot: (root: ShadowRoot) => void): () => void {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_MARKER, "");
   stopEventsAtHost(host);
-  const root = host.attachShadow({ mode: "open" });
   document.body.append(host);
-  mountedRoot = root;
-  onChange();
+  onRoot(host.attachShadow({ mode: "open" }));
   return () => {
     host.remove();
-    if (mountedRoot === root) {
-      mountedRoot = null;
-    }
   };
 }
 
@@ -32,11 +21,9 @@ export function ShadowPortal({
   children: ReactNode;
   styles: string;
 }) {
-  const root = useSyncExternalStore(
-    mountShadowHost,
-    currentShadowRoot,
-    () => null
-  );
+  // One per portal: an app in development can show the dev overlay and live recording at once.
+  const [root, setRoot] = useState<ShadowRoot | null>(null);
+  useEffect(() => mountShadowHost(setRoot), []);
   return root
     ? createPortal(
         <>

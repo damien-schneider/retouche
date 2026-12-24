@@ -1,0 +1,222 @@
+import { recordedMs } from "../../../clock";
+import type { VoiceSession } from "../../../protocol";
+import {
+  readStoredSession,
+  sessionSlot,
+} from "../../voice/session/sync/voice-storage";
+import { VoiceController } from "../../voice/session/voice-controller";
+import type { VoiceSettings } from "../../voice/session/voice-host";
+import type { LiveListener, LiveSummary, LiveUpload } from "../live";
+import { ListenerLink } from "../send/listener-link";
+import { LiveSender } from "../send/live-sender";
+import { routeReceiver } from "../send/receiver";
+import { LiveStorage } from "../storage/live-storage";
+import { liveFile, liveFileName, saveFile } from "./live-file";
+import { LIVE_PAGE } from "./page/live-page";
+
+export type SavedRecording = Omit<LiveSummary, "isRecording">;
+
+export interface StudioState {
+  listener: LiveListener;
+  saved: readonly SavedRecording[] | "unreadable" | null;
+  upload: LiveUpload | null;
+}
+
+const LIVE_SLOT = sessionSlot("retouche-live");
+
+function savedRecording(session: VoiceSession): SavedRecording {
+  const [first] = session.passages;
+  return {
+    id: session.id,
+    label: first?.text ?? null,
+    page: first?.page ?? null,
+    passages: session.passages.length,
+    recordedMs: recordedMs(session),
+    startedAt: session.startedAt,
+  };
+}
+
+/** The recordings of this browser: the open one, those saved before, and who receives them. */
+export class LiveStudio {
+  readonly controller: VoiceController;
+  readonly #link: ListenerLink;
+  readonly #listeners = new Set<() => void>();
+  readonly #storage: LiveStorage;
+  #sender: LiveSender | null = null;
+  #state: StudioState = {
+    listener: { kind: "off", problem: null },
+    saved: null,
+    upload: null,
+  };
+
+  constructor(settings: VoiceSettings) {
+    this.#storage = new LiveStorage({
+      openId: () => readStoredSession(LIVE_SLOT)?.id ?? null,
+      onRemoved: (id) => {
+        this.#setSaved((saved) => saved.filter((each) => each.id !== id));
+      },
+      onWritten: (session) => {
+        this.#written(session);
+      },
+    });
+    this.controller = new VoiceController(settings, {
+      backend: this.#storage,
+      page: LIVE_PAGE,
+      slot: LIVE_SLOT,
+      transcribe: null,
+    });
+    this.#link = new ListenerLink({
+      onChange: (listener) => {
+        this.#set({ listener });
+      },
+      openId: () => this.#openId(),
+      source: this.#storage,
+    });
+  }
+
+  readonly read = (): StudioState => this.#state;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+
+  /** Takes over from the page that loaded before this one in the tab. */
+  attach(): void {
+    this.controller.attach();
+    this.#link.resume();
+    void this.#restore();
+    void this.#list();
+  }
+
+  /** The microphone closes at once. What was said is still written, and the session ends there. */
+  detach(): void {
+    this.controller.actions.stop();
+    this.controller.dispose();
+    this.#link.close();
+  }
+
+  /** Sends to the app's route until the returned function is called. */
+  sendTo(path: string): () => void {
+    const sender = new LiveSender(routeReceiver(path), this.#storage, {
+      onFailed: () => {
+        // The route may accept the person later: the sender keeps trying.
+      },
+      onReceipt: () => {
+        // The route can't know whether an agent reads it.
+      },
+      onUpload: (upload) => {
+        this.#set({ upload });
+      },
+    });
+    this.#sender = sender;
+    this.#set({ upload: "sent" });
+    this.#sendOpen();
+    return () => {
+      sender.close();
+      this.#sender = null;
+      this.#set({ upload: null });
+    };
+  }
+
+  readonly connect = async (code: string): Promise<void> => {
+    await this.#link.connect(code);
+  };
+
+  readonly disconnect = (): void => {
+    this.#link.disconnect();
+  };
+
+  readonly retry = (): void => {
+    this.controller.actions.retrySync();
+    this.#sender?.retry();
+    this.#link.retry();
+    this.#listAgain();
+  };
+
+  readonly download = async (id: string): Promise<void> => {
+    const session = await this.#storage.read(id);
+    if (session === null) {
+      throw new Error("This recording is no longer in the browser.");
+    }
+    saveFile(
+      await liveFile(session, this.#storage),
+      liveFileName(session.startedAt)
+    );
+  };
+
+  readonly remove = async (id: string): Promise<void> => {
+    if (id === this.#openId()) {
+      await this.controller.drop();
+    }
+    await this.#storage.remove(id);
+  };
+
+  // A new recording has an empty id until its first words are stored.
+  #openId(): string | null {
+    const id = this.controller.read().session?.id ?? "";
+    return id === "" ? null : id;
+  }
+
+  #sendOpen(): void {
+    const id = this.#openId();
+    if (id !== null) {
+      this.#sender?.send(id);
+      this.#link.send(id);
+    }
+  }
+
+  // What the last page stored just before it went may never have left.
+  async #restore(): Promise<void> {
+    await this.controller.restore();
+    this.#sendOpen();
+  }
+
+  async #list(): Promise<void> {
+    this.#set({ saved: null });
+    try {
+      const sessions = await this.#storage.list();
+      this.#set({ saved: sessions.map(savedRecording) });
+    } catch {
+      this.#set({ saved: "unreadable" });
+    }
+  }
+
+  #listAgain(): void {
+    if (this.#state.saved === "unreadable") {
+      void this.#list();
+    }
+  }
+
+  #written(session: VoiceSession): void {
+    // The storage answers again.
+    this.#listAgain();
+    this.#setSaved((saved) =>
+      [
+        savedRecording(session),
+        ...saved.filter(({ id }) => id !== session.id),
+      ].toSorted((first, second) => second.startedAt - first.startedAt)
+    );
+    this.#sender?.send(session.id);
+    this.#link.send(session.id);
+  }
+
+  // A write that comes before the list is in it: the browser runs them in order.
+  #setSaved(
+    change: (saved: readonly SavedRecording[]) => readonly SavedRecording[]
+  ): void {
+    const { saved } = this.#state;
+    if (saved !== null && saved !== "unreadable") {
+      this.#set({ saved: change(saved) });
+    }
+  }
+
+  #set(next: Partial<StudioState>): void {
+    this.#state = { ...this.#state, ...next };
+    for (const listener of this.#listeners) {
+      listener();
+    }
+  }
+}

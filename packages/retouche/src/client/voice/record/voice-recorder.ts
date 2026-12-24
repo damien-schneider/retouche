@@ -1,13 +1,12 @@
-import { STREAMED_TRANSCRIBERS, type VoiceShot } from "../../../protocol";
-import { locate } from "../../picker/notes/element-context";
-import type { Hearing, CaptureProblem } from "../voice";
+import type { VoiceShot } from "../../../protocol";
+import type { CaptureProblem, Hearing, SpeechHearing } from "../voice";
 import { createLiveFeed, type LiveFeed } from "./live-feed";
 import { type MicMeter, openMeteredMic, openMic } from "./mic-level";
+import type { PageReader } from "./page-reader";
 import { MomentLog } from "./pointing/moment-log";
 import { PointerWatch } from "./pointing/pointer-watch";
 import { ScreenShots } from "./screens/screen-shots";
 import { ScreenWatch } from "./screens/screen-watch";
-import type { CapturedScreen } from "./screens/snapdom-capture";
 import { DeviceSpeech } from "./speech/device-speech";
 import { pagePhraseBook } from "./speech/page-phrases";
 import {
@@ -17,14 +16,12 @@ import {
 import {
   type HeardPassage,
   type PhraseBook,
-  type SourceContext,
   SPEAKING_TAIL_MS,
   type SpeechEvents,
   type SpeechSource,
+  type SpeechSourceMaker,
 } from "./speech/speech-source";
 import { SpeechStream } from "./speech/speech-stream";
-import { StreamSource } from "./speech/transcriber/stream-source";
-import { TranscriberSource } from "./speech/transcriber/transcriber-source";
 
 export interface SpokenPassage {
   endMs: number;
@@ -39,7 +36,9 @@ interface RecorderEvents {
   onChange: () => void;
   onPassage: (passage: SpokenPassage) => void;
   onProblem: (problem: CaptureProblem) => void;
-  onShot: (shot: VoiceShot, screen: CapturedScreen) => void;
+  onShot: (shot: VoiceShot, image: Blob) => void;
+  page: PageReader;
+  transcribe: SpeechSourceMaker | null;
 }
 
 interface RecordingStart {
@@ -60,14 +59,9 @@ interface RecordingRun {
   until: number | null;
 }
 
-const SOURCES: Record<Hearing, (context: SourceContext) => SpeechSource> = {
+const SPEECH_SOURCES: Record<SpeechHearing, SpeechSourceMaker> = {
   browser: (context) => new SpeechStream(context, false),
   device: (context) => new DeviceSpeech(context),
-  transcriber: (context) =>
-    context.transcriber !== null &&
-    STREAMED_TRANSCRIBERS.includes(context.transcriber)
-      ? new StreamSource(context, context.transcriber)
-      : new TranscriberSource(context),
 };
 
 const INSTALLS: Partial<
@@ -96,7 +90,7 @@ export class VoiceRecorder {
   constructor(events: RecorderEvents) {
     this.#events = events;
     this.#log = this.#freshLog();
-    this.#phrases = pagePhraseBook(events.components);
+    this.#phrases = pagePhraseBook(events.page, events.components);
     this.#speechEvents = this.#createSpeechEvents();
     this.#pointer = new PointerWatch({
       onClick: (target) => {
@@ -115,6 +109,7 @@ export class VoiceRecorder {
         this.#log.stripShot(shotId);
       },
       onShot: events.onShot,
+      page: events.page,
     });
   }
 
@@ -142,6 +137,10 @@ export class VoiceRecorder {
 
   async open(opening: RecordingOpening): Promise<CaptureProblem | null> {
     const generation = ++this.#generation;
+    const makeSource = this.#sourceFor(opening.hearing);
+    if (makeSource === null) {
+      return "unsupported";
+    }
     const install = INSTALLS[opening.hearing]?.(opening.language) ?? null;
     await this.#speech?.settled?.();
     if (generation !== this.#generation) {
@@ -167,7 +166,7 @@ export class VoiceRecorder {
     this.#pointer.start();
     this.#watch.start();
     this.#frame = requestAnimationFrame(this.#tick);
-    this.#speech = SOURCES[opening.hearing]({
+    this.#speech = makeSource({
       events,
       install,
       level: () => this.#meter?.read() ?? 0,
@@ -204,6 +203,12 @@ export class VoiceRecorder {
 
   async settled(): Promise<void> {
     await Promise.all([this.#shots.settled(), this.#speech?.settled?.()]);
+  }
+
+  #sourceFor(hearing: Hearing): SpeechSourceMaker | null {
+    return hearing === "transcriber"
+      ? this.#events.transcribe
+      : SPEECH_SOURCES[hearing];
   }
 
   #createSpeechEvents(): Omit<SpeechEvents, "onProblem"> {
@@ -263,6 +268,7 @@ export class VoiceRecorder {
     return new MomentLog({
       now: () => this.elapsedMs,
       onChange: this.#events.onChange,
+      page: this.#events.page,
       shot: () =>
         this.#isSpeaking() ? this.#shots.ensure() : this.#shots.current(),
     });
@@ -322,13 +328,13 @@ export class VoiceRecorder {
   }
 
   #point(target: Element): void {
-    locate(target, this.#events.components());
+    this.#events.page.locate(target, this.#events.components());
     this.#log.record({ element: target, kind: "point" });
   }
 
   #clicked(target: Element | null): void {
     if (target) {
-      locate(target, this.#events.components());
+      this.#events.page.locate(target, this.#events.components());
       this.#shots.ensure();
       this.#log.record({ element: target, kind: "click" });
     }

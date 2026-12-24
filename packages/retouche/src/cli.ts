@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { RETOUCHE_PACKAGE } from "./protocol";
 import { WATCHED_GROUPS } from "./rules/class-groups";
+import { LISTEN_USAGE, OPEN_USAGE } from "./server/live/usage";
 import {
   APPLY_USAGE,
   runApply,
@@ -71,7 +72,13 @@ const [command = "", ...args] = process.argv.slice(2);
 const asksHelp = args.some((arg) => HELP_FLAGS.has(arg));
 const isFollowCommand = command === "next" || command === "mcp";
 const isApplyCommand = command === "apply" || command === "report";
-const COMMANDS_USAGE = `${USAGE}\n${FOLLOW_USAGE}\n${APPLY_USAGE}`;
+const COMMANDS_USAGE = [
+  USAGE,
+  FOLLOW_USAGE,
+  APPLY_USAGE,
+  OPEN_USAGE,
+  LISTEN_USAGE,
+].join("\n");
 
 if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
   process.stdout.write(COMMANDS_USAGE);
@@ -81,6 +88,10 @@ if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
   process.stdout.write(FOLLOW_USAGE);
 } else if (isApplyCommand && asksHelp) {
   process.stdout.write(APPLY_USAGE);
+} else if (command === "open" && asksHelp) {
+  process.stdout.write(OPEN_USAGE);
+} else if (command === "listen" && asksHelp) {
+  process.stdout.write(LISTEN_USAGE);
 } else if (command === "prompt") {
   const source = installSource(args[0]);
   if (source === null) {
@@ -96,6 +107,13 @@ if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
   process.exitCode = await runApply(args, process.argv[1] ?? "retouche");
 } else if (command === "report") {
   process.exitCode = await runReport(args);
+} else if (command === "open") {
+  // Loaded only here and below: an agent runs `retouche next` over and over, and that must start fast.
+  const { runOpen } = await import("./server/live/live-cli");
+  process.exitCode = await runOpen(args, process.argv[1] ?? "retouche");
+} else if (command === "listen") {
+  const { runListen } = await import("./server/live/live-cli");
+  process.exitCode = await runListen(args, process.argv[1] ?? "retouche");
 } else {
   process.stderr.write(`Unknown command: ${command}\n\n${COMMANDS_USAGE}`);
   process.exitCode = 1;

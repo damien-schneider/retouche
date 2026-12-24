@@ -1,7 +1,5 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import { elementTag } from "../../../panel/element-names";
-import { useComponentName } from "../../../picker/notes/element-context";
 import { useHeldSpace } from "../../page/use-held-space";
 import type { VoiceFeed } from "../../voice";
 import { captionPresence } from "../run/card-landing";
@@ -28,10 +26,10 @@ export function SpaceHint({ isHeld }: { isHeld: boolean }) {
   );
 }
 
-export function BarCaption({ feed }: { feed: VoiceFeed }) {
+// The last words heard on one line, or `idle` until some are.
+export function Ticker({ feed, idle }: { feed: VoiceFeed; idle: ReactNode }) {
   const tail = useLive(feed, (live) => heardWords(live).slice(-BAR_TAIL));
   const isInstalling = useLive(feed, (live) => live.isInstalling);
-  const isHeld = useHeldSpace(true);
   if (tail !== "") {
     return (
       <span aria-hidden="true" className="dt-voice-ticker">
@@ -41,9 +39,14 @@ export function BarCaption({ feed }: { feed: VoiceFeed }) {
   }
   return (
     <span aria-hidden="true" className="dt-voice-ticker" data-idle="true">
-      <span>{isInstalling ? INSTALLING : <SpaceHint isHeld={isHeld} />}</span>
+      <span>{isInstalling ? INSTALLING : idle}</span>
     </span>
   );
+}
+
+export function BarCaption({ feed }: { feed: VoiceFeed }) {
+  const isHeld = useHeldSpace(true);
+  return <Ticker feed={feed} idle={<SpaceHint isHeld={isHeld} />} />;
 }
 
 interface ShownWord {
@@ -109,23 +112,5 @@ export function LiveCaption({ feed }: { feed: VoiceFeed }) {
         <span className="dt-voice-shimmer dt-voice-quiet">{quiet}</span>
       )}
     </p>
-  );
-}
-
-export function PointedChip({ feed }: { feed: VoiceFeed }) {
-  const pointed = useLive(feed, (live) => live.pointed);
-  const component = useComponentName(pointed);
-  if (!pointed) {
-    return (
-      <span className="dt-voice-pointing" data-idle="true">
-        Point at what you mean
-      </span>
-    );
-  }
-  const tag = elementTag(component, pointed.localName);
-  return (
-    <span className="dt-voice-pointing">
-      Pointing at <code key={tag}>{tag}</code>
-    </span>
   );
 }

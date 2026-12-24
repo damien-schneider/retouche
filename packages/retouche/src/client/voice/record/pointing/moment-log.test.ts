@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { DEV_PAGE } from "../dev-page";
 import { MomentLog } from "./moment-log";
 
 function pointAt(rect: DOMRect) {
@@ -9,6 +10,7 @@ function pointAt(rect: DOMRect) {
   const log = new MomentLog({
     now: () => 0,
     onChange: vi.fn<() => void>(),
+    page: DEV_PAGE,
     shot: () => shots.at(-1) ?? null,
   });
   log.record({ element, kind: "point" });

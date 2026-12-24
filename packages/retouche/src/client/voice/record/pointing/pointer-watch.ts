@@ -1,6 +1,6 @@
 import { pageElementAt } from "../../../picker/aim/element-walk";
 import { startsInWidget } from "../../../shell/widget-events";
-import { pointTarget } from "./element-facts";
+import { pointTarget } from "./point-target";
 
 interface Pointer {
   x: number;

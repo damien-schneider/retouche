@@ -17,6 +17,7 @@ const PACKAGE = resolve("packages/retouche");
 const TARBALL = join(PACKAGE, "retouche.tgz");
 // The oldest versions the package accepts: an import of a newer API fails here.
 const PEERS = ["react@19.0.0", "react-dom@19.0.0", "vite@5.0.0"];
+const MODULE_FILE = /\.c?js$/u;
 const BUNDLED_MODULE =
   /node_modules\/\.bun\/(?<name>[^/\s]+?)@(?<version>\d[^/+\s]*)/gu;
 
@@ -25,7 +26,7 @@ const manifestSchema = z.object({
   exports: z.record(
     z.string(),
     z.union([
-      // "./package.json", which is no module.
+      // "./package.json", which is no module, and the loader, which nobody imports by type.
       z.string().transform(() => null),
       z.object({ default: z.string(), types: z.string() }),
     ])
@@ -35,7 +36,7 @@ const manifestSchema = z.object({
 
 function bundledPackages(dist: string): Set<string> {
   const code = readdirSync(dist)
-    .filter((name) => name.endsWith(".js"))
+    .filter((name) => MODULE_FILE.test(name))
     .map((name) => readFileSync(join(dist, name), "utf-8"))
     .join("\n");
   return new Set(
@@ -75,7 +76,7 @@ function checkInstalled(app: string): string[] {
   const cli = join(installed, manifest.bin.retouche);
   // The overlay loads its chunks on demand, so no entry's import reaches them.
   const chunks = readdirSync(join(installed, "dist"))
-    .filter((file) => file.endsWith(".js"))
+    .filter((file) => MODULE_FILE.test(file))
     .map((file) => join(installed, "dist", file))
     .filter((file) => file !== cli)
     .map((file) => pathToFileURL(file).href);

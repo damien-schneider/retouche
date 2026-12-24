@@ -1,4 +1,3 @@
-import type { Voice } from "../../voice";
 import { type ChoiceOption, SelectField } from "./choice";
 
 export const LANGUAGE_NAME = "Language";
@@ -39,17 +38,20 @@ function languageOptions(current: string): ChoiceOption<string>[] {
   }));
 }
 
-export function LanguageSelect({ voice }: { voice: Voice }) {
-  const { actions, preferences } = voice;
+export function LanguageSelect({
+  language,
+  onPick,
+}: {
+  language: string;
+  onPick: (language: string) => void;
+}) {
   return (
     <SelectField
       about={null}
       name={LANGUAGE_NAME}
-      onPick={(code) => {
-        actions.setPreferences({ language: code });
-      }}
-      options={languageOptions(preferences.language)}
-      value={preferences.language}
+      onPick={onPick}
+      options={languageOptions(language)}
+      value={language}
     />
   );
 }

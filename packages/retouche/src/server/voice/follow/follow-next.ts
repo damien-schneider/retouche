@@ -16,7 +16,7 @@ import {
   BEAT_MS,
   EMPTY_FOLLOW,
   type Follower,
-  followedSession,
+  followedSessions,
   readFollow,
   readFollower,
   readFollowMode,
@@ -73,12 +73,12 @@ function idleSince(
 }
 
 export async function beat(folder: string, now: number): Promise<Follower> {
-  const [follower, session] = await Promise.all([
+  const [follower, [session]] = await Promise.all([
     readFollower(folder),
-    followedSession(folder),
+    followedSessions(folder),
   ]);
   const changedAt =
-    session === null ? null : await sessionChangedAt(session.folder);
+    session === undefined ? null : await sessionChangedAt(session.folder);
   const next = {
     handedAt: null,
     idleSince: idleSince(follower, changedAt, now),
@@ -120,26 +120,27 @@ export async function recordReport(
   return { ok: true, value: `Recorded ${report.id} as ${report.outcome}.` };
 }
 
-async function deliver(wait: EventWait): Promise<Waited> {
+/** Hands out what `session` has next, or null when it has nothing new. */
+async function deliverFrom(
+  session: VoiceSession,
+  wait: EventWait
+): Promise<Waited | null> {
   const { folder } = wait;
-  const session = await followedSession(folder);
-  if (session === null) {
-    return { isRecording: false, kind: "idle" };
-  }
   const stored = await readFollow(session.folder);
   const reopened =
     stored === null || (session.endedAt === null && stored.closedAt !== null)
       ? { ...(stored ?? EMPTY_FOLLOW), closedAt: null }
       : stored;
   const now = wait.now();
-  const isFast = await readFollowMode(folder);
+  // Recorded in production, a session has no agent writing its cards: its words are all there is.
+  const isFast = session.live === "follow" || (await readFollowMode(folder));
   const delivery = nextDelivery({ follow: reopened, isFast, now, session });
   const follow = delivery?.follow ?? reopened;
   if (follow !== stored) {
     await writeFollow(session.folder, follow);
   }
   if (delivery === null) {
-    return { isRecording: true, kind: "idle" };
+    return null;
   }
   await writeFollower(folder, {
     handedAt: now,
@@ -150,6 +151,17 @@ async function deliver(wait: EventWait): Promise<Waited> {
   });
   const shown = await withWorkspaceShots(session, wait.workspace);
   return { event: delivery.event, kind: "event", session: shown };
+}
+
+async function deliver(wait: EventWait): Promise<Waited> {
+  const sessions = await followedSessions(wait.folder);
+  for (const session of sessions) {
+    const delivered = await deliverFrom(session, wait);
+    if (delivered !== null) {
+      return delivered;
+    }
+  }
+  return { isRecording: sessions.length > 0, kind: "idle" };
 }
 
 export async function waitForEvent(wait: EventWait): Promise<Waited> {

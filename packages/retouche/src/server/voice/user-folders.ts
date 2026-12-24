@@ -84,7 +84,7 @@ async function replaceFile(
 
 export async function replacePrivateFile(
   path: string,
-  data: string
+  data: string | Uint8Array
 ): Promise<void> {
   const draft = `${path}.${randomBytes(4).toString("hex")}.tmp`;
   try {

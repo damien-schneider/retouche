@@ -34,17 +34,24 @@ const storedSessionSchema = z.object({
 
 export type StoredSession = z.infer<typeof storedSessionSchema>;
 
-const STORED_SESSION: StoredPreference<StoredSession | null> = {
-  fallback: null,
-  key: "retouche-voice",
-  kind: "session",
-  schema: storedSessionSchema.nullable(),
-};
+/** Where one kind of recording remembers, for this tab, which session is open. */
+export type SessionSlot = StoredPreference<StoredSession | null>;
+
+export function sessionSlot(key: string): SessionSlot {
+  return {
+    fallback: null,
+    key,
+    kind: "session",
+    schema: storedSessionSchema.nullable(),
+  };
+}
+
+export const DEV_SLOT = sessionSlot("retouche-voice");
 
 const LEFT_FOR_MS = 15 * 60_000;
 
-export function readStoredSession(): StoredSession | null {
-  return readStored(STORED_SESSION);
+export function readStoredSession(slot = DEV_SLOT): StoredSession | null {
+  return readStored(slot);
 }
 
 export function isLeftLongAgo(stored: StoredSession): boolean {
@@ -55,10 +62,10 @@ export function isLeftLongAgo(stored: StoredSession): boolean {
   );
 }
 
-export function readKeptSession(): StoredSession | null {
-  const stored = readStoredSession();
+export function readKeptSession(slot = DEV_SLOT): StoredSession | null {
+  const stored = readStoredSession(slot);
   if (stored && isLeftLongAgo(stored)) {
-    storeSession(null);
+    storeSession(null, slot);
     return null;
   }
   return stored;
@@ -72,11 +79,12 @@ export function markSessionSeen(id: string): void {
 }
 
 export function storeSession(
-  session: z.input<typeof storedSessionSchema> | null
+  session: z.input<typeof storedSessionSchema> | null,
+  slot = DEV_SLOT
 ): void {
   if (session) {
-    writeStored(STORED_SESSION, storedSessionSchema.parse(session));
+    writeStored(slot, storedSessionSchema.parse(session));
   } else {
-    removeStored(STORED_SESSION);
+    removeStored(slot);
   }
 }

@@ -128,8 +128,10 @@ export default defineConfig({
       // Where printing is the job: scripts, what the terminal and the page's console are told, and the app's own logs held quiet.
       files: [
         "scripts/**",
+        `${SRC}/live/retouche-live.tsx`,
         `${SRC}/retouche.tsx`,
         `${SRC}/server/handler.ts`,
+        `${SRC}/server/live/route/live-route.ts`,
         `${SRC}/client/code/element-source.ts`,
         `${SRC}/client/code/written/unrecorded-element.test.ts`,
       ],

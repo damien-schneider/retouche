@@ -4,15 +4,18 @@
 
 | Package | Version | Copyright | Source |
 | --- | --- | --- | --- |
+| `@babel/parser` | 7.29.14 | Copyright (C) 2012-2014 by various contributors (see AUTHORS) | https://github.com/babel/babel |
 | `@base-ui/react` | 1.9.0 | Copyright (c) 2019 Material-UI SAS | https://github.com/mui/base-ui |
 | `@base-ui/utils` | 0.5.0 | Copyright (c) 2019 Material-UI SAS | https://github.com/mui/base-ui |
 | `@floating-ui/core` | 1.8.0 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
 | `@floating-ui/dom` | 1.8.0 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
 | `@floating-ui/react-dom` | 2.1.9 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
 | `@floating-ui/utils` | 0.2.12 | Copyright (c) 2021-present Floating UI contributors | https://github.com/floating-ui/floating-ui |
+| `@jridgewell/sourcemap-codec` | 1.6.0 | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> | https://github.com/jridgewell/sourcemaps |
 | `@lobehub/icons-static-svg` | 1.102.0 | Copyright (c) 2023 LobeHub | https://github.com/lobehub/lobe-icons |
 | `@zumer/snapdom` | 3.8.3 | Copyright (c) 2025 ZumerLab | https://github.com/zumerlab/snapdom |
 | `bippy` | 0.7.3 | Copyright 2024-present Aiden Bai | https://github.com/aidenybai/bippy |
+| `magic-string` | 0.30.21 | Copyright 2018 Rich Harris | https://github.com/Rich-Harris/magic-string |
 | `sugar-high` | 2.7.0 | Copyright (c) Jiachi Liu (huozhi) | https://github.com/huozhi/sugar-high |
 | `use-sync-external-store` | 1.7.0 | Copyright (c) Meta Platforms, Inc. and affiliates. | https://github.com/facebook/react |
 

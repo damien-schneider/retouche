@@ -36,6 +36,8 @@ The dev route reads source files for the code view. The Vite plugin, the Next.js
 
 In production builds `<Retouche>` renders nothing and `retouche-dev/instrument` installs nothing; a Vite build ships neither the overlay nor the hook code. The dev route answers only in development, to requests from the app's own origin.
 
+`<RetoucheLive>` is the part made for production, and an app opts into it: see [Recording on your deployed site](live.md).
+
 ## Rescanning
 
 The scan reruns about 80 ms after every React commit, so a Fast Refresh update is picked up at once, and every second otherwise. The inspector re-measures when Fast Refresh swaps the component or its call site.

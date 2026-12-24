@@ -1,7 +1,7 @@
 import type { VoiceAgent, VoiceSession } from "../../../../protocol";
 import type { VoiceRunStep } from "../../../../voice/analysis-wire";
-import { DevRouteError } from "../../../route/dev-route";
 import type { VoiceAnalysis, VoicePreferences } from "../../voice";
+import { AnalysisRefusedError } from "../session-backend";
 import { type AnalysisAsk, RunActivityStore } from "./analysis-run";
 
 interface AnalysisHost {
@@ -95,7 +95,7 @@ export class AnalysisRunner {
       outcome = {
         agent,
         error:
-          error instanceof DevRouteError
+          error instanceof AnalysisRefusedError
             ? error.message
             : unreachableFor(agent),
         kind: "failed",

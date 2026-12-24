@@ -1,13 +1,14 @@
 import type { VoiceMoment } from "../../../../protocol";
+import type { PageReader } from "../page-reader";
 import { LOOK_BEHIND_MS } from "../passage-links";
 import { elementBoxes, isOnScreen } from "./element-boxes";
-import { elementFacts } from "./element-facts";
 
 type MomentKind = VoiceMoment["kind"];
 
 interface MomentContext {
   now: () => number;
   onChange: () => void;
+  page: PageReader;
   shot: () => string | null;
 }
 
@@ -124,7 +125,7 @@ export class MomentLog {
       if (!(moment && element)) {
         continue;
       }
-      const facts = elementFacts(element);
+      const facts = this.#context.page.facts(element);
       if (JSON.stringify(facts) !== JSON.stringify(moment.element)) {
         this.#put({ ...moment, element: facts });
       }
@@ -176,10 +177,10 @@ export class MomentLog {
     this.#put({
       atMs: this.#context.now(),
       durationMs: 0,
-      element: elementFacts(element),
+      element: this.#context.page.facts(element),
       id,
       kind,
-      page: `${location.pathname}${location.search}`,
+      page: this.#context.page.address(),
       ...elementBoxes(element),
       shotId: this.#context.shot(),
     });

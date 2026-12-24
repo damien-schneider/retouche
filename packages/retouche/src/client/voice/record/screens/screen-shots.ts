@@ -1,11 +1,13 @@
 import type { VoiceShot } from "../../../../protocol";
+import type { PageReader } from "../page-reader";
 import type { ScreenWatch } from "./screen-watch";
-import { captureViewport, type CapturedScreen } from "./snapdom-capture";
+import { captureViewport } from "./snapdom-capture";
 
 interface ShotEvents {
   now: () => number;
   onFailed: (shotId: string) => void;
-  onShot: (shot: VoiceShot, screen: CapturedScreen) => void;
+  onShot: (shot: VoiceShot, image: Blob) => void;
+  page: PageReader;
 }
 
 const MIN_GAP_MS = 1500;
@@ -69,7 +71,7 @@ export class ScreenShots {
       atMs: this.#events.now(),
       height: shownSize(root.clientHeight, innerHeight),
       id: crypto.randomUUID(),
-      page: `${location.pathname}${location.search}`,
+      page: this.#events.page.address(),
       width: shownSize(root.clientWidth, innerWidth),
     };
     this.#latest = { id: shot.id, isFailed: false, key };
@@ -82,14 +84,14 @@ export class ScreenShots {
   }
 
   async #develop(shot: VoiceShot, generation: number): Promise<void> {
-    const screen = await captureViewport();
+    const image = await captureViewport(this.#events.page.cover);
     if (generation !== this.#generation) {
       return;
     }
     this.#inFlight = null;
     this.#watch.hold(false);
-    if (screen) {
-      this.#events.onShot(shot, screen);
+    if (image) {
+      this.#events.onShot(shot, image);
       return;
     }
     if (this.#latest?.id === shot.id) {

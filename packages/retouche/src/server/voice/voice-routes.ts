@@ -21,6 +21,7 @@ import {
   type AgentSettings,
   agentSettingsQuerySchema,
 } from "../../voice/analysis-wire";
+import { recordShot, recordSpeech } from "../../voice/session/session-changes";
 import {
   errorResponse,
   failure,
@@ -56,8 +57,6 @@ import {
   askUndo,
   attachFigure,
   dismissFeedback,
-  recordShot,
-  recordSpeech,
   restoreFeedback,
 } from "./session-changes";
 import { SessionFiles, type SessionStore } from "./session-store";

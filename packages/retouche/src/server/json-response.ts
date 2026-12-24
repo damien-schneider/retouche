@@ -1,4 +1,10 @@
 import type {
+  LiveListing,
+  LivePairAnswer,
+  LiveReceipt,
+  LiveSession,
+} from "../live/live-protocol";
+import type {
   ErrorBody,
   RouteRelease,
   RouteStatus,
@@ -30,6 +36,10 @@ type RouteBody =
   | ApplyStatus
   | ErrorBody
   | FollowMode
+  | LiveListing
+  | LivePairAnswer
+  | LiveReceipt
+  | LiveSession
   | RouteRelease
   | RouteStatus
   | SourceFile

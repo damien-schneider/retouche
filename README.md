@@ -58,7 +58,8 @@ Paste what it prints into your agent. `bun run prompt` builds the package, packs
 - **Picker and notes.** Aim at any element, write a note, and copy every note to your agent as markdown.
 - **Render highlights.** Outlines each component as it renders, counts its renders and says what changed.
 - **Voice sessions (experimental, off by default).** Talk while pointing at the page, and an agent turns it into feedback cards with annotated screenshots. Your coding agent can apply each card while you keep talking. Turn it on with `<Retouche config={config} voice />`.
-- **Dev only.** Production builds render nothing and install nothing. In development the overlay shows on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; on any other dev hostname, pass `anyHost`: `<Retouche config={config} anyHost />`.
+- **Recording on your deployed site.** Your team points at the production site and says what to change, and your coding agent gets the source line. It is a separate, opt-in component: see [docs/live.md](docs/live.md).
+- **The overlay is dev only.** Production builds render nothing and install nothing. In development the overlay shows on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; on any other dev hostname, pass `anyHost`: `<Retouche config={config} anyHost />`.
 
 Retouche reports and doesn't judge. Every override on a listed component is shown the same way; you decide whether it's wanted.
 
@@ -148,6 +149,7 @@ export default defineConfig({
 | --- | --- |
 | [Using the overlay](docs/overlay.md) | Learn the dots, panel, inspector, picker, render highlights and keyboard shortcuts |
 | [Voice sessions](docs/voice.md) | Record feedback by voice, have an agent apply it as you talk, and set up writers and speech-to-text |
+| [Recording on your deployed site](docs/live.md) | Let your team record changes in production and hand them to your agent |
 | [Configuration](docs/configuration.md) | Look up every config field, dev server option and security header |
 | [How it works](docs/how-it-works.md) | See how overrides are detected and measured, and what it costs on large pages |
 | [Contributing](CONTRIBUTING.md) | Run the site locally, see the commands and find your way around the repository |

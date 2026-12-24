@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import {
   createServer,
@@ -16,6 +16,7 @@ import {
   type UnpairedBody,
 } from "../../protocol";
 import { isAllowedHostname, OTHER_MACHINE_ERROR } from "./request-guard";
+import { isSameSecret } from "./same-secret";
 
 interface Pairing {
   port: number;
@@ -121,22 +122,13 @@ async function pairListener(allowedHosts: readonly string[]): Promise<Pairing> {
   return await listener.pairing;
 }
 
-function isToken(sent: string | null, token: string): boolean {
-  const sentBytes = Buffer.from(sent ?? "");
-  const tokenBytes = Buffer.from(token);
-  return (
-    sentBytes.length === tokenBytes.length &&
-    timingSafeEqual(sentBytes, tokenBytes)
-  );
-}
-
 // The token comes only from a listener on 127.0.0.1, which no other machine reaches.
 export async function unpairedBody(
   request: Request,
   allowedHosts: readonly string[]
 ): Promise<UnpairedBody | null> {
   const { port, token } = await pairListener(allowedHosts);
-  return isToken(request.headers.get(REQUEST_HEADER), token)
+  return isSameSecret(request.headers.get(REQUEST_HEADER), token)
     ? null
     : { error: OTHER_MACHINE_ERROR, pair: port };
 }

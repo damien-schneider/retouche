@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 
 import type { VoiceStoredShot } from "../../../../protocol";
-import type { Voice } from "../../voice";
+import type { Voice, VoiceActions } from "../../voice";
+
+// What showing a shot takes: the dev overlay's voice has it, and so does a live recording.
+export interface ShotSource extends Pick<Voice, "session" | "shotUrls"> {
+  actions: Pick<VoiceActions, "loadShot">;
+}
 
 interface ShotImage {
   // The image could not be read; `retry` asks for it again.
@@ -15,12 +20,15 @@ interface ShownShot extends ShotImage {
 }
 
 // A shot's image, loaded the first time something shows it.
-export function useShotImage(voice: Voice, shotId: string | null): ShotImage {
+export function useShotImage(
+  source: Omit<ShotSource, "session">,
+  shotId: string | null
+): ShotImage {
   const [lost, setLost] = useState<string | null>(null);
-  const url = shotId === null ? undefined : voice.shotUrls.get(shotId);
+  const url = shotId === null ? undefined : source.shotUrls.get(shotId);
   const isLost = shotId !== null && url === undefined && lost === shotId;
   const wanted = url === undefined && !isLost ? shotId : null;
-  const { loadShot } = voice.actions;
+  const { loadShot } = source.actions;
 
   useEffect(() => {
     if (wanted === null) {
@@ -49,7 +57,7 @@ export function useShotImage(voice: Voice, shotId: string | null): ShotImage {
 }
 
 // The session's shot and its image.
-export function useShot(voice: Voice, shotId: string | null): ShownShot {
-  const shot = voice.session?.shots.find(({ id }) => id === shotId);
-  return { ...useShotImage(voice, shot?.id ?? null), shot };
+export function useShot(source: ShotSource, shotId: string | null): ShownShot {
+  const shot = source.session?.shots.find(({ id }) => id === shotId);
+  return { ...useShotImage(source, shot?.id ?? null), shot };
 }

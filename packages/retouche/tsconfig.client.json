@@ -3,7 +3,14 @@
   "compilerOptions": {
     "types": []
   },
-  "include": ["src/client", "src/rules", "src/source", "src/voice", "src/*.ts"],
+  "include": [
+    "src/client",
+    "src/live",
+    "src/rules",
+    "src/source",
+    "src/voice",
+    "src/*.ts"
+  ],
   "exclude": [
     "**/__tests__",
     "**/testing",
