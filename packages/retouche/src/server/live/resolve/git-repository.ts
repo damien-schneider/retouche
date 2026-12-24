@@ -51,6 +51,10 @@ function newestPaths(history: string, oid: string): string[] {
   return added.length > 0 ? added : removed;
 }
 
+function leaveToExitCode(): void {
+  // Git can exit before it is written to. Its exit code then says whether that was a failure.
+}
+
 interface GitAnswer {
   exitCode: number | null;
   output: string;
@@ -77,7 +81,7 @@ export class GitRepository {
       cwd: this.#root,
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...env },
     });
-    child.stdin.end(input);
+    child.stdin.on("error", leaveToExitCode).end(input);
     const [output, problem] = await Promise.all([
       text(child.stdout),
       text(child.stderr),

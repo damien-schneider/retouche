@@ -15,7 +15,10 @@ export interface TestRepository {
 }
 
 export function createRepository(): TestRepository {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "retouche-stamps-")));
+  // Native, because only it turns the short folder names of Windows into the full ones.
+  const root = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "retouche-stamps-"))
+  );
   // Without the variables a commit hook sets: these commands would then write to its repository.
   const outside = Object.entries(process.env).filter(
     ([name]) => !name.startsWith("GIT_")
