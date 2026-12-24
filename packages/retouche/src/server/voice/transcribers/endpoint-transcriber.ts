@@ -6,12 +6,15 @@ import { callEndpoint, type EndpointKey } from "../endpoint/endpoint-call";
 import type { EndpointConfig } from "../voice-options";
 import type { AudioClip } from "./audio-data-url";
 
+/** The answer asked for, "verbose_json" with the time of each word. Null for an endpoint that documents no such field. */
+export type ClipFormat = "json" | "verbose_json" | null;
+
 interface TranscriberCall {
   audio: AudioClip;
   config: EndpointConfig;
+  format: ClipFormat;
   key: EndpointKey | null;
   signal: AbortSignal;
-  timesWords: boolean;
 }
 
 type TranscriberReply =
@@ -55,7 +58,7 @@ function alignedOffsets(text: string, timed: readonly TimedWord[]): number[] {
 }
 
 function transcriptForm(call: TranscriberCall): FormData {
-  const { audio, config, timesWords } = call;
+  const { audio, config, format } = call;
   const form = new FormData();
   form.append(
     "file",
@@ -63,11 +66,11 @@ function transcriptForm(call: TranscriberCall): FormData {
     `recording.${audio.extension}`
   );
   form.append("model", config.model);
-  if (timesWords) {
-    form.append("response_format", "verbose_json");
+  if (format !== null) {
+    form.append("response_format", format);
+  }
+  if (format === "verbose_json") {
     form.append("timestamp_granularities[]", "word");
-  } else {
-    form.append("response_format", "json");
   }
   return form;
 }

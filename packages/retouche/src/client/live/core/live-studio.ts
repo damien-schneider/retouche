@@ -1,5 +1,11 @@
 import { recordedMs } from "../../../clock";
 import type { VoiceSession } from "../../../protocol";
+import type {
+  SourceContext,
+  SpeechSource,
+} from "../../voice/record/speech/speech-source";
+import { throughOutage } from "../../voice/record/speech/transcriber/through-outage";
+import { TranscriberSource } from "../../voice/record/speech/transcriber/transcriber-source";
 import {
   readStoredSession,
   sessionSlot,
@@ -9,7 +15,7 @@ import type { VoiceSettings } from "../../voice/session/voice-host";
 import type { LiveListener, LiveSummary, LiveUpload } from "../live";
 import { ListenerLink } from "../send/listener-link";
 import { LiveSender } from "../send/live-sender";
-import { routeReceiver } from "../send/receiver";
+import { type Receiver, routeReceiver, sendClip } from "../send/receiver";
 import { LiveStorage } from "../storage/live-storage";
 import { liveFile, liveFileName, saveFile } from "./live-file";
 import { LIVE_PAGE } from "./page/live-page";
@@ -42,6 +48,7 @@ export class LiveStudio {
   readonly #link: ListenerLink;
   readonly #listeners = new Set<() => void>();
   readonly #storage: LiveStorage;
+  #route: Receiver | null = null;
   #sender: LiveSender | null = null;
   #state: StudioState = {
     listener: { kind: "off", problem: null },
@@ -63,7 +70,7 @@ export class LiveStudio {
       backend: this.#storage,
       page: LIVE_PAGE,
       slot: LIVE_SLOT,
-      transcribe: null,
+      transcribe: (context) => this.#transcribed(context),
     });
     this.#link = new ListenerLink({
       onChange: (listener) => {
@@ -100,7 +107,8 @@ export class LiveStudio {
 
   /** Sends to the app's route until the returned function is called. */
   sendTo(path: string): () => void {
-    const sender = new LiveSender(routeReceiver(path), this.#storage, {
+    const route = routeReceiver(path);
+    const sender = new LiveSender(route, this.#storage, {
       onFailed: () => {
         // The route may accept the person later: the sender keeps trying.
       },
@@ -111,11 +119,13 @@ export class LiveStudio {
         this.#set({ upload });
       },
     });
+    this.#route = route;
     this.#sender = sender;
     this.#set({ upload: "sent" });
     this.#sendOpen();
     return () => {
       sender.close();
+      this.#route = null;
       this.#sender = null;
       this.#set({ upload: null });
     };
@@ -153,6 +163,20 @@ export class LiveStudio {
     }
     await this.#storage.remove(id);
   };
+
+  // Keeps its own hold of the route: the last clip is still sent once the recorder is gone.
+  #transcribed(context: SourceContext): SpeechSource {
+    const route = this.#route;
+    return new TranscriberSource(context, async (clip, signal) => {
+      if (route === null) {
+        throw new Error("No route transcribes for this page.");
+      }
+      return await throughOutage(
+        async () => await sendClip(route, clip, signal),
+        signal
+      );
+    });
+  }
 
   // A new recording has an empty id until its first words are stored.
   #openId(): string | null {

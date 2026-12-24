@@ -80,10 +80,12 @@ function PanelBody({
           openId={openId}
           sessions={live.sessions}
         />
-        <LanguageSelect
-          language={live.language}
-          onPick={live.actions.setLanguage}
-        />
+        {live.language !== null && (
+          <LanguageSelect
+            language={live.language}
+            onPick={live.actions.setLanguage}
+          />
+        )}
       </div>
     </div>
   );

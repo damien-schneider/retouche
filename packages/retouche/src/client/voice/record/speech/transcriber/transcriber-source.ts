@@ -1,7 +1,4 @@
-import { ENDPOINTS } from "../../../../../protocol";
-import { voiceTranscriptSchema } from "../../../../../voice/transcription-wire";
-import { callDevRoute } from "../../../../route/dev-route";
-import { blobDataUrl } from "../../screens/blob-data-url";
+import type { VoiceTranscript } from "../../../../../voice/transcription-wire";
 import type {
   SourceContext,
   SpeechEvents,
@@ -14,50 +11,21 @@ import {
   PassageQueue,
 } from "./passage-queue";
 
-const TRANSCRIBING = "…";
-const RETRY_DELAYS_MS = [500, 1500, 4000];
-
-// A restarting dev server refuses connections for a moment, and the clip is the only
-// copy of what was said. `fetch` throws a TypeError for a refused connection alone.
-async function throughRestart<Answer>(
-  ask: () => Promise<Answer>,
+/** Has a clip turned into text, by whatever server the page can ask. */
+export type ClipTranscriber = (
+  clip: Blob,
   signal: AbortSignal
-): Promise<Answer> {
-  for (const delay of RETRY_DELAYS_MS) {
-    try {
-      return await ask();
-    } catch (error) {
-      if (signal.aborted || !(error instanceof TypeError)) {
-        throw error;
-      }
-    }
-    const pause = Promise.withResolvers<null>();
-    window.setTimeout(pause.resolve, delay, null);
-    await pause.promise;
-  }
-  return await ask();
-}
+) => Promise<VoiceTranscript>;
+
+const TRANSCRIBING = "…";
 
 // The transcriber detects the spoken language itself, so a clip carries none.
 async function transcribe(
   clip: CutClip,
-  transcriber: string | null,
+  ask: ClipTranscriber,
   signal: AbortSignal
 ): Promise<HeardWords> {
-  const audio = await blobDataUrl(await clip.audio);
-  if (audio === null) {
-    throw new Error("The clip could not be read.");
-  }
-  const { text, wordOffsetMs = [] } = await throughRestart(
-    async () =>
-      await callDevRoute({
-        body: { audio, transcriber },
-        endpoint: ENDPOINTS.voiceTranscript,
-        schema: voiceTranscriptSchema,
-        signal,
-      }),
-    signal
-  );
+  const { text, wordOffsetMs = [] } = await ask(await clip.audio, signal);
   return {
     text,
     wordsAt: wordOffsetMs.map((offset) => clip.recordedAt + offset),
@@ -68,12 +36,12 @@ export class TranscriberSource implements SpeechSource {
   readonly #events: SpeechEvents;
   readonly #cutter: ClipCutter;
   readonly #queue: PassageQueue;
-  readonly #transcriber: string | null;
+  readonly #ask: ClipTranscriber;
   #aborter = new AbortController();
 
-  constructor(context: SourceContext) {
+  constructor(context: SourceContext, ask: ClipTranscriber) {
     this.#events = context.events;
-    this.#transcriber = context.transcriber;
+    this.#ask = ask;
     this.#queue = new PassageQueue(context.events);
     this.#cutter = new ClipCutter(context, {
       onClip: (clip) => {
@@ -122,7 +90,7 @@ export class TranscriberSource implements SpeechSource {
     const { signal } = this.#aborter;
     let heard: HeardWords | null = null;
     try {
-      heard = await transcribe(clip, this.#transcriber, signal);
+      heard = await transcribe(clip, this.#ask, signal);
     } catch {
       if (signal.aborted) {
         return;

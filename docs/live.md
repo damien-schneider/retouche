@@ -53,6 +53,7 @@ export const { GET, POST } = createLiveRoute({
   },
   readToken: process.env.RETOUCHE_LIVE_TOKEN,
   store: folderStore("/var/data/retouche"),
+  transcriber: { apiKey: process.env.MISTRAL_API_KEY, provider: "mistral" },
 });
 ```
 
@@ -61,8 +62,17 @@ export const { GET, POST } = createLiveRoute({
 | `access` | Who may record. Return a stable id, or `null` to refuse. This check protects the route: `when` only hides the button |
 | `readToken` | What `retouche listen --route` reads with, 32 characters or more. Make one with `openssl rand -hex 32`. Without it, nobody can read |
 | `store` | Where recordings go. `folderStore(path)` needs a disk that stays between requests, which serverless hosts such as Vercel don't have. There, pass `put`, `get`, `list` and `delete` over your own storage, and give it a secret of its own: everyone who reads recordings has the read token |
+| `transcriber` | Optional. Lets people record in browsers without speech recognition, such as Dia, Brave or Firefox. See below |
 
 Recordings are hidden after 7 days and deleted as new ones arrive. If your storage can expire files, set that too: with no new recording, nothing triggers the deletion.
+
+#### Browsers without speech recognition
+
+Chrome, Edge and Safari turn speech into text on their own. In any other browser, the button records only if your route does it, with a speech-to-text key of yours.
+
+Set `provider` to `"groq"`, `"mistral"` or `"openai"`, and `apiKey` to your key. The key stays on your server: the page sends each sentence to your route, and your route sends it to the provider. Everyone `access` lets in spends this key, so set a spend limit with the provider.
+
+Without `transcriber`, or while `apiKey` is empty, those browsers are told to open the page in Chrome, Edge or Safari. The same goes for a page without `sendTo`.
 
 ## Get a recording to your agent
 
@@ -82,7 +92,7 @@ With `--route`, the words come from someone else, so you answer for each request
 
 ## What is recorded
 
-- Your words, through the browser's speech recognition. Chrome sends the audio to Google's speech service.
+- Your words, through the browser's speech recognition. Chrome sends the audio to Google's speech service. In a browser without recognition, your route sends it to the provider you set in `transcriber`, and Retouche keeps no audio.
 - The elements you point at: tag, role, visible text and stamp.
 - The page's path, without its query string.
 - Screenshots of the page. What is typed or chosen in fields is left out.

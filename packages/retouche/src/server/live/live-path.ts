@@ -2,7 +2,9 @@ export type LivePath =
   | { kind: "pair" }
   | { kind: "session"; session: string }
   | { kind: "sessions" }
-  | { kind: "shot"; session: string; shot: string };
+  | { kind: "shot"; session: string; shot: string }
+  | { kind: "transcribers" }
+  | { kind: "transcript" };
 
 const ID = String.raw`[\w-]{1,64}`;
 
@@ -28,6 +30,8 @@ const PATTERNS: Record<SessionNaming, PathPatterns> = {
   key: patternsOf(SESSION_NAMES.key),
 };
 
+const FIXED_PATHS = ["pair", "sessions", "transcribers", "transcript"] as const;
+
 /** What the wire calls the end of `pathname`, whatever path the app mounts it under. */
 export function livePath(
   pathname: string,
@@ -42,8 +46,6 @@ export function livePath(
   if (session !== undefined) {
     return { kind: "session", session };
   }
-  if (pathname.endsWith("/sessions")) {
-    return { kind: "sessions" };
-  }
-  return pathname.endsWith("/pair") ? { kind: "pair" } : null;
+  const kind = FIXED_PATHS.find((each) => pathname.endsWith(`/${each}`));
+  return kind === undefined ? null : { kind };
 }

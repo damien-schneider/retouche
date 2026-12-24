@@ -26,6 +26,8 @@ export const LIVE_MAX_SESSION_BYTES = 2 * 1024 * 1024;
 // Under the 4.5 MB a Vercel function accepts.
 export const LIVE_MAX_SHOT_BYTES = 4 * 1024 * 1024;
 
+export const LIVE_MAX_CLIP_BYTES = 4 * 1024 * 1024;
+
 export const LIVE_SHOT_TYPE = "image/jpeg";
 
 const { endedAt, language, moments, origin, passages, startedAt, revision } =
@@ -86,6 +88,8 @@ export type LiveFile = z.infer<typeof liveFileSchema>;
 //   POST {base}/sessions/{id}               LiveSession, whole every time   → LiveReceipt
 //   POST {base}/sessions/{id}/shots/{shot}  JPEG bytes                      → 204
 //   POST {base}/pair                        PairRequest, listener only      → PairAnswer
+//   POST {base}/transcribers                no body, route only             → VoiceTranscribers
+//   POST {base}/transcript                  audio bytes, route only         → VoiceTranscript
 //   GET  {base}/sessions                    read token, route only          → LiveListing
 //   GET  {base}/sessions/{id}               read token, route only          → LiveSession
 //   GET  {base}/sessions/{id}/shots/{shot}  read token, route only          → JPEG bytes

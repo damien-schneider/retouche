@@ -30,6 +30,14 @@ const AUDIO_FORMATS = {
   "x-wav": WAV,
 } satisfies Record<string, AudioFormat>;
 
+/** The format of `audio/<subtype>`, or null for one no transcriber is sent. */
+export function audioFormatOf(subtype: string | undefined): AudioFormat | null {
+  const known = Object.entries(AUDIO_FORMATS).find(
+    ([name]) => name === subtype
+  );
+  return known?.[1] ?? null;
+}
+
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
 const DATA_URL =
@@ -37,11 +45,9 @@ const DATA_URL =
 
 export function parseAudioDataUrl(value: string): RouteOutcome<AudioClip> {
   const groups = DATA_URL.exec(value)?.groups;
-  const format = Object.entries(AUDIO_FORMATS).find(
-    ([name]) => name === groups?.type
-  )?.[1];
+  const format = audioFormatOf(groups?.type);
   const base64 = groups?.data;
-  if (format === undefined || base64 === undefined || base64.length % 4 !== 0) {
+  if (format === null || base64 === undefined || base64.length % 4 !== 0) {
     return failure(
       "Recordings must be base64 WebM, Ogg, MP4, MP3 or WAV audio data URLs.",
       400

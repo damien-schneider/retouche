@@ -8,9 +8,9 @@ import { readJson } from "../../request-body";
 import { writeSavedKey } from "./saved-keys";
 import {
   listedTranscribers,
-  presetConfig,
   type TranscriberSetting,
 } from "./transcriber-list";
+import { presetConfig } from "./transcriber-presets";
 
 const KEY_CHECK_MS = 10_000;
 

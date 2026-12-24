@@ -11,6 +11,12 @@ import {
   liveSessionPath,
   liveShotPath,
 } from "../../../live/live-protocol";
+import type { ListedTranscriber } from "../../../protocol";
+import {
+  type VoiceTranscript,
+  voiceTranscribersSchema,
+  voiceTranscriptSchema,
+} from "../../../voice/transcription-wire";
 
 /** Whoever takes the recordings: the app's own route, or `retouche listen` on this computer. */
 export interface Receiver {
@@ -145,6 +151,35 @@ export async function sendShot(
     signal,
     type: LIVE_SHOT_TYPE,
   });
+}
+
+/** What the app's route can turn speech into text with. */
+export async function offeredTranscribers(
+  receiver: Receiver,
+  signal: AbortSignal
+): Promise<ListedTranscriber[]> {
+  const response = await deliver(receiver, {
+    body: "",
+    path: "/transcribers",
+    signal,
+    type: "application/json",
+  });
+  const { transcribers } = await answerAs(response, voiceTranscribersSchema);
+  return transcribers;
+}
+
+export async function sendClip(
+  receiver: Receiver,
+  clip: Blob,
+  signal: AbortSignal
+): Promise<VoiceTranscript> {
+  const response = await deliver(receiver, {
+    body: clip,
+    path: "/transcript",
+    signal,
+    type: clip.type,
+  });
+  return await answerAs(response, voiceTranscriptSchema);
 }
 
 /** Trades the one-time code `retouche listen` printed for the token of this page. */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  LIVE_MAX_CLIP_BYTES,
   LIVE_MAX_SESSION_BYTES,
   LIVE_MAX_SHOT_BYTES,
   LIVE_SHOT_TYPE,
@@ -9,8 +10,14 @@ import {
 } from "../../live/live-protocol";
 import { failure, type RouteOutcome } from "../json-response";
 import { readCappedBytes } from "../request-body";
+import {
+  type AudioClip,
+  audioFormatOf,
+} from "../voice/transcribers/audio-data-url";
 
 const JSON_TYPE = "application/json";
+
+const AUDIO_TYPE = /^audio\/(?<subtype>.+)$/;
 
 type Body = Pick<Request | Response, "body" | "headers">;
 
@@ -64,6 +71,20 @@ export function liveShotBytes(bytes: Buffer): RouteOutcome<Buffer> {
   return isJpeg(bytes)
     ? { ok: true, value: bytes }
     : failure("The screenshot is not a JPEG.", 415);
+}
+
+export async function readLiveClip(
+  source: Body
+): Promise<RouteOutcome<AudioClip>> {
+  const type = AUDIO_TYPE.exec(mediaType(source) ?? "");
+  const format = audioFormatOf(type?.groups?.subtype);
+  if (format === null) {
+    return failure("Send WebM, Ogg, MP4, MP3 or WAV audio.", 415);
+  }
+  const bytes = await readCappedBytes(source, LIVE_MAX_CLIP_BYTES);
+  return bytes === null
+    ? failure("The clip is too large.", 413)
+    : { ok: true, value: { ...format, bytes } };
 }
 
 export async function readLiveShot(

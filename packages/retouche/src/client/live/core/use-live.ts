@@ -13,6 +13,7 @@ import { useListening } from "../../voice/use-listening";
 import {
   type CaptureProblem,
   type Hearing,
+  needsLanguage,
   PHASE_TRAITS,
 } from "../../voice/voice";
 import type { Live, LiveActions, LiveOptions } from "../live";
@@ -134,12 +135,12 @@ function recordingFields(
   };
 }
 
-export function useLive({ sendTo }: LiveOptions): Live {
+export function useLive({ sendTo, transcribers }: LiveOptions): Live {
   const [{ language }, setPreferences] = useStoredPreference(LIVE_PREFERENCES);
   const { blocker: listeningBlocker, listening } = useListening({
     isShown: true,
-    status: null,
     stored: { hearing: "browser", language, transcriber: null },
+    transcribers,
   });
   const micBlocker = useMicBlocker(true);
   const blocker = listeningBlocker ?? micBlocker;
@@ -152,6 +153,6 @@ export function useLive({ sendTo }: LiveOptions): Live {
     ...recordingFields(state, studioState, blocker),
     actions: studioActions(studio, blocker, setPreferences),
     feed: controller.recorder.feed,
-    language,
+    language: needsLanguage(hearing) ? language : null,
   };
 }

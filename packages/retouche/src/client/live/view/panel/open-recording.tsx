@@ -93,18 +93,19 @@ function showInBody(item: HTMLElement | null): void {
   item?.scrollIntoView({ block: "nearest" });
 }
 
+function nothingHeard(language: string | null): string {
+  return language === null
+    ? "Nothing was heard. Check that the right microphone is on, then record again."
+    : "Nothing was heard. Check that the right microphone is on and that the language below is the one you speak, then record again.";
+}
+
 export function OpenRecording({ live }: { live: Live }) {
-  const { actions, isSettling, session } = live;
+  const { actions, isSettling, language, session } = live;
   const { loadShot, shotUrls } = useShotUrls(actions.loadShot);
   const shots: ShotSource = { actions: { loadShot }, session, shotUrls };
   const passages = saidPassages(session);
   if (passages.length === 0 && !isSettling) {
-    return (
-      <p className="dt-live-intro">
-        Nothing was heard. Check that the right microphone is on and that the
-        language below is the one you speak, then record again.
-      </p>
-    );
+    return <p className="dt-live-intro">{nothingHeard(language)}</p>;
   }
   return (
     <section aria-label={SAID_NAME} className="dt-live-recording">

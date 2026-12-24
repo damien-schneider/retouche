@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { voiceSession } from "../../voice/testing/voice-fixture";
+import { LANGUAGE_NAME } from "../../voice/view/settings/language-select";
 import {
   BAR_NAME,
   OPEN_ATTENTION_NAME,
@@ -225,6 +226,16 @@ describe("the panel after a recording", () => {
     expect(
       within(panel).getByRole("button", { name: RECORD_NAME })
     ).toBeTruthy();
+  });
+
+  it("offers no language to pick where the route hears any", () => {
+    const panel = openPanel(
+      showLive({ language: null, session: voiceSession() })
+    );
+
+    expect(within(panel).queryByText(LANGUAGE_NAME)).toBeNull();
+    expect(panel.textContent).toContain("Nothing was heard");
+    expect(panel.textContent).not.toContain("language below");
   });
 
   it("keeps waiting for the last words before it says nothing was heard", () => {

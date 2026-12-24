@@ -16,6 +16,5 @@ export interface VoiceHost {
   backend: SessionBackend;
   page: PageReader;
   slot: SessionSlot;
-  /** Null where nothing transcribes a recording for the page. */
-  transcribe: SpeechSourceMaker | null;
+  transcribe: SpeechSourceMaker;
 }

@@ -1,4 +1,4 @@
-import type { VoiceSession } from "../../protocol";
+import type { ListedTranscriber, VoiceSession } from "../../protocol";
 import type { CaptureProblem, RecorderPhase, VoiceFeed } from "../voice/voice";
 
 export interface LiveSummary {
@@ -51,7 +51,8 @@ export interface Live {
   /** `problem` is sure to fail a start until it is fixed outside the recorder. */
   isBlocked: boolean;
   isSettling: boolean;
-  language: string;
+  /** The one recognition listens for. Null where the app's route transcribes, which hears any language. */
+  language: string | null;
   listener: LiveListener;
   phase: RecorderPhase;
   problem: LiveProblem | null;
@@ -64,4 +65,6 @@ export interface Live {
 
 export interface LiveOptions {
   sendTo: string | null;
+  /** What the route at `sendTo` turns speech into text with. */
+  transcribers: readonly ListedTranscriber[];
 }

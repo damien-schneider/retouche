@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import { EDITORS, type EditorId } from "../protocol";
-import { PRESET_KEY_ENVS } from "./voice/transcribers/transcriber-list";
+import { PRESET_KEY_ENVS } from "./voice/transcribers/transcriber-presets";
 import {
   type ResolvedVoiceOptions,
   type VoiceOptions,

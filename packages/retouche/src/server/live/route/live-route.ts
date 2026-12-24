@@ -8,6 +8,11 @@ import {
 import { readLiveSession, readLiveShot } from "../live-body";
 import { type LivePath, livePath } from "../live-path";
 import type { LiveStore } from "./live-store";
+import {
+  type LiveTranscriber,
+  liveTranscriber,
+  type LiveTranscriberOptions,
+} from "./live-transcriber";
 import { ownerOf, StoredSessions } from "./stored-sessions";
 
 export { folderStore } from "./live-store";
@@ -23,6 +28,8 @@ export interface LiveRouteOptions {
   /** What `retouche listen --route` reads with, at least 32 characters. Without it nobody can read. */
   readToken: string | undefined;
   store: LiveStore;
+  /** What turns speech into text for browsers that can't. Whoever may record spends its key. */
+  transcriber?: LiveTranscriberOptions | undefined;
 }
 
 export interface LiveRoute {
@@ -101,6 +108,38 @@ async function postShot(
   return new Response(null, { status: 204 });
 }
 
+interface LiveServices {
+  sessions: StoredSessions;
+  transcriber: LiveTranscriber | null;
+}
+
+async function answerWriter(
+  { sessions, transcriber }: LiveServices,
+  request: Request,
+  { owner, path }: { owner: string; path: LivePath | null }
+): Promise<Response> {
+  if (path?.kind === "session") {
+    return await postSession(sessions, request, {
+      owner,
+      session: path.session,
+    });
+  }
+  if (path?.kind === "shot") {
+    return await postShot(sessions, request, {
+      place: `${owner}/${path.session}`,
+      shot: path.shot,
+    });
+  }
+  if (path?.kind === "transcribers") {
+    return jsonResponse({
+      transcribers: transcriber === null ? [] : [transcriber.listed],
+    });
+  }
+  return path?.kind === "transcript" && transcriber !== null
+    ? await transcriber.hear(request)
+    : notFound();
+}
+
 function isReader({ readToken }: LiveRouteOptions, request: Request): boolean {
   return (
     readToken !== undefined &&
@@ -136,13 +175,18 @@ async function answerReader(
  * folder, like `app/api/retouche-live/[...path]/route.ts`.
  */
 export function createLiveRoute(options: LiveRouteOptions): LiveRoute {
-  const { readToken, store } = options;
+  const { readToken, store, transcriber } = options;
   if (readToken !== undefined && readToken.length < MIN_READ_TOKEN_CHARS) {
     throw new Error(
       `createLiveRoute: readToken needs at least ${MIN_READ_TOKEN_CHARS} characters. Make one with \`openssl rand -hex 32\`.`
     );
   }
   const sessions = new StoredSessions(store);
+  const services: LiveServices = {
+    sessions,
+    transcriber:
+      transcriber === undefined ? null : liveTranscriber(transcriber),
+  };
   return {
     GET: async (request) => {
       const path = livePath(new URL(request.url).pathname, "key");
@@ -153,22 +197,12 @@ export function createLiveRoute(options: LiveRouteOptions): LiveRoute {
     POST: async (request) => {
       const path = livePath(new URL(request.url).pathname, "id");
       const accessId = await writerId(options, request);
-      if (accessId === null) {
-        return notFound();
-      }
-      const owner = ownerOf(accessId);
-      if (path?.kind === "session") {
-        return await postSession(sessions, request, {
-          owner,
-          session: path.session,
-        });
-      }
-      return path?.kind === "shot"
-        ? await postShot(sessions, request, {
-            place: `${owner}/${path.session}`,
-            shot: path.shot,
-          })
-        : notFound();
+      return accessId === null
+        ? notFound()
+        : await answerWriter(services, request, {
+            owner: ownerOf(accessId),
+            path,
+          });
     },
   };
 }

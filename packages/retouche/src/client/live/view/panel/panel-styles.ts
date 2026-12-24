@@ -31,6 +31,7 @@ export const PANEL_STYLES = `
 .dt-live-more { display: flex; flex-direction: column; border-top: 1px solid var(--rt-border); }
 .dt-live-more > .dt-voice-field { min-height: 44px; }
 .dt-live-fold { border-bottom: 1px solid var(--rt-border); interpolate-size: allow-keywords; }
+.dt-live-fold:last-child { border-bottom: 0; }
 .dt-live-fold::details-content { block-size: 0; overflow-y: clip; }
 .dt-live-fold[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: no-preference) {

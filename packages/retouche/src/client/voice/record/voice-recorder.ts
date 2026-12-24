@@ -38,7 +38,7 @@ interface RecorderEvents {
   onProblem: (problem: CaptureProblem) => void;
   onShot: (shot: VoiceShot, image: Blob) => void;
   page: PageReader;
-  transcribe: SpeechSourceMaker | null;
+  transcribe: SpeechSourceMaker;
 }
 
 interface RecordingStart {
@@ -138,9 +138,6 @@ export class VoiceRecorder {
   async open(opening: RecordingOpening): Promise<CaptureProblem | null> {
     const generation = ++this.#generation;
     const makeSource = this.#sourceFor(opening.hearing);
-    if (makeSource === null) {
-      return "unsupported";
-    }
     const install = INSTALLS[opening.hearing]?.(opening.language) ?? null;
     await this.#speech?.settled?.();
     if (generation !== this.#generation) {
@@ -205,7 +202,7 @@ export class VoiceRecorder {
     await Promise.all([this.#shots.settled(), this.#speech?.settled?.()]);
   }
 
-  #sourceFor(hearing: Hearing): SpeechSourceMaker | null {
+  #sourceFor(hearing: Hearing): SpeechSourceMaker {
     return hearing === "transcriber"
       ? this.#events.transcribe
       : SPEECH_SOURCES[hearing];

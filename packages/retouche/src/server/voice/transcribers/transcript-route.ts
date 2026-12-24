@@ -41,11 +41,10 @@ export async function postTranscript(
     return clip;
   }
   const reply = await transcribe({
+    ...chosen.clip,
     audio: clip.value,
-    config: chosen.config,
     key: chosen.key,
     signal: request.signal,
-    timesWords: chosen.timesWords,
   });
   return reply.ok ? reply : failure(reply.error, 502);
 }

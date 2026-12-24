@@ -101,8 +101,8 @@ function useVoicePreferences(route: DevRouteState, isShown: boolean) {
   const agents = status?.agents ?? null;
   const { blocker, listening, offer } = useListening({
     isShown,
-    status,
     stored,
+    transcribers: status?.transcribers ?? null,
   });
   const agent =
     agents?.find(({ id }) => id === stored.agent) ??

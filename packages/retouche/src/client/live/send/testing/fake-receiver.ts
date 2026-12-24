@@ -7,6 +7,7 @@ import {
   type LiveSession,
   liveSessionSchema,
 } from "../../../../live/live-protocol";
+import type { ListedTranscriber } from "../../../../protocol";
 import { network } from "../../../testing/network";
 
 /** `lost`: the request never arrives. A number: the receiver refuses with that status. */
@@ -17,13 +18,15 @@ export interface FakeReceiver {
   code: string | null;
   hasAgent: boolean | null;
   /** How each request is answered next, before the receiver works again. */
-  next: { session: Answer[]; shot: Answer[] };
+  next: { session: Answer[]; shot: Answer[]; transcript: Answer[] };
   /** Until it is set back to null, every request gets this. */
   outage: Answer | null;
   /** Every request, whatever became of it. */
   requests: string[];
   sessions: Map<string, LiveSession>;
   shots: Map<string, number>;
+  /** What turns speech into text for the page. It hears the words the fake microphone recorded. */
+  transcribers: ListedTranscriber[];
 }
 
 const TOKEN = "token-1";
@@ -43,7 +46,7 @@ function refusal(answer: Answer): Response {
     : HttpResponse.json({ error: "Refused." }, { status: answer });
 }
 
-type Kind = "pair" | "session" | "shot";
+type Kind = "pair" | "session" | "shot" | "transcribers" | "transcript";
 
 function isPaired({ code }: FakeReceiver, request: Request): boolean {
   return (
@@ -58,7 +61,10 @@ function turnedAway(
   kind: Kind
 ): Response | null {
   receiver.requests.push(kind);
-  const queued = kind === "pair" ? undefined : receiver.next[kind].shift();
+  const queued =
+    kind === "pair" || kind === "transcribers"
+      ? undefined
+      : receiver.next[kind].shift();
   const answer = receiver.outage ?? queued;
   if (answer !== undefined) {
     return refusal(answer);
@@ -109,11 +115,12 @@ export function serveReceiver(base: string): FakeReceiver {
   const receiver: FakeReceiver = {
     code: null,
     hasAgent: null,
-    next: { session: [], shot: [] },
+    next: { session: [], shot: [], transcript: [] },
     outage: null,
     requests: [],
     sessions: new Map(),
     shots: new Map(),
+    transcribers: [],
   };
   network.use(
     http.post(
@@ -127,6 +134,18 @@ export function serveReceiver(base: string): FakeReceiver {
       async ({ request }) =>
         turnedAway(receiver, request, "session") ??
         (await receipt(receiver, request))
+    ),
+    http.post(
+      `${base}/transcribers`,
+      ({ request }) =>
+        turnedAway(receiver, request, "transcribers") ??
+        HttpResponse.json({ transcribers: receiver.transcribers })
+    ),
+    http.post(
+      `${base}/transcript`,
+      async ({ request }) =>
+        turnedAway(receiver, request, "transcript") ??
+        HttpResponse.json({ text: await request.text() })
     ),
     http.post(
       `${base}/sessions/:id/shots/:shot`,

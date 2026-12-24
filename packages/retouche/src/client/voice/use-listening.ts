@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { ListedTranscriber, RouteStatus } from "../../protocol";
+import type { ListedTranscriber } from "../../protocol";
 import {
   canRecognizeOnDevice,
   type DeviceAvailability,
@@ -97,13 +97,14 @@ function blockerOf(
 
 export function useListening(options: {
   isShown: boolean;
-  status: RouteStatus | null;
   stored: Listening & { language: string };
+  /** Those of the route, or null before it answered. */
+  transcribers: readonly ListedTranscriber[] | null;
 }): ListeningChoice {
-  const { isShown, status, stored } = options;
+  const { isShown, stored, transcribers: known } = options;
   const device = useDeviceAvailability(stored.language, isShown);
   const canRecord = canRecordSpeech();
-  const transcribers = canRecord ? (status?.transcribers ?? []) : [];
+  const transcribers = canRecord ? (known ?? []) : [];
   const possible: Record<SpeechHearing, boolean> = {
     browser: recognitionClass() !== null,
     device: canRecognizeOnDevice(),
@@ -115,7 +116,7 @@ export function useListening(options: {
   const isStoredPossible =
     stored.hearing === "transcriber"
       ? canRecord &&
-        (status === null ||
+        (known === null ||
           transcribers.some(
             (each) => each.id === stored.transcriber && canListenThrough(each)
           ))
@@ -129,6 +130,6 @@ export function useListening(options: {
   return {
     blocker: blockerOf(listening, device),
     listening,
-    offer: { canAddKey: canRecord && status !== null, hearings, transcribers },
+    offer: { canAddKey: canRecord && known !== null, hearings, transcribers },
   };
 }
