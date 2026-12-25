@@ -5,15 +5,20 @@ import { SourceMap, type SourceMapPayload } from "node:module";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { hostElements } from "./host-elements";
 import { readStamp } from "./stamp";
 import { stampSource } from "./stamp-source";
+import { writtenElements } from "./written-elements";
 
 const ATTRIBUTE = / data-rt="[0-9a-f]{12}\.(?<index>[0-9a-z]+)"/gu;
 
 /** The code with every stamp cut down to its index, or null when nothing was stamped. */
-function stamped(code: string, fileName = "/app/page.tsx"): string | null {
-  const output = stampSource(code, fileName)?.code ?? null;
+function stamped(
+  code: string,
+  fileName = "/app/page.tsx",
+  packages: string[] = []
+): string | null {
+  const output =
+    stampSource(code, fileName, { components: packages })?.code ?? null;
   return output === null ? null : output.replaceAll(ATTRIBUTE, " #$<index>");
 }
 
@@ -23,7 +28,9 @@ function firstStamp(code: string, fileName = "/app/page.tsx") {
 }
 
 function components(code: string): (string | null)[] | undefined {
-  return hostElements(code, "/app/page.tsx")?.map(({ component }) => component);
+  return writtenElements(code, "/app/page.tsx")?.map(
+    ({ component }) => component
+  );
 }
 
 describe("where a stamp goes", () => {
@@ -90,6 +97,49 @@ describe("which elements are stamped", () => {
   it("counts but never touches the tags of another renderer", () => {
     expect(stamped("x = <group><mesh /><p /></group>")).toBe(
       "x = <group><mesh /><p #2 /></group>"
+    );
+  });
+});
+
+function withKit(code: string): string | null {
+  return stamped(code, "/app/page.tsx", ["@acme/kit"]);
+}
+
+describe("the components of a package the app names", () => {
+  it("are stamped however they are imported", () => {
+    const imports = [
+      'import Kit, { Button as Action } from "@acme/kit";',
+      'import * as Menu from "@acme/kit/menu";',
+    ].join("\n");
+
+    expect(
+      withKit(
+        `${imports}\nx = <><Kit /><Action<Row> {...props} /><Menu.Item /></>`
+      )
+    ).toBe(
+      `${imports}\nx = <><Kit #0 /><Action<Row> #1 {...props} /><Menu.Item #2 /></>`
+    );
+  });
+
+  it("leave every other component alone", () => {
+    const code = [
+      'import { Mesh } from "@acme/kitchen";',
+      'import { Card } from "./card";',
+      "x = <><Mesh /><Card /><Local /></>",
+    ].join("\n");
+
+    expect(withKit(code)).toBeNull();
+  });
+
+  it("never move the stamps of the plain tags", () => {
+    const code =
+      'import { Button } from "@acme/kit";\nx = <p><Button /><b /></p>';
+
+    expect(stamped(code)).toBe(
+      'import { Button } from "@acme/kit";\nx = <p #0><Button /><b #1 /></p>'
+    );
+    expect(withKit(code)).toBe(
+      'import { Button } from "@acme/kit";\nx = <p #0><Button #2 /><b #1 /></p>'
     );
   });
 });

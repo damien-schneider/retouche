@@ -59,7 +59,7 @@ export function stampsOf(code: string): string[] {
 export function stampOf(code: string, index = 0): string {
   const stamp = stampsOf(code)[index];
   if (stamp === undefined) {
-    throw new Error(`The code has no host element ${index}.`);
+    throw new Error(`The code has no stamped element ${index}.`);
   }
   return stamp;
 }

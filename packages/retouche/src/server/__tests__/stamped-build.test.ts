@@ -15,8 +15,8 @@ import { afterAll, expect, it } from "vitest";
 import { z } from "zod";
 
 import { blobHash } from "../../stamp/blob-hash";
-import { hostElements } from "../../stamp/host-elements";
 import { readStamp } from "../../stamp/stamp";
+import { writtenElements } from "../../stamp/written-elements";
 import { retoucheStamps } from "../adapters/vite";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "retouche-build-")));
@@ -40,7 +40,8 @@ export function Inner({ element }) {
   return <span {...element.props} />;
 }
 `,
-  "page.jsx": `import { renderToStaticMarkup } from "react-dom/server";
+  "page.jsx": `import { Link } from "kit";
+import { renderToStaticMarkup } from "react-dom/server";
 import { Button, Inner } from "./button.jsx";
 
 export const html = renderToStaticMarkup(
@@ -48,10 +49,15 @@ export const html = renderToStaticMarkup(
     <Button type="submit">Save</Button>
     <Button asChild type="reset"><a href="/">Home</a></Button>
     <Inner element={<i title="mine" />} />
+    <Link href="/library" />
   </main>
 );
 `,
 };
+
+/** A library from npm, which passes what it is given to its own tag. */
+const KIT =
+  'import { jsx } from "react/jsx-runtime";\nexport const Link = (props) => jsx("a", props);\n';
 
 const TAG = /<(?<tag>\w+)[^>]*?data-rt="(?<stamp>[^"]+)"/gu;
 
@@ -63,7 +69,7 @@ function writtenAt(html: string): string[] {
       Object.entries(FILES).find(([, source]) =>
         blobHash(source).startsWith(stamp?.blob ?? "none")
       ) ?? [];
-    const element = hostElements(code, name)?.[stamp?.index ?? -1];
+    const element = writtenElements(code, name)?.[stamp?.index ?? -1];
     return `${groups?.tag} ${name}:${element?.line}`;
   });
 }
@@ -79,6 +85,7 @@ async function builtPage(): Promise<string> {
   for (const [name, code] of Object.entries(FILES)) {
     writeFileSync(join(root, name), code);
   }
+  writeFileSync(join(root, "kit.js"), KIT);
   await build({
     build: {
       outDir: "dist",
@@ -87,7 +94,8 @@ async function builtPage(): Promise<string> {
     },
     configFile: false,
     logLevel: "silent",
-    plugins: [banner, retoucheStamps()],
+    plugins: [banner, retoucheStamps({ components: ["kit"] })],
+    resolve: { alias: { kit: join(root, "kit.js") } },
     root,
   });
   const url = pathToFileURL(join(root, "dist/page.mjs"));
@@ -96,11 +104,13 @@ async function builtPage(): Promise<string> {
 }
 
 it("names the most useful place for each element of a Vite build", async () => {
-  // A shared component's own tag, but the caller's when the caller wrote the element itself.
+  // A shared component's own tag, but the caller's when the caller wrote the element itself or a
+  // library drew it.
   expect(writtenAt(await builtPage())).toStrictEqual([
-    "main page.jsx:5",
+    "main page.jsx:6",
     "button button.jsx:6",
-    "a page.jsx:7",
-    "span page.jsx:8",
+    "a page.jsx:8",
+    "span page.jsx:9",
+    "a page.jsx:10",
   ]);
 });

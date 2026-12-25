@@ -3,26 +3,39 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
+import type { StampOptions } from "../../stamp/stamp-source";
 import {
   INSTALLED_PACKAGE,
   STAMPED_EXTENSIONS,
   STAMPED_FILE,
 } from "../../stamp/stamped-files";
 
-// By name: webpack and Turbopack both resolve it from the app, which depends on this package.
-const STAMP_LOADER = "retouche-dev/stamp-loader";
+export type { StampOptions } from "../../stamp/stamp-source";
 
-const TURBOPACK_RULE = {
-  condition: { all: [{ not: "foreign" }, "production"] },
-  loaders: [STAMP_LOADER],
-};
+// Turbopack hands options over as JSON, which has no `undefined`.
+function stampLoader({ components = [] }: StampOptions) {
+  return {
+    // By name: webpack and Turbopack both resolve it from the app, which depends on this package.
+    loader: "retouche-dev/stamp-loader",
+    options: { components: [...components] },
+  };
+}
 
-const WEBPACK_RULE = {
-  enforce: "pre",
-  exclude: INSTALLED_PACKAGE,
-  test: STAMPED_FILE,
-  use: [{ loader: STAMP_LOADER }],
-};
+function turbopackRule(options: StampOptions) {
+  return {
+    condition: { all: [{ not: "foreign" }, "production"] },
+    loaders: [stampLoader(options)],
+  };
+}
+
+function webpackRule(options: StampOptions) {
+  return {
+    enforce: "pre",
+    exclude: INSTALLED_PACKAGE,
+    test: STAMPED_FILE,
+    use: [stampLoader(options)],
+  };
+}
 
 const FIRST_NEXT_WITH_RULE_CONDITIONS = 16;
 
@@ -78,40 +91,47 @@ function hasRuleConditions(): boolean {
 }
 
 // Turbopack runs the matching rules in order, and a stamp names the file as written: ours go first.
-function rulesWithStamps({ turbopack }: StampableConfig): object {
+function rulesWithStamps(
+  { turbopack }: StampableConfig,
+  options: StampOptions
+): object {
   const written = new Map<string, unknown>(
     Object.entries(turbopack?.rules ?? {})
   );
   const globs = new Set(STAMPED_EXTENSIONS.map((name) => `*.${name}`));
   const stamped = [...globs].map((glob): [string, unknown] => [
     glob,
-    [TURBOPACK_RULE, written.get(glob) ?? []].flat(),
+    [turbopackRule(options), written.get(glob) ?? []].flat(),
   ]);
   const others = [...written].filter(([glob]) => !globs.has(glob));
   return Object.fromEntries([...stamped, ...others]);
 }
 
-function webpackWithStamps(hook: WebpackHook | null | undefined): WebpackHook {
+function webpackWithStamps(
+  hook: WebpackHook | null | undefined,
+  options: StampOptions
+): WebpackHook {
   return (webpackConfig, context) => {
     const config = hook ? hook(webpackConfig, context) : webpackConfig;
     if (!context.dev) {
       // Webpack runs the last matching rule first.
-      config.module.rules.push(WEBPACK_RULE);
+      config.module.rules.push(webpackRule(options));
     }
     return config;
   };
 }
 
 function configWithStamps<Config extends StampableConfig>(
-  config: Config
+  config: Config,
+  options: StampOptions
 ): Config {
-  const webpack = webpackWithStamps(config.webpack);
+  const webpack = webpackWithStamps(config.webpack, options);
   if (!hasRuleConditions()) {
     return { ...config, webpack };
   }
   const turbopack = {
     ...config.turbopack,
-    rules: rulesWithStamps(config),
+    rules: rulesWithStamps(config, options),
   };
   return { ...config, turbopack, webpack };
 }
@@ -126,14 +146,19 @@ function isConfigFunction<Args extends unknown[], Config extends object>(
 export function withRetoucheStamps<
   Args extends unknown[],
   Config extends StampableConfig,
->(config: ConfigFunction<Args, Config>): (...args: Args) => Promise<Config>;
+>(
+  config: ConfigFunction<Args, Config>,
+  options?: StampOptions
+): (...args: Args) => Promise<Config>;
 export function withRetoucheStamps<Config extends StampableConfig>(
-  config: Config
+  config: Config,
+  options?: StampOptions
 ): Config;
 export function withRetoucheStamps(
-  config: StampableConfig | ConfigFunction<unknown[], StampableConfig>
+  config: StampableConfig | ConfigFunction<unknown[], StampableConfig>,
+  options: StampOptions = {}
 ): StampableConfig | ConfigFunction<unknown[], StampableConfig> {
   return isConfigFunction(config)
-    ? async (...args) => configWithStamps(await config(...args))
-    : configWithStamps(config);
+    ? async (...args) => configWithStamps(await config(...args), options)
+    : configWithStamps(config, options);
 }

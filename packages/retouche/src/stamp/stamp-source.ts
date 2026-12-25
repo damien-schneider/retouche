@@ -1,10 +1,18 @@
 import MagicString, { type SourceMap } from "magic-string";
 
 import { blobHash } from "./blob-hash";
-import { type HostElement, hostElements } from "./host-elements";
 import { isPageTag } from "./page-tags";
 import { STAMP_ATTRIBUTE, writeStamp } from "./stamp";
 import { isStampedFile } from "./stamped-files";
+import { type WrittenElement, writtenElements } from "./written-elements";
+
+export interface StampOptions {
+  /**
+   * Packages whose components get a stamp too, like `["@acme/ui"]`. Name only packages that pass
+   * the props they don't know to a page element: the stamp is one more prop, `data-rt`.
+   */
+  components?: readonly string[];
+}
 
 export interface StampedSource {
   code: string;
@@ -12,35 +20,49 @@ export interface StampedSource {
 }
 
 export interface StampedElement {
-  element: HostElement;
+  element: WrittenElement;
   stamp: string;
 }
 
+function isFromOneOf(packages: readonly string[], module: string): boolean {
+  return packages.some(
+    (name) => module === name || module.startsWith(`${name}/`)
+  );
+}
+
 /**
- * The elements a build stamps in this file, and with what. `code` must be the file as it is on
- * disk: anything else has no name in Git.
+ * The elements a build may stamp in this file, and with what. `isMarked` says it of a component,
+ * by the module it comes from. `code` must be the file as it is on disk: anything else has no
+ * name in Git.
  */
 export function stampedElements(
   code: string,
-  fileName: string
+  fileName: string,
+  isMarked: (module: string) => boolean
 ): StampedElement[] {
   if (!code.includes("<") || !isStampedFile(fileName)) {
     return [];
   }
   const blob = blobHash(code);
-  const elements = hostElements(code, fileName) ?? [];
-  return elements.flatMap((element, index) =>
-    element.hasStamp || !isPageTag(element.tag)
+  const elements = writtenElements(code, fileName) ?? [];
+  return elements.flatMap((element, index) => {
+    const { drawn, hasStamp } = element;
+    const isStampable =
+      drawn.kind === "tag" ? isPageTag(drawn.tag) : isMarked(drawn.from);
+    return hasStamp || !isStampable
       ? []
-      : [{ element, stamp: writeStamp({ blob, index }) }]
-  );
+      : [{ element, stamp: writeStamp({ blob, index }) }];
+  });
 }
 
 export function stampSource(
   code: string,
-  fileName: string
+  fileName: string,
+  { components = [] }: StampOptions = {}
 ): StampedSource | null {
-  const elements = stampedElements(code, fileName);
+  const elements = stampedElements(code, fileName, (module) =>
+    isFromOneOf(components, module)
+  );
   if (elements.length === 0) {
     return null;
   }

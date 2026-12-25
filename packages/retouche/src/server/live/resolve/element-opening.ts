@@ -1,4 +1,4 @@
-import type { HostElement } from "../../../stamp/host-elements";
+import type { WrittenElement } from "../../../stamp/written-elements";
 
 const LINE_BREAK = /\r?\n/u;
 const INDENT = /^[\t ]*/u;
@@ -16,7 +16,7 @@ export interface ElementOpening {
 /** The first lines of an element, without the indent of the line it starts on. */
 export function elementOpening(
   code: string,
-  { column, end, start }: HostElement,
+  { column, end, start }: WrittenElement,
   { chars, lines: maxLines }: { chars: number; lines: number }
 ): ElementOpening {
   const indent = indentOf(code.slice(start - column, start));

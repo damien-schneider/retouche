@@ -20,11 +20,15 @@ function webpackRules(config: StampableConfig, dev: boolean): unknown[] {
   return webpack?.({ module: { rules: [] } }, { dev }).module.rules ?? [];
 }
 
+function stampLoader(components: string[]) {
+  return { loader: "retouche-dev/stamp-loader", options: { components } };
+}
+
 const STAMP_RULE: unknown = expect.objectContaining({
-  use: [{ loader: "retouche-dev/stamp-loader" }],
+  use: [stampLoader([])],
 });
 const STAMP_TURBOPACK_RULE: unknown = expect.objectContaining({
-  loaders: ["retouche-dev/stamp-loader"],
+  loaders: [stampLoader([])],
 });
 
 describe("an app that already has Turbopack rules", () => {
@@ -64,6 +68,21 @@ describe("an app built with webpack", () => {
     expect(webpackRules({}, false)).toStrictEqual([STAMP_RULE]);
     expect(webpackRules({}, true)).toStrictEqual([]);
   });
+});
+
+it("tells both bundlers which packages to mark", () => {
+  const components = ["@acme/kit"];
+  const written: StampableConfig = {};
+  const config = withRetoucheStamps(written, { components });
+
+  expect(rulesOf(config).get("*.tsx")).toStrictEqual([
+    expect.objectContaining({ loaders: [stampLoader(components)] }),
+  ]);
+  expect(
+    config.webpack?.({ module: { rules: [] } }, { dev: false }).module.rules
+  ).toStrictEqual([
+    expect.objectContaining({ use: [stampLoader(components)] }),
+  ]);
 });
 
 it("accepts a config written as a function", async () => {

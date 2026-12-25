@@ -37,6 +37,16 @@ await Bun.build({
 
 On Next.js 15, `next build --turbopack` writes no stamps; its webpack build does.
 
+If your buttons or links come from an npm package, name it, so that a recording gives the line where you wrote `<Button>`:
+
+```ts
+withRetoucheStamps(nextConfig, { components: ["@acme/ui", "next/link"] });
+```
+
+`retoucheStamps` takes the same option. A name covers everything imported from below it: `"next"` includes `next/link`. Components you import from your own files need nothing.
+
+Only name packages whose components pass the props they don't know to the element they draw. A component that drops them stays without a stamp. One that hands them to something else than a page element, such as `@react-three/fiber`, can break.
+
 ### 2. Show the button to your team
 
 ```tsx
@@ -180,6 +190,6 @@ A stamp looks like `data-rt="f1505d618e88.e"`: the start of the file's Git hash,
 
 The CLI looks the hash up in your clone. It shows the line as deployed and says so when the file has changed since. When it can't find the file, run `git fetch`: the deployed commit isn't in your clone.
 
-An element drawn by a library from npm has no stamp of its own. The recording then names the components of yours around it, nearest first, and the note card shows the code around it.
+An element drawn by an npm package you did not name in `components` has no stamp of its own. The recording then names the components of yours around it, nearest first, and the note card shows the code around it.
 
 Files stored in Git with Windows line endings or a byte order mark, and files in submodules, aren't found.

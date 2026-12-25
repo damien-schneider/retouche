@@ -2,8 +2,11 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { VoiceSite } from "../../../protocol";
-import { type HostElement, hostElements } from "../../../stamp/host-elements";
 import { readStamp } from "../../../stamp/stamp";
+import {
+  type WrittenElement,
+  writtenElements,
+} from "../../../stamp/written-elements";
 import {
   type ProjectRoots,
   resolveProjectRoots,
@@ -32,7 +35,7 @@ export interface StampResolver {
 /** A file as it was built. It never changes, only where it is found does. */
 interface Version {
   code: string;
-  elements: HostElement[];
+  elements: WrittenElement[];
   path: string;
 }
 
@@ -112,7 +115,7 @@ class GitStampResolver implements StampResolver {
     if (code === null) {
       return null;
     }
-    const elements = known?.elements ?? hostElements(code, path) ?? [];
+    const elements = known?.elements ?? writtenElements(code, path) ?? [];
     const version = { code, elements, path };
     this.#versions.set(blob, version);
     return version;

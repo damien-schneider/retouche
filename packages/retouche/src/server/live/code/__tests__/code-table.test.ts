@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stampSource } from "../../../../stamp/stamp-source";
 import { createRepository, stampOf } from "../../resolve/__tests__/git-fixture";
 import { codeTable } from "../write-table";
 
@@ -83,6 +84,36 @@ describe("the files the table is made from", () => {
     const places = await placesIn(join(root, "apps/web"));
 
     expect(places[stampOf(PRICE)]?.path).toBe("apps/web/src/price.tsx");
+  });
+});
+
+describe("the code of a library's component", () => {
+  it("is found for a component of a package the build marks", async () => {
+    const code = [
+      'import { Button } from "@acme/kit";',
+      'import { Price } from "./price";',
+      "export const Buy = () => <Button><Price /></Button>;\n",
+    ].join("\n");
+    const { root, write } = createRepository();
+    write("src/buy.tsx", code);
+    const built = stampSource(code, "/build/buy.tsx", {
+      components: ["@acme/kit"],
+    });
+
+    const places = await placesIn(root);
+
+    expect(Object.values(places)).toStrictEqual([
+      {
+        code: "<Button><Price /></Button>",
+        component: "Buy",
+        isCut: false,
+        line: 3,
+        path: "src/buy.tsx",
+      },
+    ]);
+    expect(built?.code).toContain(
+      `<Button data-rt="${Object.keys(places)[0]}"`
+    );
   });
 });
 

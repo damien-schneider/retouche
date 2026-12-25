@@ -15,6 +15,13 @@ import { stampedPaths } from "./source-paths";
 
 const SHOWN = { chars: 4000, lines: 40 };
 
+const OWN_MODULE = /^(?:[#./~]|@\/)/u;
+
+/** Which packages the build marks is in its config, so the table has them all. */
+function isPackage(module: string): boolean {
+  return !OWN_MODULE.test(module);
+}
+
 function filesByBlob(
   files: readonly RepositoryFile[]
 ): Map<string, RepositoryFile[]> {
@@ -34,7 +41,7 @@ function elementPlaces(
   code: string,
   path: string
 ): [stamp: string, place: LiveCodePlace][] {
-  return stampedElements(code, path).map(({ element, stamp }) => [
+  return stampedElements(code, path, isPackage).map(({ element, stamp }) => [
     stamp,
     {
       ...elementOpening(code, element, SHOWN),

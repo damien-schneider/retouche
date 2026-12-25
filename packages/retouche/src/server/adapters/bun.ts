@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
 
 import { ROUTE_BASE } from "../../protocol";
-import { stampSource } from "../../stamp/stamp-source";
+import { type StampOptions, stampSource } from "../../stamp/stamp-source";
 import { STAMPED_FILE } from "../../stamp/stamped-files";
 import { machineAddresses, rejectOtherMachine } from "../guard/request-guard";
 import { createProcessRouteHandler } from "../handler";
 import type { ServerOptions } from "../options";
 
+export type { StampOptions } from "../../stamp/stamp-source";
 export type { ServerOptions } from "../options";
 
 export interface BunServer {
@@ -38,8 +39,11 @@ export interface BunStampPlugin {
 
 const BUN_ROUTE = `${ROUTE_BASE}/*` as const;
 
-async function stampedModule(path: string): Promise<BunLoaded | undefined> {
-  const stamped = stampSource(await readFile(path, "utf-8"), path);
+async function stampedModule(
+  path: string,
+  options: StampOptions
+): Promise<BunLoaded | undefined> {
+  const stamped = stampSource(await readFile(path, "utf-8"), path, options);
   return stamped === null
     ? undefined
     : {
@@ -49,13 +53,13 @@ async function stampedModule(path: string): Promise<BunLoaded | undefined> {
 }
 
 /** Marks every element of a production build with the source line it comes from, for live recordings. */
-export function retoucheStamps(): BunStampPlugin {
+export function retoucheStamps(options: StampOptions = {}): BunStampPlugin {
   return {
     name: "retouche-stamps",
     setup: (build) => {
       build.onLoad(
         { filter: STAMPED_FILE },
-        async ({ path }) => await stampedModule(path)
+        async ({ path }) => await stampedModule(path, options)
       );
     },
   };
