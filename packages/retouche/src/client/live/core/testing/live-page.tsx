@@ -75,6 +75,13 @@ export async function openPage({
   return page.unmount;
 }
 
+/** jsdom gives every element no size, and nothing of no size shows on a screenshot. */
+export function putButtonOnScreen(): void {
+  vi.spyOn(upgradeButton(), "getBoundingClientRect").mockReturnValue(
+    new DOMRect(10, 10, 80, 30)
+  );
+}
+
 export async function record(...sentences: string[]): Promise<void> {
   await press(() => {
     live().actions.start();

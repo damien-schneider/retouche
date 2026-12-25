@@ -20,6 +20,7 @@ import {
 import {
   live,
   openPage,
+  putButtonOnScreen,
   record,
   reload,
   ROUTE,
@@ -65,6 +66,7 @@ describe("a recording the app's route transcribes", () => {
     const route = await recordInDia();
     expect(live()).toMatchObject({ isBlocked: false, language: null });
 
+    putButtonOnScreen();
     await hover(upgradeButton());
     await speak("this button should be blue");
     await stop();

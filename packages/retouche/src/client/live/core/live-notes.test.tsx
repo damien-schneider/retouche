@@ -1,5 +1,5 @@
 import { act } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { VoiceMoment } from "../../../protocol";
 import {
@@ -16,6 +16,7 @@ import { serveReceiver } from "../send/testing/fake-receiver";
 import {
   live,
   openPage,
+  putButtonOnScreen,
   record,
   reload,
   ROUTE,
@@ -164,13 +165,13 @@ describe("a request typed on a page with a route", () => {
   it("sends a screenshot of the element while it is on screen", async () => {
     const route = serveReceiver(location.origin + ROUTE);
     await openPage({ sendTo: ROUTE });
-    vi.spyOn(upgradeButton(), "getBoundingClientRect").mockReturnValue(
-      new DOMRect(10, 10, 80, 30)
-    );
+    putButtonOnScreen();
     await write(upgradeButton(), "Make it blue");
 
+    const [sent] = route.sessions.values();
     expect(requests()[0]?.about[0]?.shotId).toStrictEqual(expect.any(String));
-    expect(route.shots.size).toBe(1);
+    expect(sent?.moments[0]?.shotId).toBe(sent?.moments[0]?.id);
+    expect([...route.shots.keys()]).toStrictEqual([sent?.moments[0]?.id]);
   });
 });
 

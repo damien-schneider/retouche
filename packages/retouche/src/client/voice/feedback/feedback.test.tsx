@@ -12,6 +12,7 @@ import { z } from "zod";
 import { EDITOR_NAME } from "../../code/code-panel";
 import { editorUrl } from "../../code/editor-url";
 import { captureClipboard } from "../../testing/layer-page";
+import { stubFigureCanvas } from "../testing/figure-canvas";
 import {
   type FakeVoice,
   fakeVoice,
@@ -64,52 +65,7 @@ const reviewed = voiceSession({
   shots: [voiceShot("h1")],
 });
 
-const drawStep = () => vi.fn<() => void>();
-
 const SHOT_URL = URL.createObjectURL(new Blob(["shot"]));
-
-function stubCanvas(): void {
-  const context = {
-    beginPath: drawStep(),
-    drawImage: drawStep(),
-    fill: drawStep(),
-    fillStyle: "",
-    globalAlpha: 1,
-    lineCap: "butt",
-    lineJoin: "miter",
-    lineWidth: 1,
-    restore: drawStep(),
-    roundRect: drawStep(),
-    save: drawStep(),
-    scale: drawStep(),
-    stroke: drawStep(),
-    strokeStyle: "",
-    translate: drawStep(),
-  };
-  vi.stubGlobal(
-    "createImageBitmap",
-    vi
-      .fn<() => Promise<{ close: () => void; height: number; width: number }>>()
-      .mockResolvedValue({ close: drawStep(), height: 1600, width: 2560 })
-  );
-  vi.stubGlobal("Path2D", vi.fn<(path: string) => void>());
-  vi.stubGlobal(
-    "OffscreenCanvas",
-    class {
-      readonly figure = new Blob(["figure"], { type: "image/png" });
-
-      readonly context = context;
-
-      async convertToBlob() {
-        return await Promise.resolve(this.figure);
-      }
-
-      getContext() {
-        return this.context;
-      }
-    }
-  );
-}
 
 function feedbackCard(): HTMLElement {
   const title = screen.getByRole("heading", { name: "Make Save primary" });
@@ -285,7 +241,7 @@ describe("the screenshot", () => {
 describe("copying the review", () => {
   it("saves the annotated screenshot and pastes its path with the call site", async () => {
     const writeText = captureClipboard();
-    stubCanvas();
+    stubFigureCanvas();
     const { actions, voice } = fakeVoice({
       session: reviewed,
       shotUrls: new Map([["h1", SHOT_URL]]),
@@ -333,7 +289,7 @@ describe("copying the review", () => {
 describe("copying twice in a row", () => {
   it("leaves the clipboard to the last press when the first is still saving its figure", async () => {
     const writeText = captureClipboard();
-    stubCanvas();
+    stubFigureCanvas();
     const { actions, voice } = fakeVoice({
       session: reviewed,
       shotUrls: new Map([["h1", SHOT_URL]]),
@@ -375,7 +331,7 @@ async function copiedReview(fake: FakeVoice): Promise<string> {
 
 describe("the screenshot a copy names", () => {
   it("waits for a screenshot that has not loaded yet", async () => {
-    stubCanvas();
+    stubFigureCanvas();
     const fake = fakeVoice({ session: reviewed });
     fake.actions.loadShot.mockResolvedValue(SHOT_URL);
     fake.actions.uploadFigure.mockResolvedValue(FIGURE_PATH);
@@ -401,7 +357,7 @@ describe("the screenshot a copy names", () => {
   });
 
   it("falls back to the plain screenshot when the figure is not saved", async () => {
-    stubCanvas();
+    stubFigureCanvas();
     const fake = fakeVoice({
       session: reviewed,
       shotUrls: new Map([["h1", SHOT_URL]]),

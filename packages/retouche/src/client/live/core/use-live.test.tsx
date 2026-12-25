@@ -14,6 +14,7 @@ import {
   lastSaved,
   live,
   openPage,
+  putButtonOnScreen,
   record,
   reload,
   ROUTE,
@@ -52,6 +53,7 @@ describe("a recording on a deployed page", () => {
 
   it("exports a file that holds the recording and its picture", async () => {
     await openPage();
+    putButtonOnScreen();
     await record("this button should be blue");
     await stop();
 
@@ -178,6 +180,7 @@ describe("sending to the app", () => {
   it("delivers the recording and its picture", async () => {
     const route = serveReceiver(location.origin + ROUTE);
     await openPage({ sendTo: ROUTE });
+    putButtonOnScreen();
     await record("make it blue");
     await stop();
 

@@ -25,6 +25,28 @@ describe("the spoken clock", () => {
 
 const CLAUDE = { id: "claude", name: "Claude Code" };
 
+describe("the screenshot of what was pointed at", () => {
+  const passage = voicePassage("p1", {
+    momentIds: ["m1"],
+    text: "Make it blue",
+  });
+  const saidWith = (shot: string) =>
+    saidMarkdown(
+      voiceSession({
+        moments: [voiceMoment("m1", { shotId: shot })],
+        passages: [passage],
+        shots: [voiceShot(shot)],
+      }),
+      passage
+    );
+
+  it("tells the agent which marks aren't the app's", () => {
+    expect(saidWith("m1")).toContain("not part of the app");
+    expect(saidWith("shot1")).toContain("/shots/shot1.jpg");
+    expect(saidWith("shot1")).not.toContain("not part of the app");
+  });
+});
+
 describe("the review in markdown", () => {
   const session = voiceSession({
     analysis: { agent: CLAUDE, at: 1, error: null, passageCount: 2, runs: [] },

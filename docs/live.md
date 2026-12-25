@@ -168,7 +168,7 @@ With `--route`, the words come from someone else, so you answer for each request
 - What you type in a note.
 - The elements you point at: tag, role, visible text and stamp.
 - The page's path, without its query string.
-- Screenshots of the page. What is typed or chosen in fields is left out.
+- Screenshots of the page. What is typed or chosen in fields is left out. Each one sent shows an element you talked or wrote about, with an orange outline and an arrow on it. After 40 of them in a recording, the next ones go without marks.
 
 Other text on the page is kept, customer data included. Put `data-retouche-mask` on whatever must never leave the page:
 

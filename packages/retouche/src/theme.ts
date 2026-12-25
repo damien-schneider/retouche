@@ -1,3 +1,4 @@
+export const ACCENT = "#ff6900";
 export const EASE_MORPH = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 export const THEMES = ["light", "dark"] as const;
@@ -20,7 +21,7 @@ const LIGHT_TOKENS = `
   --rt-text: #191919;
   --rt-text-muted: #575757;
   --rt-text-faint: #696969;
-  --rt-accent: #ff6900;
+  --rt-accent: ${ACCENT};
   --rt-accent-ink: #b64600;
   --rt-accent-solid: #c14900;
   --rt-accent-text: #ffffff;

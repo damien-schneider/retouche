@@ -3,6 +3,7 @@ import {
   type VoiceMoment,
   type VoicePassage,
   type VoiceSession,
+  type VoiceStoredShot,
 } from "../protocol";
 import { pendingPassages } from "./session-items";
 import { spokenWords, wordTimes } from "./spoken-timeline";
@@ -33,6 +34,14 @@ export interface PassageItem extends ItemBase {
 }
 
 export type ReviewItem = FeedbackItem | PassageItem;
+
+/** A picture marked for one moment goes by the moment's id, which is how the agent's side knows it has marks. */
+export function isMarkedFor(
+  shot: Pick<VoiceStoredShot, "id">,
+  moment: Pick<VoiceMoment, "id">
+): boolean {
+  return shot.id === moment.id;
+}
 
 function pointedAt(
   session: VoiceSession,

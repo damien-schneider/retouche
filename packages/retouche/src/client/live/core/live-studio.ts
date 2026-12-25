@@ -15,7 +15,8 @@ import { VoiceController } from "../../voice/session/voice-controller";
 import type { VoiceSettings } from "../../voice/session/voice-host";
 import type { LiveListener, LiveSummary, LiveUpload } from "../live";
 import { ListenerLink } from "../send/listener-link";
-import { LiveSender } from "../send/live-sender";
+import { LiveSender, type RecordingSource } from "../send/live-sender";
+import { markedSource } from "../send/marked-source";
 import {
   elementCode,
   type Receiver,
@@ -57,6 +58,8 @@ export class LiveStudio {
   readonly #link: ListenerLink;
   readonly #listeners = new Set<() => void>();
   readonly #storage: LiveStorage;
+  /** What leaves the page. */
+  readonly #sent: RecordingSource;
   #route: Receiver | null = null;
   #sender: LiveSender | null = null;
   #state: StudioState = {
@@ -75,6 +78,7 @@ export class LiveStudio {
         this.#written(session);
       },
     });
+    this.#sent = markedSource(this.#storage);
     this.controller = new VoiceController(settings, {
       backend: this.#storage,
       page: LIVE_PAGE,
@@ -86,7 +90,7 @@ export class LiveStudio {
         this.#set({ listener });
       },
       openId: () => this.#openId(),
-      source: this.#storage,
+      source: this.#sent,
     });
   }
 
@@ -117,7 +121,7 @@ export class LiveStudio {
   /** Sends to the app's route until the returned function is called. */
   sendTo(path: string): () => void {
     const route = routeReceiver(path);
-    const sender = new LiveSender(route, this.#storage, {
+    const sender = new LiveSender(route, this.#sent, {
       onFailed: () => {
         // The route may accept the person later: the sender keeps trying.
       },
@@ -177,12 +181,12 @@ export class LiveStudio {
   };
 
   readonly download = async (id: string): Promise<void> => {
-    const session = await this.#storage.read(id);
+    const session = await this.#sent.read(id);
     if (session === null) {
       throw new Error("This recording is no longer in the browser.");
     }
     saveFile(
-      await liveFile(session, this.#storage),
+      await liveFile(session, this.#sent),
       liveFileName(session.startedAt)
     );
   };

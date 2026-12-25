@@ -78,15 +78,16 @@ export function drawFigure(
   context.restore();
 }
 
-export async function composeFigure(options: {
+/** `image` with its outline and arrow drawn on, or null from a browser that can't draw it. */
+export async function markedImage(options: {
   accent: string;
-  imageUrl: string;
+  image: Blob;
   plan: FigurePlan;
   shot: ShotSize;
-}): Promise<string | null> {
+  type: "image/jpeg" | "image/png";
+}): Promise<Blob | null> {
   try {
-    const response = await fetch(options.imageUrl);
-    const bitmap = await createImageBitmap(await response.blob());
+    const bitmap = await createImageBitmap(options.image);
     const natural = { height: bitmap.height, width: bitmap.width };
     const canvas = new OffscreenCanvas(natural.width, natural.height);
     const context = canvas.getContext("2d");
@@ -95,7 +96,26 @@ export async function composeFigure(options: {
     }
     drawFigure(context, { ...options, image: bitmap, natural });
     bitmap.close();
-    return await blobDataUrl(await canvas.convertToBlob({ type: "image/png" }));
+    return await canvas.convertToBlob({ type: options.type });
+  } catch {
+    return null;
+  }
+}
+
+export async function composeFigure({
+  imageUrl,
+  ...figure
+}: {
+  accent: string;
+  imageUrl: string;
+  plan: FigurePlan;
+  shot: ShotSize;
+}): Promise<string | null> {
+  try {
+    const response = await fetch(imageUrl);
+    const image = await response.blob();
+    const png = await markedImage({ ...figure, image, type: "image/png" });
+    return png && (await blobDataUrl(png));
   } catch {
     return null;
   }

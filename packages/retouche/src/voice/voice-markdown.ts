@@ -9,7 +9,7 @@ import {
   type VoiceSite,
   type VoiceStoredShot,
 } from "../protocol";
-import type { ReviewItem } from "./review-items";
+import { isMarkedFor, type ReviewItem } from "./review-items";
 import { passageRuns, type SpokenRun } from "./spoken-timeline";
 
 const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
@@ -105,8 +105,12 @@ function share(part: number, whole: number): string {
   return `${Math.round((part / whole) * 100)}%`;
 }
 
-function shotLine({ rect }: VoiceMoment, shot: VoiceStoredShot): string {
-  return `Screenshot: ${shot.path}, the element ${share(rect.x, shot.width)} from the left and ${share(rect.y, shot.height)} from the top`;
+function shotLine(moment: VoiceMoment, shot: VoiceStoredShot): string {
+  const { rect } = moment;
+  const marks = isMarkedFor(shot, moment)
+    ? ". The orange outline and arrow point at it and are not part of the app"
+    : "";
+  return `Screenshot: ${shot.path}, the element ${share(rect.x, shot.width)} from the left and ${share(rect.y, shot.height)} from the top${marks}`;
 }
 
 function runLines(run: SpokenRun, session: VoiceSession): string[] {
