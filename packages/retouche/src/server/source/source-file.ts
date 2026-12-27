@@ -1,9 +1,10 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import { dirname, extname, isAbsolute, join } from "node:path";
+import { basename, dirname, extname, isAbsolute, join } from "node:path";
 
-import { isServerFrame, type SourceFile } from "../../protocol";
+import { CONFIG_FILE, isServerFrame, type SourceFile } from "../../protocol";
 import { elementPlace } from "../../source/jsx-range";
 import { failure, type RouteOutcome } from "../json-response";
+import { pathsBelow } from "./paths-below";
 import type { ProjectRoots } from "./project-roots";
 import { mapServerFrame, QUERY_OR_HASH } from "./server-frame";
 import { workspaceRelativePath } from "./workspace-path";
@@ -157,6 +158,31 @@ async function checkCandidate(
   return { kind: "found", realPath, relativePath, size };
 }
 
+async function firstReadable(
+  candidates: string[],
+  workspaceRoot: string
+): Promise<CandidateCheck> {
+  let outcome: CandidateCheck = { kind: "missing" };
+  for (const candidate of candidates) {
+    const check = await checkCandidate(candidate, workspaceRoot);
+    if (check.kind === "found") {
+      return check;
+    }
+    if (outcome.kind === "missing") {
+      outcome = check;
+    }
+  }
+  return outcome;
+}
+
+// The page asks for the config by its name alone: only the app knows which folder it keeps it in.
+async function configsBelow(root: string): Promise<string[]> {
+  const paths = await pathsBelow(root);
+  return paths
+    .filter((path) => basename(path) === CONFIG_FILE)
+    .map((path) => join(root, path));
+}
+
 async function locateSourceFile(
   fileName: string,
   roots: ProjectRoots,
@@ -165,18 +191,16 @@ async function locateSourceFile(
   const candidates = namesUnderBase(fileName, urlBase).flatMap((name) =>
     candidatePaths(name, roots)
   );
-  let refusal: string | null = null;
-  for (const candidate of candidates) {
-    const check = await checkCandidate(candidate, roots.workspaceRoot);
-    if (check.kind === "found") {
-      return { ok: true, value: check };
-    }
-    if (check.kind === "refused") {
-      refusal ??= check.reason;
-    }
+  const named = await firstReadable(candidates, roots.workspaceRoot);
+  const check =
+    named.kind === "missing" && fileName === CONFIG_FILE
+      ? await firstReadable(await configsBelow(roots.root), roots.workspaceRoot)
+      : named;
+  if (check.kind === "found") {
+    return { ok: true, value: check };
   }
-  if (refusal !== null) {
-    return failure(refusal, 403);
+  if (check.kind === "refused") {
+    return failure(check.reason, 403);
   }
   return failure(`Could not find ${fileName} in ${roots.workspaceRoot}.`, 404);
 }

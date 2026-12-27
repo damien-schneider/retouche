@@ -5,6 +5,8 @@ import { stampSchema } from "./stamp/stamp";
 
 export const ROUTE_BASE = "/api/retouche";
 
+export const CONFIG_FILE = "retouche.config.ts";
+
 export const REQUEST_HEADER = "x-retouche";
 
 export const ENDPOINTS = {

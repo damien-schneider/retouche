@@ -205,6 +205,23 @@ describe("readSourceFile on a file it finds", () => {
     expect(outcome.ok && outcome.value.code).toBe(PAGE_SOURCE);
   });
 
+  it("finds the config in whichever folder of the app holds it", async () => {
+    const app = join(sandbox, "repo", "apps", "admin");
+    const kept = "src/components/development-tools/retouche.config.ts";
+    writeFile(join(app, kept), "export default {};\n");
+    writeFile(
+      join(app, "node_modules", "lib", "retouche.config.ts"),
+      "export default { theirs: true };\n"
+    );
+
+    const outcome = await readSourceFile(
+      { column: null, fileName: "retouche.config.ts", line: null },
+      resolveProjectRoots(app)
+    );
+
+    expect(outcome.ok && outcome.value.path).toBe(`apps/admin/${kept}`);
+  });
+
   it("finds a bare file name in the folders above the app root, up to the workspace", async () => {
     const nested = resolveProjectRoots(join(roots.root, "src"));
     const outcome = await readSourceFile(

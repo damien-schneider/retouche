@@ -1,4 +1,4 @@
-import type { EditorId } from "../../../protocol";
+import { CONFIG_FILE, type EditorId } from "../../../protocol";
 import { CodeHead, useSourceFile } from "../../code/code-panel";
 import { SourcePath } from "../../code/source-path";
 import { type CodeMarks, readSource } from "../../code/source-reading";
@@ -9,7 +9,6 @@ import type { SourceRequest } from "../../route/dev-route";
 import type { DevRouteState } from "../../route/use-dev-route";
 import { spliceAllowEntry } from "./allow-splice";
 
-const CONFIG_FILE = "retouche.config.ts";
 const CONFIG_REQUEST: SourceRequest = {
   column: null,
   fileName: CONFIG_FILE,
