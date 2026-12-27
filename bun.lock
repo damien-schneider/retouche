@@ -43,7 +43,7 @@
     },
     "packages/retouche": {
       "name": "retouche-dev",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "bin": {
         "retouche": "dist/cli.js",
       },
