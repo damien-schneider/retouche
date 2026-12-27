@@ -16,7 +16,7 @@ The site runs at `http://localhost:4517`. In both local development and the stat
 
 The site also hosts the setup prompt: every dev or build run writes `apps/site/public/setup.md`, which installs `retouche-dev` from npm. In dev the origin is `http://localhost:4517`; a build takes it from `SITE_URL` and fails without it.
 
-For agents and crawlers, a build also writes `/robots.txt` (every crawler allowed, with Content Signals `search=yes, ai-input=yes, ai-train=yes`), `/sitemap.xml`, and the page as markdown at `/index.md`, converted from the prerendered `<main>` without its navigation, its buttons and anything `aria-hidden`. Every dev or build run also writes `/404.html`, which Vercel serves at any address with nothing behind it. On Vercel, `vercel.json` serves that markdown at `/` to requests whose `Accept` includes `text/markdown`, and points to it from the page with a `Link` header.
+For agents and crawlers, a build also writes `/robots.txt` (every crawler allowed, with Content Signals `search=yes, ai-input=yes, ai-train=yes`), `/sitemap.xml`, and each page as markdown at its `index.md`, converted from the prerendered `<main>` without its navigation, its buttons and anything `aria-hidden`. Every dev or build run also writes `/404.html`, which Vercel serves at any address with nothing behind it. On Vercel, `vercel.json` serves the home page's markdown at `/` to requests whose `Accept` includes `text/markdown`, and points to it from the page with a `Link` header.
 
 ## Commands
 
@@ -24,7 +24,7 @@ For agents and crawlers, a build also writes `/robots.txt` (every crawler allowe
 | --- | --- |
 | `bun run dev` | Build the package and run the site with the overlay, rebuilding the package on every change. A change to the overlay reloads the page; a change to the dev route's server code restarts the site's dev server |
 | `bun run build` | Build `packages/retouche/dist` |
-| `SITE_URL=<origin> bun run build:site` | Build the package, then prerender the site to `apps/site/dist/client` with `/setup.md`, `/robots.txt`, `/404.html`, `/sitemap.xml` and `/index.md` |
+| `SITE_URL=<origin> bun run build:site` | Build the package, then prerender the site to `apps/site/dist/client` with `/setup.md`, `/robots.txt`, `/404.html`, `/sitemap.xml` and an `index.md` for each page |
 | `bun run pack` | Build and pack `packages/retouche/retouche.tgz` |
 | `bun run check:package` | Install that tarball in an app outside the workspace with the oldest React and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `THIRD-PARTY-NOTICES.md` |
 | `bun run prompt` | Pack, then print the setup prompt installing that tarball |
@@ -70,4 +70,4 @@ Never commit an npm token or a repository `.npmrc`. CI runs `bun run check:packa
 | `packages/retouche/src/voice`, `src/host` and `src/source` | Pure code that both the client and the server import |
 | `packages/retouche/PROMPT.md` | The setup prompt handed to agents |
 | `packages/retouche/templates` | Starter config |
-| `apps/site` | TanStack Start site: the promotional page and, in dev, the overlay's test bed |
+| `apps/site` | TanStack Start site: the promotional page, the legal page at `/legal` and, in dev, the overlay's test bed |

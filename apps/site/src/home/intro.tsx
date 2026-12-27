@@ -1,6 +1,7 @@
 import { REPOSITORY } from "../credits";
 import { Heading } from "../ui/heading";
 import { Text } from "../ui/text";
+import { TextLink } from "../ui/text-link";
 import { CopyPrompt } from "./copy-prompt";
 
 const SETUP_PROMPT = `Set up Retouche in this React app by following ${import.meta.env.SITE_URL}/setup.md`;
@@ -41,14 +42,9 @@ export function Intro() {
         Requires React 19 with Vite, Next.js 16 on the App Router and Turbopack,
         or Bun. Retouche runs only in development. Its npm package is named
         retouche-dev, and you can read{" "}
-        <a
-          className="text-ink decoration-ink/30 hover:decoration-ink underline underline-offset-2 transition-colors duration-150"
-          href={`https://github.com/${REPOSITORY}`}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
+        <TextLink href={`https://github.com/${REPOSITORY}`}>
           its source on GitHub
-        </a>
+        </TextLink>
         .
       </Text>
     </section>

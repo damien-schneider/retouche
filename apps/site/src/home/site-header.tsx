@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { AUTHOR, REPOSITORY } from "../credits";
@@ -66,6 +67,9 @@ export function SiteCredits() {
       >
         by {AUTHOR.name}
       </a>
+      <Link className={CREDIT_LINK} to="/legal">
+        Legal
+      </Link>
     </footer>
   );
 }

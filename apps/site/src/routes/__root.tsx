@@ -15,8 +15,16 @@ const DESCRIPTION =
   "A React dev overlay that marks every call site overriding your design system's typography, and every nested corner that doesn't fit, right where it renders.";
 const SITE = import.meta.env.SITE_URL;
 
+function pagePath(matches: readonly { pathname: string }[]): string {
+  return matches.at(-1)?.pathname ?? "/";
+}
+
+function markdownPath(page: string): string {
+  return page.endsWith("/") ? `${page}index.md` : `${page}/index.md`;
+}
+
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ matches }) => ({
     links: [
       {
         crossOrigin: "anonymous",
@@ -27,8 +35,12 @@ export const Route = createRootRoute({
       { href: FONTS, rel: "stylesheet" },
       { href: styles, rel: "stylesheet" },
       { href: FAVICON, rel: "icon", type: "image/svg+xml" },
-      { href: "/index.md", rel: "alternate", type: "text/markdown" },
-      { href: `${SITE}/`, rel: "canonical" },
+      {
+        href: markdownPath(pagePath(matches)),
+        rel: "alternate",
+        type: "text/markdown",
+      },
+      { href: `${SITE}${pagePath(matches)}`, rel: "canonical" },
     ],
     meta: [
       { charSet: "utf-8" },
@@ -38,7 +50,7 @@ export const Route = createRootRoute({
       { content: TITLE, property: "og:title" },
       { content: DESCRIPTION, property: "og:description" },
       { content: "website", property: "og:type" },
-      { content: `${SITE}/`, property: "og:url" },
+      { content: `${SITE}${pagePath(matches)}`, property: "og:url" },
       { content: `${SITE}${ogImage}`, property: "og:image" },
       { content: "1200", property: "og:image:width" },
       { content: "630", property: "og:image:height" },
