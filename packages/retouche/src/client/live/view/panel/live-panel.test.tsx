@@ -1,21 +1,30 @@
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import {
+  SAVED_SESSIONS_NAME,
+  TRY_AGAIN_NAME,
+} from "../../../voice/view/history/session-history";
+import {
+  BACK_TO_SESSION_NAME,
+  SESSIONS_NAME,
+} from "../../../voice/view/spots/voice-head";
 import type { LiveListenerProblem } from "../../live";
 import {
   liveSummary,
   openPanel,
   RECORDED,
+  type ShownLive,
   showLive,
 } from "../testing/fake-live";
 import {
   AGENT_NAME,
   DISCONNECT_NAME,
   listenCommand,
+  WHERE_NAME,
 } from "./agent/agent-section";
 import { CODE_NAME, CONNECT_NAME } from "./agent/code-form";
 import { DOWNLOAD_NAME } from "./download-button";
-import { SAVED_NAME } from "./saved-recordings";
 
 beforeAll(() => {
   // jsdom lays nothing out, so it has nothing to scroll.
@@ -24,12 +33,24 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-function fold(panel: HTMLElement, name: string): HTMLElement {
-  const details = within(panel).getByText(name).closest("details");
-  if (details === null) {
-    throw new TypeError(`${name} is not a section that opens`);
-  }
-  return details;
+function whereButton(panel: HTMLElement): HTMLElement {
+  return within(panel).getByRole("button", {
+    name: new RegExp(`^${WHERE_NAME}`, "u"),
+  });
+}
+
+/** The tray that says who gets the session, opened from the composer. */
+async function openWhere(live: ShownLive): Promise<HTMLElement> {
+  const panel = openPanel(live);
+  fireEvent.click(whereButton(panel));
+  return await within(panel).findByRole("dialog", { name: WHERE_NAME });
+}
+
+/** The saved sessions, opened from the panel's head. */
+function openSessions(live: ShownLive): HTMLElement {
+  const panel = openPanel(live);
+  fireEvent.click(within(panel).getByRole("button", { name: SESSIONS_NAME }));
+  return panel;
 }
 
 function savedRow(panel: HTMLElement, label: string): HTMLElement {
@@ -41,39 +62,61 @@ function savedRow(panel: HTMLElement, label: string): HTMLElement {
 }
 
 describe("sending to a coding agent", () => {
-  it("gives the command for this very site, and connects with its code", () => {
+  it("gives the command for this very site, and connects with its code", async () => {
     const live = showLive();
-    const agent = fold(openPanel(live), AGENT_NAME);
+    const tray = await openWhere(live);
 
-    fireEvent.change(within(agent).getByLabelText(CODE_NAME), {
+    fireEvent.change(within(tray).getByLabelText(CODE_NAME), {
       target: { value: "  K7QM " },
     });
-    fireEvent.click(within(agent).getByRole("button", { name: CONNECT_NAME }));
+    fireEvent.click(within(tray).getByRole("button", { name: CONNECT_NAME }));
 
     expect(listenCommand()).toBe(
       "npx retouche-dev listen http://localhost:3000"
     );
-    expect(within(agent).getByText(listenCommand())).toBeTruthy();
+    expect(within(tray).getByText(listenCommand())).toBeTruthy();
     expect(live.actions.connect).toHaveBeenCalledExactlyOnceWith("K7QM");
   });
 
-  it("never asks the computer with a blank code", () => {
+  it("never asks the computer with a blank code", async () => {
     const live = showLive();
-    const agent = fold(openPanel(live), AGENT_NAME);
+    const tray = await openWhere(live);
 
-    fireEvent.change(within(agent).getByLabelText(CODE_NAME), {
+    fireEvent.change(within(tray).getByLabelText(CODE_NAME), {
       target: { value: "   " },
     });
-    fireEvent.click(within(agent).getByRole("button", { name: CONNECT_NAME }));
+    fireEvent.click(within(tray).getByRole("button", { name: CONNECT_NAME }));
 
     expect(live.actions.connect).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { isSentToSite: false, reported: {}, who: "This browser" },
+    { isSentToSite: true, reported: {}, who: "Site’s team" },
+    {
+      isSentToSite: true,
+      reported: { listener: { hasAgent: true, kind: "connected" } },
+      who: "Coding agent",
+    },
+    {
+      isSentToSite: false,
+      reported: { listener: { kind: "off", problem: "gone" } },
+      who: "Disconnected",
+    },
+  ] as const)(
+    "says who gets the session without opening anything: $who",
+    ({ isSentToSite, reported, who }) => {
+      const panel = openPanel(showLive(reported, { isSentToSite }));
+
+      expect(whereButton(panel).textContent).toContain(who);
+    }
+  );
 });
 
 describe("a connection that did not work or was lost", () => {
-  it("ties a wrong code to its field", () => {
+  it("ties a wrong code to its field", async () => {
     const live = showLive({ listener: { kind: "off", problem: "wrong-code" } });
-    const field = within(openPanel(live)).getByLabelText(CODE_NAME);
+    const field = within(await openWhere(live)).getByLabelText(CODE_NAME);
     const reason = live.overlay.querySelector(
       `[id="${field.getAttribute("aria-describedby")}"]`
     );
@@ -82,14 +125,14 @@ describe("a connection that did not work or was lost", () => {
     expect(reason?.textContent).toContain("didn’t match");
   });
 
-  it("offers the file, which works in every browser, when nothing answers", () => {
+  it("offers the file, which works in every browser, when nothing answers", async () => {
     const live = showLive({
       listener: { kind: "off", problem: "unreachable" },
       session: RECORDED,
     });
-    const agent = fold(openPanel(live), AGENT_NAME);
+    const tray = await openWhere(live);
 
-    const reasons = within(within(agent).getByRole("alert"))
+    const reasons = within(within(tray).getByRole("alert"))
       .getAllByRole("listitem")
       .map((reason) => reason.textContent);
     expect(reasons).toStrictEqual([
@@ -97,26 +140,34 @@ describe("a connection that did not work or was lost", () => {
       expect.stringContaining("Chrome"),
       expect.stringContaining("Safari"),
     ]);
-    expect(agent.textContent).toContain(`press ${DOWNLOAD_NAME} below`);
-    expect(
-      within(agent).getByText("npx retouche-dev open <file>")
-    ).toBeTruthy();
+    expect(within(tray).getByText("npx retouche-dev open <file>")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(
+        within(tray).getByRole("button", { name: DOWNLOAD_NAME })
+      );
+      await Promise.resolve();
+    });
+    expect(live.actions.download).toHaveBeenCalledExactlyOnceWith(RECORDED.id);
   });
 
   it.each<LiveListenerProblem>(["unreachable", "wrong-code", "gone"])(
-    "opens on its own when the connection has the problem %s",
-    (problem) => {
-      const live = showLive({ listener: { kind: "off", problem } });
+    "leaves the code to enter again after the problem %s",
+    async (problem) => {
+      const tray = await openWhere(
+        showLive({ listener: { kind: "off", problem } })
+      );
 
-      expect(fold(openPanel(live), AGENT_NAME)).toHaveProperty("open", true);
+      expect(within(tray).getByRole("alert")).toBeTruthy();
+      expect(within(tray).getByLabelText(CODE_NAME)).toBeTruthy();
     }
   );
 });
 
 describe("a connection that works", () => {
-  it("points to the prompt in the terminal only while no agent follows", () => {
+  it("points to the prompt in the terminal only while no agent follows", async () => {
     const live = showLive({ listener: { hasAgent: false, kind: "connected" } });
-    const agent = fold(openPanel(live), AGENT_NAME);
+    const tray = await openWhere(live);
+    const agent = within(tray).getByRole("region", { name: AGENT_NAME });
     const whileNoneFollows = agent.textContent;
 
     live.report({ listener: { hasAgent: true, kind: "connected" } });
@@ -133,22 +184,71 @@ describe("a connection that works", () => {
 
 const saved = [
   liveSummary("s2", { label: "Move the logo" }),
-  liveSummary("s3", { label: null }),
+  liveSummary("s3", { label: "" }),
 ];
 
-describe("deleting a saved recording", () => {
+describe("opening a saved session", () => {
+  it("shows it in place of the list", async () => {
+    const live = showLive({ sessions: saved });
+    const panel = openSessions(live);
+
+    await act(async () => {
+      fireEvent.click(within(panel).getByText("Move the logo"));
+      await Promise.resolve();
+    });
+
+    expect(live.actions.openSession).toHaveBeenCalledExactlyOnceWith("s2");
+    expect(
+      within(panel).queryByRole("list", { name: SAVED_SESSIONS_NAME })
+    ).toBeNull();
+  });
+
+  it("stays on the list and says so when the browser can't read it", async () => {
+    const live = showLive({ sessions: saved });
+    live.actions.openSession.mockResolvedValue("failed");
+    const panel = openSessions(live);
+
+    fireEvent.click(within(panel).getByText("Move the logo"));
+
+    const notice = await within(panel).findByText(/didn’t let Retouche open/);
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(savedRow(panel, "Move the logo")).toBeTruthy();
+  });
+
+  it("leaves the list on Escape before it leaves the panel", () => {
+    const live = showLive({ sessions: saved });
+    const panel = openSessions(live);
+
+    fireEvent.keyDown(
+      within(panel).getByRole("button", { name: BACK_TO_SESSION_NAME }),
+      { key: "Escape" }
+    );
+    const afterOne = panel.hasAttribute("inert");
+    fireEvent.keyDown(
+      within(panel).getByRole("button", { name: SESSIONS_NAME }),
+      {
+        key: "Escape",
+      }
+    );
+
+    expect(afterOne).toBeFalsy();
+    expect(panel.hasAttribute("inert")).toBeTruthy();
+  });
+});
+
+describe("deleting a saved session", () => {
   it("deletes one only on the second press, then keeps the focus on the list", async () => {
     const live = showLive({ sessions: saved });
-    const panel = openPanel(live);
+    const panel = openSessions(live);
     const row = savedRow(panel, "Move the logo");
 
     fireEvent.click(
-      within(row).getByRole("button", { name: "Delete recording" })
+      within(row).getByRole("button", { name: "Delete session" })
     );
     const asked = live.actions.remove.mock.calls.length;
     await act(async () => {
       fireEvent.click(
-        within(row).getByRole("button", { name: "Delete this recording" })
+        within(row).getByRole("button", { name: "Delete this session" })
       );
       await Promise.resolve();
     });
@@ -156,31 +256,31 @@ describe("deleting a saved recording", () => {
 
     expect(asked).toBe(0);
     expect(live.actions.remove).toHaveBeenCalledExactlyOnceWith("s2");
-    expect(live.focused()?.textContent).toContain(SAVED_NAME);
+    expect(live.focused()?.getAttribute("aria-label")).toBe(SESSIONS_NAME);
   });
 
-  it("keeps the recording in the list and says so when the delete fails", async () => {
+  it("keeps it in the list and says so when the delete fails", async () => {
     const live = showLive({ sessions: saved });
     live.actions.remove.mockRejectedValue(new Error("storage"));
-    const row = savedRow(openPanel(live), "Move the logo");
+    const row = savedRow(openSessions(live), "Move the logo");
 
     fireEvent.click(
-      within(row).getByRole("button", { name: "Delete recording" })
+      within(row).getByRole("button", { name: "Delete session" })
     );
     fireEvent.click(
-      within(row).getByRole("button", { name: "Delete this recording" })
+      within(row).getByRole("button", { name: "Delete this session" })
     );
 
     const reason = await within(row).findByRole("alert");
-    expect(reason.textContent).toContain("couldn’t delete this recording");
+    expect(reason.textContent).toContain("couldn’t delete this session");
   });
 });
 
-describe("the recordings saved in this browser", () => {
+describe("the sessions saved in this browser", () => {
   it("downloads the one asked for, and says so when it can’t", async () => {
     const live = showLive({ session: RECORDED, sessions: saved });
     live.actions.download.mockRejectedValue(new Error("storage"));
-    const row = savedRow(openPanel(live), "Nothing said");
+    const row = savedRow(openSessions(live), "Nothing said");
 
     fireEvent.click(within(row).getByRole("button", { name: DOWNLOAD_NAME }));
 
@@ -191,37 +291,39 @@ describe("the recordings saved in this browser", () => {
 
   it("tells an empty list from one still being read", () => {
     const live = showLive({ sessions: null });
-    const list = fold(openPanel(live), SAVED_NAME);
-    const reading = list.textContent;
+    const panel = openSessions(live);
+    const reading = panel.textContent;
 
     live.report({ sessions: [] });
 
-    expect(reading).toContain("Looking for saved recordings");
-    expect(reading).not.toContain("No saved recordings");
-    expect(list.textContent).toContain("No saved recordings yet");
+    expect(reading).toContain("Loading sessions");
+    expect(reading).not.toContain("No saved sessions");
+    expect(panel.textContent).toContain("No saved sessions yet");
+  });
+
+  it("says when the browser would not read them, and reads again when asked", () => {
+    const live = showLive({ sessions: "unreadable" });
+    const panel = openSessions(live);
+
+    expect(within(panel).getByRole("alert").textContent).toContain(
+      "couldn’t read your saved sessions"
+    );
+    fireEvent.click(
+      within(panel).getByRole("button", { name: TRY_AGAIN_NAME })
+    );
+
+    expect(live.actions.retry).toHaveBeenCalledOnce();
   });
 });
 
-describe("a recording not stored yet", () => {
-  it("offers no file, since there is none to make", () => {
+describe("a session not stored yet", () => {
+  it("offers no file, since there is none to make", async () => {
     const live = showLive({ session: { ...RECORDED, id: "" } });
 
     expect(
-      within(openPanel(live)).queryByRole("button", { name: DOWNLOAD_NAME })
+      within(await openWhere(live)).queryByRole("button", {
+        name: DOWNLOAD_NAME,
+      })
     ).toBeNull();
-  });
-});
-
-describe("saved recordings the browser would not read", () => {
-  it("says so instead of showing an empty list, and reads again when asked", () => {
-    const live = showLive({ sessions: "unreadable" });
-    const section = fold(openPanel(live), SAVED_NAME);
-
-    expect(section.textContent).toContain(
-      "didn’t let Retouche read the saved recordings"
-    );
-    fireEvent.click(within(section).getByRole("button", { name: "Try again" }));
-
-    expect(live.actions.retry).toHaveBeenCalledOnce();
   });
 });

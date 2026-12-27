@@ -21,6 +21,8 @@ function besideBar(side: "left" | "right"): string {
 }
 // How far the notch dips below the dock's top edge.
 const NOTCH_DEPTH = "36px";
+// What a phone's sheet leaves an open tray: the panel, less its head, the 48px row and the 14px under it.
+const BELOW_HEAD = "100cqh - var(--head-height) - 66px";
 // How far the blur behind the dock, and behind the head above it, ramps into the conversation.
 const BLUR_RAMP = "38px";
 
@@ -54,7 +56,7 @@ export const COMPOSER_STYLES = `
   .dt-panel:has(> .dt-body:not([data-ghost]) > .dt-voice-composer) > .dt-head { position: absolute; inset: 0 0 auto; }
   .dt-body:has(> .dt-voice-composer) { --pad-top: calc(var(--head-height) + 4px); mask: none; scroll-padding-top: var(--head-height); }
   .dt-body:has(> .dt-voice-composer)::before {
-    height: calc(var(--head-height) + ${BLUR_RAMP}); margin-bottom: calc(-1 * (var(--head-height) + ${BLUR_RAMP} + var(--gap)));
+    height: calc(var(--head-height) + ${BLUR_RAMP}); margin-bottom: calc(var(--pad-top) - var(--head-height) - ${BLUR_RAMP} - var(--gap));
     mask-image: linear-gradient(#000 var(--head-height), transparent);
   }
   .dt-body:has(> .dt-voice-composer)::after { display: none; }
@@ -71,6 +73,10 @@ export const COMPOSER_STYLES = `
     animation-range: exit-crossing 0% exit-crossing calc(100% + var(--head-height)) !important;
   }
   @keyframes dt-under-head { to { mask-size: 100% 0%; } }
+}
+/* A phone's open tray raises the orb onto the floating Copy. */
+@media (max-width: 720px) {
+  .dt-body:has([data-tray-open="true"]) .dt-voice-copy[data-variant="floating"] { visibility: hidden; }
 }
 .dt-voice-composer-controls > .dt-voice-reason { position: relative; z-index: 1; justify-content: center; text-align: center; }
 /* The dock: a bar with the orb set in a notch cut into its top edge. Closed, it hugs the controls; an open tray widens it and raises the edge, notch and orb together.
@@ -198,7 +204,7 @@ export const COMPOSER_STYLES = `
 .dt-voice-dock-reach { width: var(--anchor-width); }
 .dt-voice-dock-sheet {
   display: flex; flex-direction: column; width: var(--anchor-width); height: var(--popup-height, auto);
-  max-height: min(calc(50vh + ${NOTCH_DEPTH}), calc(380px + ${NOTCH_DEPTH}), var(--available-height));
+  max-height: min(50vh + ${NOTCH_DEPTH}, 380px + ${NOTCH_DEPTH}, var(--available-height), ${BELOW_HEAD});
   outline: none; anchor-name: --dock-tray; -webkit-mask: ${DOCK_MASK}; mask: ${DOCK_MASK};
   clip-path: inset(0); transition: clip-path 260ms var(--rt-ease-morph), height 260ms var(--rt-ease-morph);
 }

@@ -8,6 +8,7 @@ import { locate } from "./notes/element-context";
 import { NoteCard } from "./notes/note-card";
 import { NoteMarkers } from "./notes/note-markers";
 import { NotesTray } from "./notes/notes-tray";
+import { TrayDock } from "./notes/tray";
 import { PickLayer, type Picking } from "./pick-layer";
 import type { Picker } from "./use-picker";
 
@@ -99,15 +100,9 @@ export function PickerOverlay({
           />
         )}
       </div>
-      <div
-        className="dt-tray-dock"
-        data-bar-centered={dock.isCentered}
-        data-bar-edge={dock.edge}
-        data-panel={isPanelOpen ? dock.side : "none"}
-        data-pinned={dock.isPinned}
-      >
+      <TrayDock dock={dock} isPanelOpen={isPanelOpen}>
         <NotesTray picker={picker} />
-      </div>
+      </TrayDock>
     </>
   );
 }

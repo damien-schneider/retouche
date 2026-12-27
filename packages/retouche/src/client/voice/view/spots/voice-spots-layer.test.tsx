@@ -19,7 +19,7 @@ import {
   Text,
 } from "../../../testing/layer-page";
 import { SESSION_NAME } from "../../voice-toggle";
-import { LISTENING_GROUP_NAME } from "../settings/hearing-choice";
+import { LISTENING_GROUP_NAME } from "../settings/language-select";
 import { SESSIONS_NAME } from "./voice-head";
 
 afterEach(() => {

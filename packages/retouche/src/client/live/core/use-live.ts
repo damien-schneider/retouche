@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 
+import { UNNAMED } from "../../picker/element/element-naming";
 import {
   type StoredPreference,
   useStoredPreference,
@@ -14,14 +15,9 @@ import {
   type CaptureProblem,
   type Hearing,
   needsLanguage,
-  PHASE_TRAITS,
 } from "../../voice/voice";
 import type { Live, LiveActions, LiveOptions } from "../live";
-import {
-  LiveStudio,
-  type SavedRecording,
-  type StudioState,
-} from "./live-studio";
+import { LiveStudio, type StudioState } from "./live-studio";
 
 interface LivePreferences {
   language: string;
@@ -100,6 +96,8 @@ function studioActions(
     disconnect: studio.disconnect,
     download: studio.download,
     loadShot,
+    newSession: studio.newSession,
+    openSession: studio.open,
     pause,
     readCode: studio.readCode,
     remove: studio.remove,
@@ -114,26 +112,23 @@ function studioActions(
 }
 
 function recordingFields(
-  { capture, isSettling, session, sync }: VoiceState,
+  { capture, isSettling, recordStarts, session, shotUrls, sync }: VoiceState,
   { saved, ...receivers }: StudioState,
   blocker: CaptureProblem | null
 ): Omit<Live, "actions" | "feed" | "language"> {
   const { phase } = capture;
-  const underway = PHASE_TRAITS[phase].isUnderway ? session : null;
-  const marked = (each: SavedRecording) => ({
-    ...each,
-    isRecording: each.id === underway?.id,
-  });
   const syncProblem = sync === "saved" ? null : "save-failed";
   return {
     ...receivers,
     isBlocked: blocker !== null,
     isSettling,
+    naming: UNNAMED,
     phase,
     problem: syncProblem ?? blocker ?? capture.problem,
+    recordStarts,
     session,
-    sessions:
-      saved === null || saved === "unreadable" ? saved : saved.map(marked),
+    sessions: saved,
+    shotUrls,
   };
 }
 

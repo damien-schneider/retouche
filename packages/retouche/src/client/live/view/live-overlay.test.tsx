@@ -2,24 +2,29 @@ import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { voiceSession } from "../../voice/testing/voice-fixture";
-import { LANGUAGE_NAME } from "../../voice/view/settings/language-select";
 import {
-  BAR_NAME,
-  OPEN_ATTENTION_NAME,
-  OPEN_NAME,
   PAUSE_NAME,
-  RESUME_NAME,
-  STOP_NAME,
-} from "./live-dock";
-import {
-  CLOSE_NAME,
-  NEW_RECORDING_NAME,
-  PANEL_NAME,
   RECORD_MORE_NAME,
-  RECORD_NAME,
-} from "./panel/live-panel";
+  RESUME_NAME,
+  START_NAME,
+  STOP_NAME,
+} from "../../voice/view/composer/voice-composer";
+import { BACK_TO_START_NAME } from "../../voice/view/spots/voice-head";
+import { SESSION_NAME } from "../../voice/voice-toggle";
+import { OPEN_NAME } from "./live-overlay";
 import { RETRY_NAME } from "./panel/upload-status";
-import { openPanel, RECORDED, SAID, showLive } from "./testing/fake-live";
+import {
+  barOf,
+  openPanel,
+  panelOf,
+  PICK_NAME,
+  RECORDED,
+  SAID,
+  showLive,
+} from "./testing/fake-live";
+
+const CLOSE_NAME = "Close Retouche panel";
+const ATTENTION_NAME = `${SESSION_NAME}: needs attention`;
 
 beforeAll(() => {
   // jsdom lays nothing out, so it has nothing to scroll.
@@ -28,7 +33,11 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-describe("the button on the page", () => {
+function isShown(panel: HTMLElement): boolean {
+  return !panel.hasAttribute("inert");
+}
+
+describe("the bar on the page", () => {
   it("opens the panel without turning the microphone on", () => {
     const live = showLive();
 
@@ -36,8 +45,19 @@ describe("the button on the page", () => {
 
     expect(live.actions.start).not.toHaveBeenCalled();
     expect(
-      within(panel).getByRole("button", { name: RECORD_NAME })
+      within(panel).getByRole("button", { name: START_NAME })
     ).toBeTruthy();
+  });
+
+  it("opens the panel from its microphone too, still without listening", () => {
+    const live = showLive();
+
+    fireEvent.click(
+      within(barOf(live.overlay)).getByRole("button", { name: SESSION_NAME })
+    );
+
+    expect(isShown(panelOf(live.overlay))).toBeTruthy();
+    expect(live.actions.start).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -49,21 +69,29 @@ describe("the button on the page", () => {
     },
   ] as const)("asks for attention once $state", ({ reported }) => {
     const { overlay, report } = showLive();
-    const before = within(overlay).queryByRole("button", {
-      name: OPEN_ATTENTION_NAME,
-    });
+    const bar = within(barOf(overlay));
+    const before = bar.queryByRole("button", { name: ATTENTION_NAME });
 
     report(reported);
 
     expect(before).toBeNull();
-    expect(
-      within(overlay).getByRole("button", { name: OPEN_ATTENTION_NAME })
-    ).toBeTruthy();
+    expect(bar.getByRole("button", { name: ATTENTION_NAME })).toBeTruthy();
+  });
+
+  it("stops picking an element while a recording holds the page", () => {
+    const live = showLive({}, { hasNotes: true });
+    const bar = within(barOf(live.overlay));
+    const before = bar.queryByRole("button", { name: PICK_NAME });
+
+    live.report({ phase: "recording" });
+
+    expect(before).not.toBeNull();
+    expect(bar.queryByRole("button", { name: PICK_NAME })).toBeNull();
   });
 });
 
 describe("the focus", () => {
-  it("moves into the panel, and back to the button on Escape", () => {
+  it("moves into the panel, and back to the bar on Escape", () => {
     const live = showLive();
 
     const panel = openPanel(live);
@@ -73,20 +101,9 @@ describe("the focus", () => {
     });
 
     expect(panel.contains(inside)).toBeTruthy();
-    expect(within(live.overlay).queryByRole("dialog")).toBeNull();
+    expect(isShown(panel)).toBeFalsy();
     expect(live.focused()).toBe(
-      within(live.overlay).getByRole("button", { name: OPEN_NAME })
-    );
-  });
-
-  it("never lands on a control of the recorder, which a Space would press", () => {
-    const live = showLive();
-    openPanel(live);
-
-    live.report({ phase: "recording" });
-
-    expect(live.focused()).toBe(
-      within(live.overlay).getByRole("group", { name: BAR_NAME })
+      within(barOf(live.overlay)).getByRole("button", { name: OPEN_NAME })
     );
   });
 
@@ -104,15 +121,16 @@ describe("the focus", () => {
 
 describe("a recording under way", () => {
   it("shows the words as they are heard, with pause and stop at hand", () => {
-    const { actions, hear, overlay } = showLive({ phase: "recording" });
+    const live = showLive({ phase: "recording" });
+    const panel = openPanel(live);
 
     act(() => {
-      hear({ interim: "make it bigger" });
+      live.hear({ interim: "make it bigger" });
     });
-    fireEvent.click(within(overlay).getByRole("button", { name: PAUSE_NAME }));
+    fireEvent.click(within(panel).getByRole("button", { name: PAUSE_NAME }));
 
-    expect(within(overlay).getByText("make it bigger")).toBeTruthy();
-    expect(actions.pause).toHaveBeenCalledOnce();
+    expect(panel.textContent).toContain("make it bigger");
+    expect(live.actions.pause).toHaveBeenCalledOnce();
   });
 
   it("outlines what is pointed at only while it listens", () => {
@@ -132,31 +150,28 @@ describe("a recording under way", () => {
   });
 
   it("offers to resume after a pause, and says why it stopped", () => {
-    const { actions, overlay } = showLive({
-      phase: "paused",
-      problem: "interrupted",
-    });
+    const live = showLive({ phase: "paused", problem: "interrupted" });
+    const panel = openPanel(live);
 
-    fireEvent.click(within(overlay).getByRole("button", { name: RESUME_NAME }));
+    fireEvent.click(within(panel).getByRole("button", { name: RESUME_NAME }));
 
-    expect(within(overlay).getByRole("alert").textContent).toContain(
+    expect(within(panel).getByRole("alert").textContent).toContain(
       "reloaded while you were recording"
     );
-    expect(actions.resume).toHaveBeenCalledOnce();
+    expect(live.actions.resume).toHaveBeenCalledOnce();
   });
 
   it("opens the panel on what was said once stopped", () => {
     const live = showLive({ phase: "recording" });
 
     fireEvent.click(
-      within(live.overlay).getByRole("button", { name: STOP_NAME })
+      within(barOf(live.overlay)).getByRole("button", { name: STOP_NAME })
     );
     live.report({ phase: "idle", session: RECORDED });
 
-    const panel = within(live.overlay).getByRole("dialog", {
-      name: PANEL_NAME,
-    });
+    const panel = panelOf(live.overlay);
     expect(live.actions.stop).toHaveBeenCalledOnce();
+    expect(isShown(panel)).toBeTruthy();
     expect(within(panel).getByText(SAID)).toBeTruthy();
   });
 });
@@ -165,36 +180,40 @@ describe("the panel before a recording", () => {
   it("says before a first recording what is kept, and for how long", () => {
     const text = openPanel(showLive()).textContent;
 
-    expect(text).toMatch(/voice/);
-    expect(text).toMatch(/screenshots of the page/);
-    expect(text).toMatch(/typed in fields/);
-    expect(text).toMatch(/7 days unless you send it/);
+    expect(text).toMatch(/What you say/);
+    expect(text).not.toMatch(/write/);
+    expect(text).toMatch(/Screenshots, without what’s typed in fields/);
+    expect(text).toMatch(/Kept in this browser for 7 days/);
   });
 
-  it("never says a recording stays in the browser when the site gets it", () => {
-    const live = showLive({}, { isSentToSite: true });
+  it("says that writing is a way to ask where it is", () => {
+    const panel = openPanel(showLive({}, { hasNotes: true }));
 
-    const text = openPanel(live).textContent;
-
-    expect(text).toMatch(/goes to this site’s team as you talk/);
-    expect(text).not.toMatch(/unless you send it/);
+    expect(panel.textContent).toMatch(/What you say or write/);
   });
 
-  it("explains why Record can’t work where the browser has no recognition", () => {
+  it("never says a session stays in the browser when the site gets it", () => {
+    const text = openPanel(showLive({}, { isSentToSite: true })).textContent;
+
+    expect(text).toMatch(/Goes to this site’s team/);
+    expect(text).not.toMatch(/Kept in this browser/);
+  });
+
+  it("explains why recording can’t work where the browser has no recognition", () => {
     const panel = openPanel(
       showLive({ isBlocked: true, problem: "unsupported" })
     );
-    const record = within(panel).getByRole("button", { name: RECORD_NAME });
+    const start = within(panel).getByRole("button", { name: START_NAME });
     const reason = within(panel).getByRole("alert");
 
-    expect(record).toHaveProperty("disabled", true);
-    expect(record.getAttribute("aria-describedby")).toBe(reason.id);
+    expect(start).toHaveProperty("disabled", true);
+    expect(start.getAttribute("aria-describedby")).toBe(reason.id);
     expect(reason.textContent).toMatch(/Chrome, Edge or Safari/);
   });
 });
 
 describe("the panel after a recording", () => {
-  it("adds to a recording that has words, instead of starting over it", () => {
+  it("adds to a session that has words, instead of starting over it", () => {
     const live = showLive({ session: RECORDED });
 
     fireEvent.click(
@@ -205,15 +224,14 @@ describe("the panel after a recording", () => {
     expect(live.actions.start).not.toHaveBeenCalled();
   });
 
-  it("starts another recording beside the one that is open", () => {
+  it("goes back to an empty session, for another one", () => {
     const live = showLive({ session: RECORDED });
 
     fireEvent.click(
-      within(openPanel(live)).getByRole("button", { name: NEW_RECORDING_NAME })
+      within(openPanel(live)).getByRole("button", { name: BACK_TO_START_NAME })
     );
 
-    expect(live.actions.start).toHaveBeenCalledOnce();
-    expect(live.actions.resume).not.toHaveBeenCalled();
+    expect(live.actions.newSession).toHaveBeenCalledOnce();
   });
 
   it("says what to check when nothing was heard", () => {
@@ -222,20 +240,25 @@ describe("the panel after a recording", () => {
     );
 
     expect(panel.textContent).toContain("Nothing was heard");
+    expect(panel.textContent).toContain("language under Listening");
     expect(panel.textContent).not.toContain("Sent to");
     expect(
-      within(panel).getByRole("button", { name: RECORD_NAME })
+      within(panel).getByRole("button", { name: START_NAME })
     ).toBeTruthy();
   });
+});
 
+describe("the panel when nothing was heard", () => {
   it("offers no language to pick where the route hears any", () => {
     const panel = openPanel(
       showLive({ language: null, session: voiceSession() })
     );
 
-    expect(within(panel).queryByText(LANGUAGE_NAME)).toBeNull();
+    expect(
+      within(panel).queryByRole("button", { name: /^Listening/ })
+    ).toBeNull();
     expect(panel.textContent).toContain("Nothing was heard");
-    expect(panel.textContent).not.toContain("language below");
+    expect(panel.textContent).not.toContain("Listening");
   });
 
   it("keeps waiting for the last words before it says nothing was heard", () => {
@@ -248,18 +271,19 @@ describe("the panel after a recording", () => {
   });
 
   it("opens the screenshot of what was pointed at", async () => {
-    const panel = openPanel(showLive({ session: RECORDED }));
+    const live = showLive({ session: RECORDED });
+    const panel = openPanel(live);
 
     fireEvent.click(await within(panel).findByRole("button", { name: /Save/ }));
 
     expect(
-      within(panel).getByRole("dialog", { name: "Screenshot" })
+      within(live.overlay).getByRole("dialog", { name: "Screenshot" })
     ).toBeTruthy();
   });
 });
 
 describe("a recording sent to the site", () => {
-  it("offers a retry, and says the recording is safe, when it can’t be sent", () => {
+  it("offers a retry, and says it is safe, when it can’t be sent", () => {
     const live = showLive(
       { session: RECORDED, upload: "failed" },
       { isSentToSite: true }

@@ -1,41 +1,59 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import { InfoTip } from "../../../shell/info-tip";
-import { PHASE_TRAITS, type Voice } from "../../voice";
+import { PHASE_TRAITS, type Recorder } from "../../voice";
 import { StartPicture } from "./start-picture";
 
 export const KEEPS_NAME = "What the session keeps";
 
-export function showsStart({ phase, session }: Voice): boolean {
+export interface Keeps {
+  /** Behind the icon beside `place`. */
+  detail: string;
+  items: readonly string[];
+  /** Where it all goes. */
+  place: string;
+}
+
+export function showsStart({
+  phase,
+  session,
+}: Pick<Recorder, "phase" | "session">): boolean {
   const hasPassages = (session?.passages.length ?? 0) > 0;
   return !PHASE_TRAITS[phase].isUnderway && !hasPassages;
 }
 
-function SessionKeeps() {
+function SessionKeeps({ keeps: { detail, items, place } }: { keeps: Keeps }) {
   const tipId = useId();
   return (
     <div className="dt-voice-keeps">
       <ul aria-describedby={tipId} aria-label={KEEPS_NAME}>
-        <li>What you say</li>
-        <li>What you point at and click</li>
-        <li>Screenshots of what you point at</li>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
       </ul>
       <p className="dt-voice-kept">
-        Kept on this computer
+        {place}
         <InfoTip about="where the session is kept" id={tipId}>
-          Outside your project, until you delete it from Sessions.
+          {detail}
         </InfoTip>
       </p>
     </div>
   );
 }
 
-export function VoiceStart() {
+export function VoiceStart({
+  keeps,
+  note,
+}: {
+  keeps: Keeps;
+  note?: ReactNode;
+}) {
   return (
     <div className="dt-voice-start">
       <div className="dt-voice-empty">
         <StartPicture />
-        <SessionKeeps />
+        {note}
+        <SessionKeeps keeps={keeps} />
       </div>
     </div>
   );

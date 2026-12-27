@@ -8,7 +8,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
-import { CONVERSATION_NAME } from "../feedback/feedback-list";
+import { COPY_ALL_NAME } from "../feedback/copy/copy-button";
 import {
   fakeVoice,
   voiceFeedback,
@@ -16,10 +16,10 @@ import {
   voiceRun,
   voiceSession,
 } from "../testing/voice-fixture";
-import { VoiceView } from "../voice-view";
 import { WRITE_NAME } from "./analysis-line";
-import { COPY_ALL_NAME } from "./session-actions";
+import { CONVERSATION_NAME } from "./session-frame";
 import { BACK_TO_START_NAME } from "./spots/voice-head";
+import { VoiceView } from "./spots/voice-view";
 import { VoiceHarness } from "./testing/voice-harness";
 
 const CLAUDE: ListedAgent = {

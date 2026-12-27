@@ -10,10 +10,10 @@ import { AlertIcon, RetryIcon, UsageIcon } from "../../shell/icons";
 import { InfoTip } from "../../shell/info-tip";
 import { PHASE_TRAITS, type Voice } from "../voice";
 import { timeAgo, useNow } from "./history/time-ago";
+import { RETRY_NAME } from "./problem/problem-reason";
 import { RunActivityView } from "./run/run-activity";
 import { RunUsage, runTokens } from "./sent/run-usage";
 import { ModelTag } from "./settings/agent/model/model-tag";
-import { RETRY_NAME } from "./voice-problem";
 
 export const WRITE_NAME = "Write feedback";
 

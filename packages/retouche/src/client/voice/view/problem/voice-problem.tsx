@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
 
-import { ROUTE_FIXES } from "../../route/route-fixes";
-import { AlertIcon } from "../../shell/icons";
-import type { Voice, VoiceProblem } from "../voice";
+import { ROUTE_FIXES } from "../../../route/route-fixes";
+import type { Voice, VoiceProblem } from "../../voice";
 import { SHARED_HINTS } from "./problem-hints";
-
-export const RETRY_NAME = "Try again";
+import type { Reason } from "./problem-reason";
 
 export const PROBLEM_HINTS: Record<VoiceProblem, ReactNode> = {
   ...SHARED_HINTS,
@@ -27,27 +25,17 @@ export const PROBLEM_HINTS: Record<VoiceProblem, ReactNode> = {
     "This browser can’t recognize speech: pick another way to listen, or use Chrome, Edge or Safari.",
 };
 
-export function ProblemReason({ id, voice }: { id: string; voice: Voice }) {
-  const { actions, problem, routeError } = voice;
+export function voiceReason({
+  actions,
+  problem,
+  routeError,
+}: Voice): Reason | null {
   if (problem === null) {
     return null;
   }
-  const text = PROBLEM_HINTS[problem];
-  return (
-    <p className="dt-voice-reason" id={id} role="alert">
-      <AlertIcon />
-      <span>
-        {problem === "route-refused" ? (routeError ?? text) : text}
-        {problem === "save-failed" && (
-          <button
-            className="dt-voice-link"
-            onClick={actions.retrySync}
-            type="button"
-          >
-            {RETRY_NAME}
-          </button>
-        )}
-      </span>
-    </p>
-  );
+  const hint = PROBLEM_HINTS[problem];
+  return {
+    hint: problem === "route-refused" ? (routeError ?? hint) : hint,
+    onRetry: problem === "save-failed" ? actions.retrySync : null,
+  };
 }

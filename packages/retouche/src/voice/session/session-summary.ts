@@ -1,6 +1,6 @@
-import { recordedMs } from "../../../clock";
-import type { VoiceSession, VoiceSessionSummary } from "../../../protocol";
-import { pendingPassages } from "../../../voice/session-items";
+import { recordedMs } from "../../clock";
+import type { VoiceSession, VoiceSessionSummary } from "../../protocol";
+import { pendingPassages } from "../session-items";
 
 const LABEL_LENGTH = 160;
 

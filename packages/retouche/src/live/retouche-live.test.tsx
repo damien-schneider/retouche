@@ -1,15 +1,8 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { OPEN_NAME } from "../client/live/view/live-dock";
-import { WRITE_NAME } from "../client/live/view/panel/live-panel";
+import { OPEN_NAME } from "../client/live/view/live-overlay";
 import { RetoucheLive } from "./retouche-live";
 
 const LOAD_MS = 50;
@@ -51,19 +44,13 @@ describe("who live recording is for", () => {
     { app: <RetoucheLive notes when />, offers: true, setting: "with `notes`" },
   ])("offers written notes $setting: $offers", async ({ app, offers }) => {
     render(app);
-    const open = await waitFor(() => {
-      const button = overlay()?.querySelector(`[aria-label="${OPEN_NAME}"]`);
-      expect(button).not.toBeNull();
-      return button;
+    await waitFor(() => {
+      expect(
+        overlay()?.querySelector(`[aria-label="${OPEN_NAME}"]`)
+      ).not.toBeNull();
     });
-    if (open) {
-      fireEvent.click(open);
-    }
-
-    const names = [...(overlay()?.querySelectorAll("button") ?? [])].map(
-      ({ textContent }) => textContent
-    );
-    expect(names.includes(WRITE_NAME)).toBe(offers);
+    const pick = overlay()?.querySelector('[aria-label="Pick an element"]');
+    expect(pick !== null).toBe(offers);
   });
 });
 

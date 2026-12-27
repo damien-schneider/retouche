@@ -1,11 +1,14 @@
 import { elementTag } from "../../../panel/element-names";
-import { useComponentName } from "../../../picker/element/located-sites";
-import type { VoiceFeed } from "../../voice";
+import { useElementName } from "../../../picker/element/element-naming";
+import type { Recorder } from "../../voice";
 import { useLive } from "./live-values";
 
-export function PointedChip({ feed }: { feed: VoiceFeed }) {
+export function PointedChip({
+  feed,
+  naming,
+}: Pick<Recorder, "feed" | "naming">) {
   const pointed = useLive(feed, (live) => live.pointed);
-  const component = useComponentName(pointed);
+  const component = useElementName(naming, pointed);
   if (!pointed) {
     return (
       <span className="dt-voice-pointing" data-idle="true">

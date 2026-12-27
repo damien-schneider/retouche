@@ -1,7 +1,7 @@
 import { fireEvent, within } from "@testing-library/react";
 
 import { clickOn } from "../../../testing/layer-page";
-import { openPanel, showLive } from "./fake-live";
+import { openPanel, PICK_NAME, showLive } from "./fake-live";
 
 type FirstState = Parameters<typeof showLive>[0];
 
@@ -29,6 +29,7 @@ export function showNotes(
   const press = (name: string) => {
     fireEvent.click(within(overlay).getByRole("button", { name }));
   };
+  const picker = () => within(panel).queryByRole("button", { name: PICK_NAME });
   const layer = () => within(overlay).queryByRole("application");
   const field = () => within(overlay).queryByRole("textbox", { name: "Note" });
   return {
@@ -37,6 +38,10 @@ export function showNotes(
     field,
     layer,
     panel,
+    picker,
+    togglePicking: () => {
+      fireEvent.click(within(panel).getByRole("button", { name: PICK_NAME }));
+    },
     pick: (selector: string) => {
       const over = layer();
       if (over === null) {

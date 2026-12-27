@@ -1,10 +1,10 @@
 import type { EditorId } from "../../../../protocol";
 import type { VoiceSpot } from "../../../use-layer-navigation";
 import type { Voice } from "../../voice";
-import { VoiceView } from "../../voice-view";
-import { VoiceComposer } from "../composer/voice-composer";
-import { HistorySpot } from "../history/session-history";
+import { DevComposer } from "../composer/dev-composer";
+import { DevHistory } from "../history/dev-history";
 import { shownSpot } from "./voice-head";
+import { VoiceView } from "./voice-view";
 
 export function VoiceSpotView({
   editor,
@@ -21,7 +21,7 @@ export function VoiceSpotView({
   return (
     <>
       {shown === "history" ? (
-        <HistorySpot
+        <DevHistory
           onOpened={() => {
             onSpot("session");
           }}
@@ -30,7 +30,7 @@ export function VoiceSpotView({
       ) : (
         <VoiceView editor={editor} voice={voice} />
       )}
-      <VoiceComposer voice={voice} />
+      <DevComposer voice={voice} />
     </>
   );
 }

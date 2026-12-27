@@ -21,14 +21,11 @@ function fitField(field: HTMLTextAreaElement): void {
 }
 
 interface CardPlace {
-  /** Height at the bottom of the screen the card stays clear of. */
-  bottomRoom?: number | undefined;
   element: Element;
   layerRef: RefObject<HTMLElement | null>;
 }
 
 function useCardPlacement({
-  bottomRoom = 0,
   element,
   layerRef,
 }: CardPlace): RefObject<HTMLFormElement | null> {
@@ -41,10 +38,9 @@ function useCardPlacement({
     }
     const departs = presence(form);
     const place = () => {
-      const view = visibleViewport();
       const { anchor, left, maxHeight, maxWidth, side, top } = cardPlacement(
         element.getBoundingClientRect(),
-        { ...view, height: view.height - bottomRoom },
+        visibleViewport(),
         {
           settled: settledSize(form),
           shown: { height: form.offsetHeight, width: form.offsetWidth },
@@ -69,7 +65,7 @@ function useCardPlacement({
       stopViewport();
       departs?.();
     };
-  }, [bottomRoom, element, layerRef]);
+  }, [element, layerRef]);
   return formRef;
 }
 
@@ -116,7 +112,6 @@ function NoteField({ draft, onDraft, onKey, placeholder }: NoteFieldProps) {
 /** A field beside `element` on the page. `children` go in the sheet under it. */
 export function NoteForm({
   actions,
-  bottomRoom,
   children,
   element,
   layerRef,
@@ -130,7 +125,7 @@ export function NoteForm({
     onSubmit: () => void;
     subject: string;
   }) {
-  const formRef = useCardPlacement({ bottomRoom, element, layerRef });
+  const formRef = useCardPlacement({ element, layerRef });
   return (
     <form
       aria-label={`Note on ${subject}`}

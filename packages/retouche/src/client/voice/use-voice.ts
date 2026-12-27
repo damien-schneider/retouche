@@ -7,6 +7,7 @@ import {
   VOICE_MAX_IMAGES,
   type VoiceAgent,
 } from "../../protocol";
+import { COMPONENT_NAMING } from "../picker/element/located-sites";
 import type { DevRouteState, RefreshRoute } from "../route/use-dev-route";
 import {
   type StoredPreference,
@@ -363,6 +364,7 @@ export function useVoice(options: {
     downloads: listening.downloads,
     feed: controller.recorder.feed,
     ...routeFollow.fields,
+    naming: COMPONENT_NAMING,
     phase: state.capture.phase,
     preferences,
     ...problemFields(blocker, state),

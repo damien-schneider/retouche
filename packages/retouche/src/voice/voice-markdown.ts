@@ -18,7 +18,14 @@ const SESSION_DATE = new Intl.DateTimeFormat(undefined, {
 });
 
 const OPENING =
-  "Feedback the developer spoke while pointing at their running app. Make each change in the code. A quoted heading is the developer's own words; Element and Call site name what they pointed at, and each Screenshot file shows it.";
+  "Feedback the developer spoke while pointing at their running app. Make each change in the code. A quoted heading is the developer's own words; Element and Call site name what they pointed at";
+
+function openingOf(items: ReviewItem[]): string {
+  const hasShots = items.some(({ screenshot }) => screenshot !== null);
+  return hasShots
+    ? `${OPENING}, and each Screenshot file shows it.`
+    : `${OPENING}.`;
+}
 
 function itemHeading(item: ReviewItem): string {
   return item.kind === "feedback" ? item.title : `"${item.quote}"`;
@@ -178,7 +185,7 @@ export function sessionMarkdown(
 ): string {
   return [
     sessionHeading(session),
-    OPENING,
+    openingOf(items),
     ...items.map((item, index) => itemMarkdown(item, index + 1)),
   ].join("\n\n");
 }

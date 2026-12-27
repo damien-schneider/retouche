@@ -19,7 +19,6 @@ import {
   voiceSessionRequestSchema,
   voiceShotUploadSchema,
 } from "../../../../../protocol";
-import { sessionSummary } from "../../../../../server/voice/history/session-summary";
 import {
   type AgentSettings,
   agentSettingsQuerySchema,
@@ -29,6 +28,7 @@ import {
   followModeSchema,
   type VoiceFollow,
 } from "../../../../../voice/follow-cards";
+import { sessionSummary } from "../../../../../voice/session/session-summary";
 import {
   voiceKeyRequestSchema,
   voiceStreamRequestSchema,

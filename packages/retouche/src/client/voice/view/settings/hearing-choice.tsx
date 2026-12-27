@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ListedTranscriber } from "../../../../protocol";
 import type { SpeechHearing, Voice } from "../../voice";
 import { ArmedButton, SelectField, type SelectOption } from "./choice";
-import { LanguageSelect } from "./language-select";
+import { BROWSER_NAME, LanguageSelect } from "./language-select";
 import {
   localModelsAbout,
   localOption,
@@ -18,9 +18,7 @@ import {
   TranscriberKey,
 } from "./transcriber-key";
 
-export const LISTENING_GROUP_NAME = "Listening";
 export const SPEECH_TO_TEXT_NAME = "Speech to text";
-export const BROWSER_NAME = "Browser";
 export const DEVICE_NAME = "On this device";
 
 const SPEECH_NAMES: Record<SpeechHearing, string> = {

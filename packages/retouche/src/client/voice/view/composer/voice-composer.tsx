@@ -6,21 +6,21 @@ import { OrbMicIcon, PauseIcon, ResumeIcon } from "../../../shell/icons";
 import { primeWave } from "../../page/wave/wave-page";
 import {
   PHASE_TRAITS,
+  type Recorder,
   type RecorderPhase,
-  type Voice,
   type VoiceFeed,
 } from "../../voice";
 import { Timer } from "../live/live-values";
+import { ProblemReason, type Reason } from "../problem/problem-reason";
 import { closesOnEscape } from "../tray-dismiss";
-import { ProblemReason } from "../voice-problem";
 import { DOCK_OPEN_PROPERTY } from "./composer-styles";
 import { EdgeGlow } from "./glow/edge-glow";
 import { OrbBall } from "./orb/orb-ball";
 import {
   ComposerTrays,
-  isOffered,
   TrayButton,
   type Trays,
+  type TrayViews,
   useRemedyTray,
   useTrays,
 } from "./pickers/composer-tray";
@@ -58,7 +58,7 @@ const COMPOSER_LOOKS: Record<RecorderPhase, ComposerLook> = {
   starting: { isGlowing: true, side: "waiting" },
 };
 
-function faceOf(voice: Voice): RecordFace {
+function faceOf(voice: Recorder): RecordFace {
   const { actions, isBlocked, phase, session } = voice;
   if (PHASE_TRAITS[phase].isUnderway) {
     return { action: actions.stop, isBlocked: false, name: STOP_NAME };
@@ -77,7 +77,7 @@ function SideButtonView({
 }: {
   isNamed: boolean;
   side: SideButton;
-  voice: Voice;
+  voice: Recorder;
 }) {
   const { actions } = voice;
   const isResume = side === "resume";
@@ -129,21 +129,22 @@ function OrbButton({ face, feed, isLive, reasonId }: OrbOptions) {
 }
 
 interface ComposerRowProps {
-  reasonId: string;
+  reasonId: string | undefined;
   setTrayHost: (host: HTMLElement | null) => void;
   trays: Trays;
-  voice: Voice;
+  views: TrayViews;
+  voice: Recorder;
 }
 
 function ComposerRow({
   reasonId,
   setTrayHost,
   trays,
+  views: { agent, listening },
   voice,
 }: ComposerRowProps) {
-  const { feed, phase, problem } = voice;
+  const { feed, phase } = voice;
   const { side } = COMPOSER_LOOKS[phase];
-  const isListening = isOffered("listening", voice);
   return (
     <div className="dt-voice-composer-row">
       <span className="dt-voice-tray-host" ref={setTrayHost} />
@@ -153,21 +154,25 @@ function ComposerRow({
       <div className="dt-voice-composer-bar">
         <span className="dt-voice-composer-start">
           {side !== null && (
-            <SideButtonView isNamed={!isListening} side={side} voice={voice} />
+            <SideButtonView
+              isNamed={!listening.isOffered}
+              side={side}
+              voice={voice}
+            />
           )}
-          {isListening && (
-            <TrayButton id="listening" trays={trays} voice={voice} />
+          {listening.isOffered && (
+            <TrayButton id="listening" trays={trays} view={listening} />
           )}
         </span>
         <OrbButton
           face={faceOf(voice)}
           feed={feed}
           isLive={PHASE_TRAITS[phase].isUnderway}
-          reasonId={problem === null ? undefined : reasonId}
+          reasonId={reasonId}
         />
         <span className="dt-voice-composer-end">
-          {isOffered("writer", voice) && (
-            <TrayButton id="writer" trays={trays} voice={voice} />
+          {agent.isOffered && (
+            <TrayButton id="agent" trays={trays} view={agent} />
           )}
         </span>
       </div>
@@ -175,12 +180,20 @@ function ComposerRow({
   );
 }
 
-export function VoiceComposer({ voice }: { voice: Voice }) {
+export function VoiceComposer({
+  reason,
+  views,
+  voice,
+}: {
+  reason: Reason | null;
+  views: TrayViews;
+  voice: Recorder;
+}) {
   const reasonId = useId();
   const { feed, phase } = voice;
-  const trays = useTrays(voice);
+  const trays = useTrays(views);
   const [trayHost, setTrayHost] = useState<HTMLElement | null>(null);
-  useRemedyTray(trays, voice);
+  useRemedyTray(trays, views, voice);
   return (
     <div
       aria-label="Recorder"
@@ -191,14 +204,15 @@ export function VoiceComposer({ voice }: { voice: Voice }) {
     >
       {createPortal(<style>{DOCK_OPEN_PROPERTY}</style>, document.head)}
       <EdgeGlow feed={feed} isOn={COMPOSER_LOOKS[phase].isGlowing} />
-      <ComposerTrays host={trayHost} trays={trays} voice={voice}>
+      <ComposerTrays host={trayHost} trays={trays} views={views}>
         <ComposerRow
-          reasonId={reasonId}
+          reasonId={reason === null ? undefined : reasonId}
           setTrayHost={setTrayHost}
           trays={trays}
+          views={views}
           voice={voice}
         />
-        <ProblemReason id={reasonId} voice={voice} />
+        {reason !== null && <ProblemReason id={reasonId} {...reason} />}
       </ComposerTrays>
     </div>
   );

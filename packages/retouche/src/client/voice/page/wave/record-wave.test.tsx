@@ -2,7 +2,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeVoice } from "../../testing/voice-fixture";
-import { STOP_NAME, VoiceComposer } from "../../view/composer/voice-composer";
+import { DevComposer } from "../../view/composer/dev-composer";
+import { STOP_NAME } from "../../view/composer/voice-composer";
 import { VoiceToggle } from "../../voice-toggle";
 import { cornerOf, originOf } from "./record-wave";
 
@@ -22,7 +23,7 @@ describe("where the recording wave is born", () => {
           place="bar"
           voice={voice}
         />
-        <VoiceComposer voice={voice} />
+        <DevComposer voice={voice} />
         <canvas />
       </div>
     );

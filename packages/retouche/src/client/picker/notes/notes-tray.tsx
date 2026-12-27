@@ -7,21 +7,8 @@ import { CheckIcon, CopyIcon, TrashIcon } from "../../shell/icons";
 import { useUndoWindow } from "../../shell/undo/use-undo-window";
 import { isApplePlatform } from "../aim/keyboard";
 import type { Picker } from "../use-picker";
+import { AimHint, NoteCount } from "./tray";
 import type { Notes } from "./use-notes";
-
-function AimHint() {
-  return (
-    <span className="dt-tray-hint">
-      <span className="dt-tray-touch">Tap an element to add a note</span>
-      <span className="dt-tray-keys">
-        <kbd>Tab</kbd>
-        <kbd>↑↓</kbd> aim <kbd>↵</kbd> note{" "}
-        <kbd>{isApplePlatform() ? "⌘C" : "Ctrl C"}</kbd> copy <kbd>Esc</kbd>{" "}
-        done
-      </span>
-    </span>
-  );
-}
 
 function TrayStatus({ picker }: { picker: Picker }) {
   const { feedback, notes } = picker;
@@ -46,16 +33,13 @@ function TrayStatus({ picker }: { picker: Picker }) {
     );
   }
   if (count > 0) {
-    return (
-      <span className="dt-tray-count">
-        <span className="dt-tray-num" key={count}>
-          {count}
-        </span>
-        {count === 1 ? "note" : "notes"}
-      </span>
-    );
+    return <NoteCount count={count} />;
   }
-  return <AimHint />;
+  return (
+    <AimHint>
+      <kbd>{isApplePlatform() ? "⌘C" : "Ctrl C"}</kbd> copy{" "}
+    </AimHint>
+  );
 }
 
 function UndoButton({ notes }: { notes: Notes }) {

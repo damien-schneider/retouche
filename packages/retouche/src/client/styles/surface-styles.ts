@@ -115,7 +115,7 @@ ${HOVER_CAPABLE} {
 
 .dt-panel {
   --origin-x: right; --origin-y: bottom;
-  position: absolute; display: flex; flex-direction: column;
+  container-type: size; position: absolute; display: flex; flex-direction: column;
   width: ${floatingWidth("100vw")}; height: max(100%, calc(100vh - ${FLOATING_INSET}px));
   width: ${floatingWidth("100cqw")}; height: max(100%, calc(100cqh - ${FLOATING_INSET}px));
   opacity: 0; scale: .97; transform-origin: var(--origin-x) var(--origin-y); visibility: hidden;

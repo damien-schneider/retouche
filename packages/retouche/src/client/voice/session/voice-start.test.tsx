@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
-import { ProblemReason } from "../view/voice-problem";
+import { voiceReason } from "../view/problem/voice-problem";
 import {
   holdMicrophone,
   offerOnDevice,
@@ -55,7 +55,7 @@ describe("before recording", () => {
     await press(() => {
       voice().actions.start();
     });
-    render(<ProblemReason id="reason" voice={voice()} />);
+    render(<p>{voiceReason(voice())?.hint}</p>);
 
     expect(voice()).toMatchObject({ phase: "idle", problem: "route-refused" });
     expect(screen.getByText(reason)).toBeTruthy();

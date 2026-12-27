@@ -4,6 +4,7 @@ import type { EditorId } from "../../../../protocol";
 import { OverlayRoot } from "../../../shell/portal/overlay-root";
 import type { VoiceSpot } from "../../../use-layer-navigation";
 import type { Voice } from "../../voice";
+import { NextRunTool } from "../sent/next-run";
 import { voiceCrumb } from "../spots/voice-head";
 import { VoiceSpotView } from "../spots/voice-spot-view";
 
@@ -21,6 +22,7 @@ export function VoiceHarness({
     },
     onSpot: setSpot,
     spot,
+    tool: <NextRunTool voice={voice} />,
     voice,
   });
   return (

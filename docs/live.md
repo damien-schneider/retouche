@@ -1,8 +1,10 @@
 # Recording on your deployed site
 
-You spot something on the production site and want it changed. Press the record button, point at it and say what you want. Your coding agent gets your words, a screenshot and the source line of what you pointed at.
+You spot something on the production site and want it changed. Open Retouche, press Start recording, point at it and say what you want. Your coding agent gets your words, a screenshot and the source line of what you pointed at.
 
 The change itself is made in your repository, so the production page stays as it is until you deploy.
+
+The bar and the panel are the ones of the [development overlay](overlay.md#the-bar), without [what stays in development](#what-stays-in-development).
 
 ## Set it up
 
@@ -47,7 +49,7 @@ withRetoucheStamps(nextConfig, { components: ["@acme/ui", "next/link"] });
 
 Only name packages whose components pass the props they don't know to the element they draw. A component that drops them stays without a stamp. One that hands them to something else than a page element, such as `@react-three/fiber`, can break.
 
-### 2. Show the button to your team
+### 2. Show the bar to your team
 
 ```tsx
 import { RetoucheLive } from "retouche-dev/live";
@@ -55,7 +57,9 @@ import { RetoucheLive } from "retouche-dev/live";
 <RetoucheLive when={user.isStaff} />;
 ```
 
-Nothing loads for anyone else. Install `retouche-dev` as a regular dependency, since production now imports it. In an app that also renders `<Retouche>`, keep `when` false in development: both put their button in the same corner.
+Nothing loads for anyone else. Install `retouche-dev` as a regular dependency, since production now imports it. In an app that also renders `<Retouche>`, keep `when` false in development: both put their bar in the same place.
+
+The bar starts in the middle of the top edge. Whoever uses it can drag it to a corner, or to the middle of the top or bottom edge, and their browser remembers it.
 
 That is enough to record, download the file and send to your own computer. Step 3 is for a team.
 
@@ -63,7 +67,7 @@ Add `notes` to let people type as well: `<RetoucheLive notes when={user.isStaff}
 
 ### 3. Collect what others record
 
-Add a route in your app, then give its path to the button: `<RetoucheLive sendTo="/api/retouche-live" when={user.isStaff} />`.
+Add a route in your app, then give its path to the bar: `<RetoucheLive sendTo="/api/retouche-live" when={user.isStaff} />`.
 
 ```ts
 // app/api/retouche-live/[...path]/route.ts
@@ -82,8 +86,8 @@ export const { GET, POST } = createLiveRoute({
 
 | Option | Purpose |
 | --- | --- |
-| `access` | Who may record. Return a stable id, or `null` to refuse. This check protects the route: `when` only hides the button |
-| `readToken` | What `retouche listen --route` reads with, 32 characters or more. Make one with `openssl rand -hex 32`. Without it, nobody can read |
+| `access` | Who may record. Return a stable id, or `null` to refuse. This check protects the route: `when` only hides the bar |
+| `readToken` | What `npx retouche-dev listen --route` reads with, 32 characters or more. Make one with `openssl rand -hex 32`. Without it, nobody can read |
 | `store` | Where recordings go. `folderStore(path)` needs a disk that stays between requests, which serverless hosts such as Vercel don't have. There, pass `put`, `get`, `list` and `delete` over your own storage, and give it a secret of its own: everyone who reads recordings has the read token |
 | `transcriber` | Optional. Lets people record in browsers without speech recognition, such as Dia, Brave or Firefox. See below |
 | `code` | Optional. Shows the source of the element someone writes a note about. See [Show the code](#show-the-code) |
@@ -92,7 +96,7 @@ Recordings are hidden after 7 days and deleted as new ones arrive. If your stora
 
 #### Browsers without speech recognition
 
-Chrome, Edge and Safari turn speech into text on their own. In any other browser, the button records only if your route does it, with a speech-to-text key of yours.
+Chrome, Edge and Safari turn speech into text on their own. In any other browser, Retouche records only if your route does it, with a speech-to-text key of yours.
 
 Set `provider` to `"groq"`, `"mistral"` or `"openai"`, and `apiKey` to your key. The key stays on your server: the page sends each sentence to your route, and your route sends it to the provider. Everyone `access` lets in spends this key, so set a spend limit with the provider.
 
@@ -100,19 +104,19 @@ Without `transcriber`, or while `apiKey` is empty, those browsers are told to op
 
 ## Written notes
 
-With `notes`, the panel gets a second button, Write a note. Press it, click an element, type what should change and press Enter. It is off by default.
+With `notes`, the bar and the panel get the picker of the [development overlay](overlay.md#picker-and-notes). Press it, click an element, type what should change and press Enter. It is off by default.
 
-- A note goes at once, to the same places as a recording: your route, the browser, the file, and `retouche listen`. To correct one, write another on the same element.
+- A note goes at once, to the same places as a recording: your route, the browser, the file, and `npx retouche-dev listen`. To correct one, write another on the same element.
 - It needs no microphone, so it works in every browser.
 - Styles, under the note, shows the element's typography and whether its corner fits the corner around it, measured on the page.
 - Your team can also read [the element's code](#show-the-code) there, once you turn that on. Styles takes its place while open.
-- Escape discards the note, and a second one leaves. Done leaves too, and keeps what you typed.
+- Escape discards the note, and a second one leaves the picker. While the picker is on, a tray says how many notes you wrote, and that they were sent when they go to your route.
 
 ### Show the code
 
 The note card can show the source of the element, its component, its file and its line. A deployed site has no source, so the build writes it to a file that only your route reads. It works the same with any bundler and any server.
 
-Run `retouche code` in your app's folder, as part of the production build:
+Run `retouche code` in your app's folder, as part of the production build. A script in `package.json` finds the command `retouche-dev` installed:
 
 ```json
 "build": "retouche code .retouche/code.json && next build"
@@ -150,11 +154,13 @@ What needs a development build stays in the [development overlay](overlay.md):
 
 Run these in your app's folder, in a clone that has the deployed commit.
 
+> **Type `npx retouche-dev`, never `npx retouche` or `bunx retouche`.** The npm package named `retouche` belongs to someone else. Where `retouche-dev` isn't installed, those download it and hand it your files and your read token.
+
 | You | Do |
 | --- | --- |
-| Recorded in any browser | Press Download file, then run `retouche open <file>` |
-| Record in Chrome on the computer you code on | Run `retouche listen https://app.example.com`, then type the code it prints under Send to my coding agent |
-| Want what your team recorded | Run `retouche listen https://app.example.com --route /api/retouche-live`, with the read token in `RETOUCHE_LIVE_TOKEN` |
+| Recorded in any browser | Press Download file, under Where it goes or beside a saved session in Sessions, then run `npx retouche-dev open <file>` |
+| Record in Chrome on the computer you code on | Run `npx retouche-dev listen https://app.example.com`, then open Where it goes, at the foot of the panel, and type the code it prints |
+| Want what your team recorded | Run `npx retouche-dev listen https://app.example.com --route /api/retouche-live`, with the read token in `RETOUCHE_LIVE_TOKEN` |
 
 Each command prints the prompt to paste to your agent, which then takes requests as it does in a [voice session](voice.md#your-own-agent).
 
@@ -176,7 +182,7 @@ Other text on the page is kept, customer data included. Put `data-retouche-mask`
 <td data-retouche-mask>{customer.email}</td>
 ```
 
-Recordings stay in the browser for 7 days. Clearing the site's data deletes them sooner, so download what you want to keep.
+Recordings stay in the browser for 7 days, under Sessions, where each one can be opened again, added to, downloaded or deleted. Clearing the site's data deletes them sooner, so download what you want to keep.
 
 ## Security headers
 

@@ -1,6 +1,8 @@
 import { type ChoiceOption, SelectField } from "./choice";
 
 export const LANGUAGE_NAME = "Language";
+export const LISTENING_GROUP_NAME = "Listening";
+export const BROWSER_NAME = "Browser";
 
 const LANGUAGES = [
   "en-US",

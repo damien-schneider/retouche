@@ -87,14 +87,14 @@ ${CONVERSATION_ORDER}
 .dt-voice-attachments > li:last-child { rotate: none; }
 /* The overlap and the tilt together stay inside a chip's padding, so no chip covers the text of the one under it. */
 .dt-voice-attachments > li + li { margin-top: -2px; }
-${stackFanned(".dt-voice-attachments:has(a:focus-visible)")}
+${stackFanned(".dt-voice-attachments:has(:focus-visible)")}
 @media (prefers-reduced-motion: reduce) {
   .dt-voice-attachments > li { transition: none; }
 }
 .dt-voice-attachment {
   --fade: 16px;
   position: relative; display: flex; align-items: center; gap: 8px; min-width: 168px; max-width: 264px;
-  padding: 6px var(--fade) 6px 6px; border-radius: 14px; background: var(--rt-card); box-shadow: var(--rt-card-ring); color: inherit; text-decoration: none;
+  padding: 6px var(--fade) 6px 6px; border-radius: 14px; background: var(--rt-card); box-shadow: var(--rt-card-ring); color: inherit; text-align: start; text-decoration: none;
 }
 .dt-voice-thumb { position: relative; flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 8px; background: var(--rt-bg-hover); }
 .dt-voice-thumb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--rt-border); }
@@ -111,10 +111,10 @@ ${stackFanned(".dt-voice-attachments:has(a:focus-visible)")}
 ${HOVER_CAPABLE} {
   .dt-voice-card-tools { opacity: 0; transition: opacity 120ms var(--rt-ease); }
   .dt-voice-card:is(:hover, :focus-within) .dt-voice-card-tools { opacity: 1; }
-  ${stackFanned(".dt-voice-attachments:has(a):hover")}
-  /* The chip under the pointer lights up and its line brightens: a click opens the call site. */
-  a.dt-voice-attachment:hover { background: linear-gradient(var(--rt-bg-hover), var(--rt-bg-hover)) var(--rt-card); }
-  a.dt-voice-attachment:hover .dt-voice-attachment-name span { color: var(--rt-text-muted); }
+  ${stackFanned(".dt-voice-attachments:has(a, button):hover")}
+  /* The chip under the pointer lights up and its line brightens: a click opens the call site or the screenshot. */
+  :is(a, button).dt-voice-attachment:hover { background: linear-gradient(var(--rt-bg-hover), var(--rt-bg-hover)) var(--rt-card); }
+  :is(a, button).dt-voice-attachment:hover .dt-voice-attachment-name span { color: var(--rt-text-muted); }
   .dt-voice-copy:is([data-variant="primary"], [data-variant="floating"]):hover { background: linear-gradient(var(--rt-bg-hover), var(--rt-bg-hover)), var(--rt-tab); }
 }
 .dt-voice-copy[data-variant="floating"]:active { background: linear-gradient(var(--rt-bg-pressed), var(--rt-bg-pressed)), var(--rt-tab); }

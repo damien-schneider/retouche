@@ -1,19 +1,21 @@
-import { recordedMs } from "../../../clock";
 import type { LiveCode } from "../../../live/live-protocol";
-import type { VoiceSession } from "../../../protocol";
+import type { VoiceSession, VoiceSessionSummary } from "../../../protocol";
+import { sessionSummary } from "../../../voice/session/session-summary";
 import type {
   SourceContext,
   SpeechSource,
 } from "../../voice/record/speech/speech-source";
 import { throughOutage } from "../../voice/record/speech/transcriber/through-outage";
 import { TranscriberSource } from "../../voice/record/speech/transcriber/transcriber-source";
+import type { SessionLoad } from "../../voice/session/sync/session-sync";
 import {
   readStoredSession,
   sessionSlot,
+  storeSession,
 } from "../../voice/session/sync/voice-storage";
 import { VoiceController } from "../../voice/session/voice-controller";
 import type { VoiceSettings } from "../../voice/session/voice-host";
-import type { LiveListener, LiveSummary, LiveUpload } from "../live";
+import type { LiveListener, LiveUpload } from "../live";
 import { ListenerLink } from "../send/listener-link";
 import { LiveSender, type RecordingSource } from "../send/live-sender";
 import { markedSource } from "../send/marked-source";
@@ -27,11 +29,9 @@ import { LiveStorage } from "../storage/live-storage";
 import { liveFile, liveFileName, saveFile } from "./live-file";
 import { LIVE_PAGE, stampsOf } from "./page/live-page";
 
-export type SavedRecording = Omit<LiveSummary, "isRecording">;
-
 export interface StudioState {
   listener: LiveListener;
-  saved: readonly SavedRecording[] | "unreadable" | null;
+  saved: readonly VoiceSessionSummary[] | "unreadable" | null;
   upload: LiveUpload | null;
 }
 
@@ -39,18 +39,6 @@ const LIVE_SLOT = sessionSlot("retouche-live");
 
 // The element's own code, and the nearest around it.
 const SHOWN_PLACES = 2;
-
-function savedRecording(session: VoiceSession): SavedRecording {
-  const [first] = session.passages;
-  return {
-    id: session.id,
-    label: first?.text ?? null,
-    page: first?.page ?? null,
-    passages: session.passages.length,
-    recordedMs: recordedMs(session),
-    startedAt: session.startedAt,
-  };
-}
 
 /** The recordings of this browser: the open one, those saved before, and who receives them. */
 export class LiveStudio {
@@ -72,7 +60,7 @@ export class LiveStudio {
     this.#storage = new LiveStorage({
       openId: () => readStoredSession(LIVE_SLOT)?.id ?? null,
       onRemoved: (id) => {
-        this.#setSaved((saved) => saved.filter((each) => each.id !== id));
+        this.#forget(id);
       },
       onWritten: (session) => {
         this.#written(session);
@@ -173,6 +161,33 @@ export class LiveStudio {
     this.#link.disconnect();
   };
 
+  readonly newSession = (): void => {
+    void this.controller.drop();
+  };
+
+  /** Shows a saved session in place of the open one, which stays as it is when the other can't be read. */
+  readonly open = async (id: string): Promise<SessionLoad> => {
+    const found = await this.#find(id);
+    if (found !== "found") {
+      return found;
+    }
+    await this.controller.drop();
+    const opened = {
+      beatAt: Date.now(),
+      elapsedMs: 0,
+      id,
+      isHandedOver: false,
+      isRecording: false,
+      unsent: null,
+    };
+    const shown = await this.controller.show(opened);
+    if (shown === "found") {
+      storeSession(opened, LIVE_SLOT);
+      this.#sendOpen();
+    }
+    return shown;
+  };
+
   readonly retry = (): void => {
     this.controller.actions.retrySync();
     this.#sender?.retry();
@@ -183,7 +198,7 @@ export class LiveStudio {
   readonly download = async (id: string): Promise<void> => {
     const session = await this.#sent.read(id);
     if (session === null) {
-      throw new Error("This recording is no longer in the browser.");
+      throw new Error("This session is no longer in the browser.");
     }
     saveFile(
       await liveFile(session, this.#sent),
@@ -197,6 +212,23 @@ export class LiveStudio {
     }
     await this.#storage.remove(id);
   };
+
+  async #find(id: string): Promise<SessionLoad> {
+    try {
+      if ((await this.#storage.read(id)) !== null) {
+        return "found";
+      }
+    } catch {
+      return "failed";
+    }
+    this.#forget(id);
+    return "missing";
+  }
+
+  // Another tab may have deleted it, or its days are over.
+  #forget(id: string): void {
+    this.#setSaved((saved) => saved.filter((each) => each.id !== id));
+  }
 
   // Keeps its own hold of the route: the last clip is still sent once the recorder is gone.
   #transcribed(context: SourceContext): SpeechSource {
@@ -236,7 +268,7 @@ export class LiveStudio {
     this.#set({ saved: null });
     try {
       const sessions = await this.#storage.list();
-      this.#set({ saved: sessions.map(savedRecording) });
+      this.#set({ saved: sessions.map(sessionSummary) });
     } catch {
       this.#set({ saved: "unreadable" });
     }
@@ -253,7 +285,7 @@ export class LiveStudio {
     this.#listAgain();
     this.#setSaved((saved) =>
       [
-        savedRecording(session),
+        sessionSummary(session),
         ...saved.filter(({ id }) => id !== session.id),
       ].toSorted((first, second) => second.startedAt - first.startedAt)
     );
@@ -263,7 +295,9 @@ export class LiveStudio {
 
   // A write that comes before the list is in it: the browser runs them in order.
   #setSaved(
-    change: (saved: readonly SavedRecording[]) => readonly SavedRecording[]
+    change: (
+      saved: readonly VoiceSessionSummary[]
+    ) => readonly VoiceSessionSummary[]
   ): void {
     const { saved } = this.#state;
     if (saved !== null && saved !== "unreadable") {

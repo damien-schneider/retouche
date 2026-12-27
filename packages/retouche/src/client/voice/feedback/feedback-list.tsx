@@ -10,16 +10,17 @@ import { presence } from "../../motion/presence";
 import { claimLostFocus } from "../../shell/focused-element";
 import { useUndoWindow } from "../../shell/undo/use-undo-window";
 import { StrayEdit } from "../edits/edit-turn";
+import { CONVERSATION_NAME } from "../view/session-frame";
 import type { FollowView, Voice } from "../voice";
+import type { Copier } from "./copy/use-copier";
 import { FeedbackCard } from "./feedback-card";
-import type { ReviewCopy } from "./use-review-copy";
+import { PassageCard } from "./passage/passage-card";
 
-export const CONVERSATION_NAME = "Conversation";
 export const DISMISSED_TEXT = "Dismissed";
 export const UNDO_DISMISS_NAME = "Undo";
 
 interface ConversationProps {
-  copier: ReviewCopy;
+  copier: Copier;
   editor: EditorId | null;
   follow: FollowView;
   tail: ReactElement | null;
@@ -126,19 +127,55 @@ function DismissedRow({
   );
 }
 
+function ItemCard({
+  dismissals,
+  isUnderstanding,
+  item,
+  props: { copier, editor, follow, voice },
+  ...place
+}: {
+  dismissals: Dismissals;
+  isUnderstanding: boolean;
+  item: ReviewItem;
+  number: number;
+  props: ConversationProps;
+  showsPage: boolean;
+}) {
+  const shared = { copier, editor, ...place };
+  return item.kind === "passage" ? (
+    <PassageCard
+      {...shared}
+      isUnderstanding={isUnderstanding}
+      item={item}
+      shots={voice}
+    />
+  ) : (
+    <FeedbackCard
+      {...shared}
+      followCard={follow.cards[item.id]}
+      isUndoAsked={voice.session?.undoAsked.includes(item.id) === true}
+      item={item}
+      onDismiss={() => {
+        dismissals.dismiss(item.id);
+      }}
+      ref={item.id === dismissals.restored ? claimToolFocus : null}
+      voice={voice}
+    />
+  );
+}
+
 function claimToolFocus(card: HTMLElement | null): void {
   claimLostFocus(card?.querySelector(".dt-voice-card-tools button"));
 }
 
 export function Conversation(props: ConversationProps) {
-  const { copier, editor, follow, tail, voice, written } = props;
+  const { tail, voice, written } = props;
   const dismissals = useDismissals(voice);
   const { session } = dismissals;
   const dismissed = new Set(session?.dismissed.map(({ id }) => id));
   const items = session ? conversationItems(session) : [];
   const cards = items.filter(({ id }) => !dismissed.has(id));
   const showsPage = new Set(items.map(({ page }) => page)).size > 1;
-  const undoAsked = new Set(session?.undoAsked);
   const { beingRead, end } = reading(voice, items);
   const rows = items.map((item) =>
     dismissed.has(item.id) ? (
@@ -149,20 +186,13 @@ export function Conversation(props: ConversationProps) {
       />
     ) : (
       <li key={item.id} ref={presence}>
-        <FeedbackCard
-          copier={copier}
-          editor={editor}
-          followCard={follow.cards[item.id]}
-          isUndoAsked={undoAsked.has(item.id)}
+        <ItemCard
+          dismissals={dismissals}
           isUnderstanding={beingRead.has(item.id)}
           item={item}
           number={cards.indexOf(item) + 1}
-          onDismiss={() => {
-            dismissals.dismiss(item.id);
-          }}
-          ref={item.id === dismissals.restored ? claimToolFocus : null}
+          props={props}
           showsPage={showsPage}
-          voice={voice}
         />
       </li>
     )

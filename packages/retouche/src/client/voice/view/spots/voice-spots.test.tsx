@@ -18,12 +18,11 @@ import {
   AGENT_SELECT_NAME,
   AGENT_NAME as WRITER_NAME,
 } from "../settings/agent/agent-choice";
+import { DEVICE_NAME, SPEECH_TO_TEXT_NAME } from "../settings/hearing-choice";
 import {
-  DEVICE_NAME,
+  LANGUAGE_NAME,
   LISTENING_GROUP_NAME as LISTENING_NAME,
-  SPEECH_TO_TEXT_NAME,
-} from "../settings/hearing-choice";
-import { LANGUAGE_NAME } from "../settings/language-select";
+} from "../settings/language-select";
 import { LIVE_NAME, SCREENSHOTS_NAME } from "../settings/writing-options";
 import { KEEPS_NAME } from "../start/voice-start";
 import { VoiceHarness } from "../testing/voice-harness";

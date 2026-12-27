@@ -1,13 +1,11 @@
 import type { ReviewItem } from "../../../voice/review-items";
 import { sessionMarkdown } from "../../../voice/voice-markdown";
-import { CopyButton } from "../feedback/feedback-card";
-import type { ReviewCopy } from "../feedback/use-review-copy";
+import { COPY_ALL_NAME, CopyButton } from "../feedback/copy/copy-button";
+import type { Copier } from "../feedback/copy/use-copier";
 import { isHandled } from "../follow/follow-status";
 import { type FollowView, PHASE_TRAITS, type Voice } from "../voice";
 
-export const COPY_ALL_NAME = "Copy all";
 export const COPY_LEFT_NAME = "Copy what's left";
-export const NEW_SESSION_NAME = "New session";
 
 export function CopyFeedback({
   copier,
@@ -15,7 +13,7 @@ export function CopyFeedback({
   items,
   voice,
 }: {
-  copier: ReviewCopy;
+  copier: Copier;
   follow: FollowView;
   items: ReviewItem[];
   voice: Voice;

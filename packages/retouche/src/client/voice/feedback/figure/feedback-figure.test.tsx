@@ -11,8 +11,8 @@ import {
   voiceSession,
   voiceShot,
 } from "../../testing/voice-fixture";
-import { RETRY_NAME } from "../../view/voice-problem";
-import { VoiceView } from "../../voice-view";
+import { RETRY_NAME } from "../../view/problem/problem-reason";
+import { VoiceView } from "../../view/spots/voice-view";
 import { FULL_SCREEN_NAME, SHOT_LOST_TEXT } from "./feedback-figure";
 
 afterEach(cleanup);

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { MicMeter } from "../../../record/mic-level";
 import type { Voice } from "../../../voice";
 import { LevelBars } from "../../live/live-values";
-import { PROBLEM_HINTS } from "../../voice-problem";
+import { PROBLEM_HINTS } from "../../problem/voice-problem";
 import { SelectField } from "../choice";
 import { type MicTest, useMicTest } from "./use-mic-test";
 

@@ -3,10 +3,10 @@ import {
   voiceHistoryRequestSchema,
   type VoiceSession,
 } from "../../../protocol";
+import { sessionSummary } from "../../../voice/session/session-summary";
 import { failure, type RouteOutcome } from "../../json-response";
 import { readJson } from "../../request-body";
 import type { SessionStore } from "../session-store";
-import { sessionSummary } from "./session-summary";
 
 const LEFT_AFTER_MS = 60 * 60 * 1000;
 

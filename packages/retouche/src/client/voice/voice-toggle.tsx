@@ -8,16 +8,22 @@ import { RESUME_NAME, STOP_NAME } from "./view/composer/voice-composer";
 import { counted } from "./view/counted";
 import { BarCaption } from "./view/live/live-caption";
 import { LevelMeter, Timer } from "./view/live/live-values";
-import { PHASE_TRAITS, type RecorderPhase, type Voice } from "./voice";
+import {
+  hasNewProblem,
+  PHASE_TRAITS,
+  type Recorder,
+  type RecorderPhase,
+} from "./voice";
 
 export const SESSION_NAME = "Voice session";
 const SESSION_HINT = `${SESSION_NAME}: talk through the page as you point at it`;
 
 interface ToggleProps {
+  isAlerting: boolean;
   isPlaceShown: boolean;
   onOpen: () => void;
   place: "bar" | "panel";
-  voice: Voice;
+  voice: Recorder;
 }
 
 interface ToggleLook {
@@ -32,12 +38,13 @@ const TOGGLE_LOOKS: Record<RecorderPhase, ToggleLook> = {
   starting: { face: "idle", isBusy: true },
 };
 
-function needsAttention(voice: Voice): boolean {
-  return voice.problem !== null && !voice.isBlocked;
-}
-
-function BarIdleFace({ count, voice }: { count: number; voice: Voice }) {
-  const isAlerting = needsAttention(voice);
+function BarIdleFace({
+  count,
+  isAlerting,
+}: {
+  count: number;
+  isAlerting: boolean;
+}) {
   return (
     <>
       <MicIcon />
@@ -62,36 +69,48 @@ function PausedFace() {
   );
 }
 
-function BarLiveFace({ voice }: { voice: Voice }) {
+function BarLiveFace({ feed }: Pick<Recorder, "feed">) {
   return (
     <>
       <span aria-hidden="true" className="dt-voice-rec" />
-      <Timer feed={voice.feed} />
-      <LevelMeter feed={voice.feed} />
-      <BarCaption feed={voice.feed} />
+      <Timer feed={feed} />
+      <LevelMeter feed={feed} />
+      <BarCaption feed={feed} />
     </>
   );
 }
 
 /* The tab reads the same in both views, so switching views never resizes the switch. The clock and stop live in the session view. */
-function PanelFace({ isTab, voice }: { isTab: boolean; voice: Voice }) {
-  const isRecorderOn = TOGGLE_LOOKS[voice.phase].face !== "idle";
-  const isAlerting = !(isTab || isRecorderOn) && needsAttention(voice);
+function PanelFace({
+  isAlerting,
+  isTab,
+  phase,
+}: {
+  isAlerting: boolean;
+  isTab: boolean;
+  phase: RecorderPhase;
+}) {
+  const isRecorderOn = TOGGLE_LOOKS[phase].face !== "idle";
   return (
     <>
       {isRecorderOn && <span aria-hidden="true" className="dt-voice-rec" />}
       <span className="dt-voice-label">Session</span>
-      {isAlerting && <span className="dt-voice-alert" ref={presence} />}
+      {isAlerting && !(isTab || isRecorderOn) && (
+        <span className="dt-voice-alert" ref={presence} />
+      )}
     </>
   );
 }
 
-function mainLabel(voice: Voice, count: number): string {
-  const { phase } = voice;
+function mainLabel(
+  phase: RecorderPhase,
+  isAlerting: boolean,
+  count: number
+): string {
   if (PHASE_TRAITS[phase].isUnderway) {
     return `${SESSION_NAME}: ${phase}`;
   }
-  if (needsAttention(voice)) {
+  if (isAlerting) {
     return `${SESSION_NAME}: needs attention`;
   }
   return count > 0
@@ -99,16 +118,21 @@ function mainLabel(voice: Voice, count: number): string {
     : SESSION_NAME;
 }
 
-function BarFace({ count, voice }: { count: number; voice: Voice }) {
-  const { face } = TOGGLE_LOOKS[voice.phase];
+function BarFace({
+  count,
+  isAlerting,
+  voice: { feed, phase },
+}: Pick<ToggleProps, "isAlerting" | "voice"> & { count: number }) {
+  const { face } = TOGGLE_LOOKS[phase];
   if (face === "idle") {
-    return <BarIdleFace count={count} voice={voice} />;
+    return <BarIdleFace count={count} isAlerting={isAlerting} />;
   }
-  return face === "paused" ? <PausedFace /> : <BarLiveFace voice={voice} />;
+  return face === "paused" ? <PausedFace /> : <BarLiveFace feed={feed} />;
 }
 
 function MainButton({
   buttonRef,
+  isAlerting,
   isPlaceShown,
   onOpen,
   place,
@@ -117,7 +141,7 @@ function MainButton({
   const { phase, session } = voice;
   const isTab = place === "panel" && isPlaceShown;
   const count = session && place === "bar" ? reviewItems(session).length : 0;
-  const label = mainLabel(voice, count);
+  const label = mainLabel(phase, isAlerting, count);
   return (
     <button
       aria-busy={TOGGLE_LOOKS[phase].isBusy}
@@ -132,18 +156,15 @@ function MainButton({
       type="button"
     >
       {place === "panel" ? (
-        <PanelFace isTab={isTab} voice={voice} />
+        <PanelFace isAlerting={isAlerting} isTab={isTab} phase={phase} />
       ) : (
-        <BarFace count={count} voice={voice} />
+        <BarFace count={count} isAlerting={isAlerting} voice={voice} />
       )}
     </button>
   );
 }
 
-function LiveButtons({
-  onOpen,
-  voice,
-}: Omit<ToggleProps, "isPlaceShown" | "place">) {
+function LiveButtons({ onOpen, voice }: Pick<ToggleProps, "onOpen" | "voice">) {
   const { actions, phase } = voice;
   return (
     <>
@@ -176,8 +197,16 @@ function LiveButtons({
   );
 }
 
-export function VoiceToggle(props: ToggleProps) {
-  const { onOpen, place, voice } = props;
+export function VoiceToggle({
+  isPlaceShown,
+  onOpen,
+  place,
+  voice,
+  isAlerting = hasNewProblem(voice),
+}: Omit<ToggleProps, "isAlerting"> & {
+  /** Whether the person has something to look at. A new problem of the recorder, unless told otherwise. */
+  isAlerting?: boolean;
+}) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const { face } = TOGGLE_LOOKS[voice.phase];
   const canStop = PHASE_TRAITS[voice.phase].isUnderway;
@@ -190,9 +219,6 @@ export function VoiceToggle(props: ToggleProps) {
     couldStop.current = canStop;
   }, [canStop]);
 
-  if (!voice.isOffered) {
-    return null;
-  }
   return (
     <div
       className="dt-voice-toggle"
@@ -200,7 +226,14 @@ export function VoiceToggle(props: ToggleProps) {
       data-phase={voice.phase}
       data-place={place}
     >
-      <MainButton buttonRef={buttonRef} {...props} />
+      <MainButton
+        buttonRef={buttonRef}
+        isAlerting={isAlerting}
+        isPlaceShown={isPlaceShown}
+        onOpen={onOpen}
+        place={place}
+        voice={voice}
+      />
       {canStop && place === "bar" && (
         <LiveButtons onOpen={onOpen} voice={voice} />
       )}

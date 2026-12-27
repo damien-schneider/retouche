@@ -14,8 +14,9 @@ import {
   StartButton,
   startableAgent,
 } from "../edits/edit-section";
-import { CopyButton } from "../feedback/feedback-card";
-import { type ReviewCopy, useReviewCopy } from "../feedback/use-review-copy";
+import { CopyButton } from "../feedback/copy/copy-button";
+import type { Copier } from "../feedback/copy/use-copier";
+import { useReviewCopy } from "../feedback/copy/use-review-copy";
 import { ChoiceName } from "../view/settings/choice";
 import type { Voice } from "../voice";
 import { FollowContext, useFollowContext } from "./follow-context";
@@ -66,7 +67,7 @@ function PreviewToggle({
   );
 }
 
-function handingOut(copier: ReviewCopy, onCopied: () => void): ReviewCopy {
+function handingOut(copier: Copier, onCopied: () => void): Copier {
   return {
     ...copier,
     copy: async (request) => {

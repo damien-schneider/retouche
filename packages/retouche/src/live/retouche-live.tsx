@@ -20,7 +20,7 @@ export interface RetoucheLiveProps {
    */
   sendTo?: string;
   /**
-   * Whether this person gets the record button. It hides the button and nothing else, so it is no
+   * Whether this person gets the bar. It hides the bar and nothing else, so it is no
    * security boundary: anyone can call the route, and what the server accepts is decided by the
    * `access` option of `createLiveRoute`.
    */

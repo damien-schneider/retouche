@@ -1,46 +1,26 @@
-import { type RefObject, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import type { RefCallback } from "react";
 
-import { elementTag } from "../../panel/element-names";
+import { PickToggle } from "../../picker/pick-toggle";
 import { OverlayRoot } from "../../shell/portal/overlay-root";
+import { plainKeys } from "../../shell/portal/plain-keys";
 import { ShadowPortal } from "../../shell/portal/shadow-portal";
+import { DockedSurface } from "../../surface/docked-surface";
+import type { GripProps } from "../../surface/gestures/use-snap-drag";
+import { Toolbar } from "../../surface/toolbar";
+import { type Dock, useDock } from "../../surface/use-dock";
 import { useTheme } from "../../theme/use-theme";
-import { PointedOutline } from "../../voice/page/pointed-outline";
-import { useLive as useLiveValue } from "../../voice/view/live/live-values";
-import { PHASE_TRAITS, type RecorderPhase } from "../../voice/voice";
+import { VoicePageLayer } from "../../voice/page/voice-page-layer";
+import { hasNewProblem, PHASE_TRAITS } from "../../voice/voice";
+import { VoiceToggle } from "../../voice/voice-toggle";
 import type { Live } from "../live";
-import { liftAboveKeyboard } from "./keyboard-inset";
-import { OpenButton, RecordingBar } from "./live-dock";
 import { LIVE_OVERLAY_STYLES } from "./live-overlay-styles";
+import { LiveNotesTray } from "./notes/live-notes-tray";
 import { NotesLayer } from "./notes/notes-layer";
-import { PickingBar } from "./notes/picking-bar";
 import { type LiveNotes, useLiveNotes } from "./notes/use-live-notes";
 import { LivePanel } from "./panel/live-panel";
+import { type LivePlace, useLivePlace } from "./use-live-place";
 
-const PHASE_ANNOUNCEMENTS: Record<RecorderPhase, string> = {
-  idle: "",
-  paused: "Recording paused",
-  recording: "Recording",
-  starting: "Waiting for the microphone",
-};
-
-function LiveOutline({ live }: { live: Live }) {
-  const pointed = useLiveValue(live.feed, (values) => values.pointed);
-  const shown = PHASE_TRAITS[live.phase].isHearing ? pointed : null;
-  return (
-    <PointedOutline
-      label={shown && <>{elementTag(null, shown.localName)}</>}
-      node={shown}
-    />
-  );
-}
-
-function needsAttention({ isBlocked, listener, problem, upload }: Live) {
-  const isListenerLost = listener.kind === "off" && listener.problem === "gone";
-  const isNewProblem =
-    problem === "save-failed" || (problem !== null && !isBlocked);
-  return isListenerLost || upload === "failed" || isNewProblem;
-}
+export const OPEN_NAME = "Open Retouche";
 
 export interface LiveOverlayProps {
   /** Whether an element can be picked and written about, as well as talked about. */
@@ -49,77 +29,135 @@ export interface LiveOverlayProps {
   live: Live;
 }
 
-interface LivePlaceProps extends LiveOverlayProps {
-  openRef: RefObject<HTMLButtonElement | null>;
+function needsAttention(live: Live): boolean {
+  const { listener, upload } = live;
+  const isListenerLost = listener.kind === "off" && listener.problem === "gone";
+  return isListenerLost || upload === "failed" || hasNewProblem(live);
 }
 
-function WritingPlace({ live, notes }: { live: Live; notes: LiveNotes }) {
+function placeKeys(place: LivePlace): RefCallback<HTMLElement> {
+  return plainKeys(({ key }) => {
+    if (key !== "Escape" || !place.isOpen) {
+      return false;
+    }
+    if (place.spot === "history") {
+      place.back();
+    } else {
+      place.close();
+    }
+    return true;
+  });
+}
+
+function LiveToolbar({
+  grip,
+  live,
+  notes,
+  place,
+}: {
+  grip: GripProps;
+  live: Live;
+  notes: LiveNotes | null;
+  place: LivePlace;
+}) {
   return (
-    <>
-      <NotesLayer notes={notes} />
-      <PickingBar live={live} notes={notes} />
-    </>
+    <Toolbar
+      grip={grip}
+      isOpen={place.isOpen}
+      onOpen={place.open}
+      open={{ face: null, name: OPEN_NAME }}
+    >
+      <NotesToggle live={live} notes={notes} />
+      <VoiceToggle
+        isAlerting={needsAttention(live)}
+        isPlaceShown={place.isOpen}
+        onOpen={place.open}
+        place="bar"
+        voice={live}
+      />
+    </Toolbar>
   );
 }
 
-// The panel stays open underneath a recording or a note: it comes back when that ends or can't start.
-function LivePlace({ hasNotes, isSentToSite, live, openRef }: LivePlaceProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const notes = useLiveNotes(live);
-  if (PHASE_TRAITS[live.phase].isUnderway) {
-    return (
-      <RecordingBar
-        isFocusOurs={isOpen}
-        live={live}
-        onStop={() => {
-          setIsOpen(true);
-          live.actions.stop();
-        }}
-      />
-    );
-  }
-  if (hasNotes && notes.isPicking) {
-    return <WritingPlace live={live} notes={notes} />;
-  }
-  if (!isOpen) {
-    return (
-      <OpenButton
-        needsAttention={needsAttention(live)}
-        onOpen={() => {
-          setIsOpen(true);
-        }}
-        ref={openRef}
-      />
-    );
+// A note joins the session between recordings: one can't be written while a recording holds it.
+function NotesToggle({ live, notes }: { live: Live; notes: LiveNotes | null }) {
+  if (notes === null || PHASE_TRAITS[live.phase].isUnderway) {
+    return null;
   }
   return (
-    <LivePanel
-      isSentToSite={isSentToSite}
-      live={live}
-      onClose={() => {
-        // The button exists once the panel is gone, and takes the focus the panel held.
-        flushSync(() => {
-          setIsOpen(false);
-        });
-        openRef.current?.focus({ preventScroll: true });
-      }}
-      onWrite={hasNotes ? notes.start : null}
+    <PickToggle
+      isDisabled={live.isSettling}
+      isPicking={notes.isPicking}
+      onToggle={notes.isPicking ? notes.stop : notes.start}
     />
   );
 }
 
-export function LiveOverlay(props: LiveOverlayProps) {
-  const { live } = props;
+function WritingPlace({
+  dock,
+  isPanelOpen,
+  live,
+  notes,
+}: {
+  dock: Dock;
+  isPanelOpen: boolean;
+  live: Live;
+  notes: LiveNotes;
+}) {
+  const isTaken = PHASE_TRAITS[live.phase].isUnderway || live.isSettling;
+  return isTaken || !notes.isPicking ? null : (
+    <>
+      <NotesLayer notes={notes} />
+      <LiveNotesTray
+        dock={dock}
+        isPanelOpen={isPanelOpen}
+        live={live}
+        notes={notes}
+      />
+    </>
+  );
+}
+
+export function LiveOverlay({
+  hasNotes,
+  isSentToSite,
+  live,
+}: LiveOverlayProps) {
   const { theme } = useTheme();
-  const openRef = useRef<HTMLButtonElement>(null);
+  const place = useLivePlace();
+  const dock = useDock(place.isOpen);
+  const written = useLiveNotes(live);
+  const notes = hasNotes ? written : null;
   return (
     <ShadowPortal styles={LIVE_OVERLAY_STYLES}>
-      <OverlayRoot keys={liftAboveKeyboard} theme={theme}>
-        <LiveOutline live={live} />
-        <span className="dt-sr-only" role="status">
-          {PHASE_ANNOUNCEMENTS[live.phase]}
-        </span>
-        <LivePlace {...props} openRef={openRef} />
+      <OverlayRoot keys={placeKeys(place)} theme={theme}>
+        <VoicePageLayer voice={live} />
+        <DockedSurface
+          renderBar={(grip) => (
+            <LiveToolbar grip={grip} live={live} notes={notes} place={place} />
+          )}
+          dock={dock}
+          isOpen={place.isOpen}
+          onClose={place.close}
+          renderPanel={(handles) => (
+            <LivePanel
+              handles={handles}
+              isSentToSite={isSentToSite}
+              live={live}
+              pick={<NotesToggle live={live} notes={notes} />}
+              place={place}
+              canWrite={hasNotes}
+            />
+          )}
+        />
+        {notes !== null && (
+          <WritingPlace
+            dock={dock}
+            isPanelOpen={place.isOpen}
+            live={live}
+            notes={notes}
+          />
+        )}
       </OverlayRoot>
     </ShadowPortal>
   );

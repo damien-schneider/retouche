@@ -6,7 +6,7 @@ Each card says what to change, quotes you, names the component and its call site
 
 The writer is your own Claude Code, Codex, Mastra Code or Oh My Pi, any agent from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) installed on your computer, or any ACP agent or OpenAI-compatible model you add. Retouche runs it in the background, so there is nothing to launch or keep open.
 
-Voice sessions are experimental and off by default. Turn them on with the `voice` prop: `<Retouche config={config} voice />`. They run in development; to record on the production site, see [Recording on your deployed site](live.md).
+Voice sessions are experimental. Nothing listens until you press Start recording, and `<Retouche config={config} voice={false} />` takes them off the bar. They run in development; to record on the production site, with the same bar and panel, see [Recording on your deployed site](live.md).
 
 ## Start screen
 

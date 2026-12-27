@@ -1,10 +1,11 @@
 import type { VoiceAnalysisPreview } from "../../../../protocol";
-import { AlertIcon, RetryIcon } from "../../../shell/icons";
+import { AlertIcon, EyeIcon, RetryIcon } from "../../../shell/icons";
 import { useShotImage } from "../../feedback/figure/use-shot";
 import { PreviewText } from "../../follow/follow-tray";
 import type { Voice } from "../../voice";
 import { counted } from "../counted";
-import { RETRY_NAME } from "../voice-problem";
+import { RETRY_NAME } from "../problem/problem-reason";
+import { HeadTool } from "../spots/head-tool";
 import { type NextRunAnswer, useNextRun } from "./use-next-run";
 
 export const NEXT_RUN_NAME = "What the next run sends";
@@ -91,7 +92,7 @@ function SentBody({
   return <SentPreview preview={answer.preview} voice={voice} />;
 }
 
-export function hasNextRun({ agents, analysis, session }: Voice): boolean {
+function hasNextRun({ agents, analysis, session }: Voice): boolean {
   return (
     agents !== null &&
     agents.length > 0 &&
@@ -101,7 +102,7 @@ export function hasNextRun({ agents, analysis, session }: Voice): boolean {
   );
 }
 
-export function NextRunTray({ voice }: { voice: Voice }) {
+function NextRunTray({ voice }: { voice: Voice }) {
   const { answer, isBusy, ref, retry } = useNextRun(voice);
   return (
     <section
@@ -114,5 +115,15 @@ export function NextRunTray({ voice }: { voice: Voice }) {
     >
       <SentBody answer={answer} isBusy={isBusy} onRetry={retry} voice={voice} />
     </section>
+  );
+}
+
+export function NextRunTool({ voice }: { voice: Voice }) {
+  return (
+    hasNextRun(voice) && (
+      <HeadTool icon={<EyeIcon />} name={NEXT_RUN_NAME}>
+        <NextRunTray voice={voice} />
+      </HeadTool>
+    )
   );
 }

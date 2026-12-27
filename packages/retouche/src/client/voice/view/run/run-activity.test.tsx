@@ -7,7 +7,7 @@ import {
   voicePassage,
   voiceSession,
 } from "../../testing/voice-fixture";
-import { VoiceView } from "../../voice-view";
+import { VoiceView } from "../spots/voice-view";
 import {
   RUN_DRAFTS_NAME,
   RUN_TOOLS_NAME,

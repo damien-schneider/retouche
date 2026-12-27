@@ -20,12 +20,8 @@ import { localModel } from "../../session/testing/server/fake-model-route";
 import { fakeVoice } from "../../testing/voice-fixture";
 import type { Voice, VoicePreferences } from "../../voice";
 import { VoiceHarness } from "../testing/voice-harness";
-import {
-  BROWSER_NAME,
-  DEVICE_NAME,
-  LISTENING_GROUP_NAME,
-  SPEECH_TO_TEXT_NAME,
-} from "./hearing-choice";
+import { DEVICE_NAME, SPEECH_TO_TEXT_NAME } from "./hearing-choice";
+import { BROWSER_NAME, LISTENING_GROUP_NAME } from "./language-select";
 import { MICROPHONE_NAME } from "./microphone/microphone-choice";
 import {
   ADD_KEY_NAME,

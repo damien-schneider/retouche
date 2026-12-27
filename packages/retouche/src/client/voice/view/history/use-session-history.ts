@@ -4,20 +4,9 @@ import {
   ENDPOINTS,
   type VoiceHistoryRequest,
   voiceHistorySchema,
-  type VoiceSessionSummary,
 } from "../../../../protocol";
 import { callDevRoute } from "../../../route/dev-route";
-
-export type HistoryState =
-  | { kind: "failed" }
-  | { kind: "loading" }
-  | { kind: "ready"; sessions: VoiceSessionSummary[] };
-
-interface SessionHistory {
-  reload: () => Promise<void>;
-  remove: (id: string) => Promise<boolean>;
-  state: HistoryState;
-}
+import type { HistoryState, SessionShelf } from "./session-history";
 
 async function fetchHistory(): Promise<HistoryState> {
   try {
@@ -31,7 +20,7 @@ async function fetchHistory(): Promise<HistoryState> {
   }
 }
 
-export function useSessionHistory(): SessionHistory {
+export function useSessionHistory(): SessionShelf {
   const [state, setState] = useState<HistoryState>({ kind: "loading" });
   useEffect(() => {
     let isCurrent = true;

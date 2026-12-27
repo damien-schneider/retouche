@@ -6,11 +6,11 @@ export const KEEP_NAME = "Keep";
 
 type DeleteStep = "confirming" | "deleting" | "failed" | "idle";
 
-function DeleteFailed({ noun }: { noun: string }) {
+function DeleteFailed() {
   return (
     <span className="dt-voice-reason" role="alert">
       <AlertIcon />
-      <span>Retouche couldn’t delete this {noun}. Try again.</span>
+      <span>Retouche couldn’t delete this session. Try again.</span>
     </span>
   );
 }
@@ -24,14 +24,13 @@ function KeepButton({ onKeep }: { onKeep: () => void }) {
 }
 
 interface DeleteControlProps {
-  noun: string;
   /** Tells whether it went. */
   onDelete: () => Promise<boolean>;
 }
 
 // The second press names what is about to go.
-export function DeleteControl({ noun, onDelete }: DeleteControlProps) {
-  const deleteName = `Delete ${noun}`;
+export function DeleteControl({ onDelete }: DeleteControlProps) {
+  const deleteName = "Delete session";
   const [step, setStep] = useState<DeleteStep>("idle");
   const deleteRef = useRef<HTMLButtonElement>(null);
   const isAsking = step !== "idle";
@@ -59,7 +58,7 @@ export function DeleteControl({ noun, onDelete }: DeleteControlProps) {
         title={isAsking ? undefined : deleteName}
         type="button"
       >
-        {isAsking ? <span>Delete this {noun}</span> : <TrashIcon />}
+        {isAsking ? <span>Delete this session</span> : <TrashIcon />}
       </button>
       {/* Once the delete is on its way, there is nothing left to keep. */}
       {isAsking && step !== "deleting" && (
@@ -70,7 +69,7 @@ export function DeleteControl({ noun, onDelete }: DeleteControlProps) {
           }}
         />
       )}
-      {step === "failed" && <DeleteFailed noun={noun} />}
+      {step === "failed" && <DeleteFailed />}
     </span>
   );
 }

@@ -1,7 +1,6 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
-import { presence } from "../motion/presence";
-import { CheckIcon, GripIcon, PanelIcon } from "../shell/icons";
+import { GripIcon, PanelIcon } from "../shell/icons";
 import type { GripProps } from "./gestures/use-snap-drag";
 
 // The surface morphs between explicit sizes; CSS cannot transition from the bar's intrinsic width.
@@ -28,72 +27,25 @@ function useBarSize(): RefObject<HTMLDivElement | null> {
   return toolbarRef;
 }
 
-function openLabel(count: number): string {
-  return `Open Retouche: ${count === 0 ? "nothing" : count} to review`;
-}
-
-function FindingCount({ count }: { count: number }) {
-  if (count === 0) {
-    return (
-      <span className="dt-count" data-tone="clean">
-        <CheckIcon />
-      </span>
-    );
-  }
-  return (
-    <span className="dt-count">
-      <span key={count} ref={presence}>
-        {count}
-      </span>
-    </span>
-  );
-}
-
-function OpenButton({
-  findings,
-  hasConfigError,
-  isOpen,
-  onOpen,
-}: {
-  findings: number;
-  hasConfigError: boolean;
-  isOpen: boolean;
-  onOpen: () => void;
-}) {
-  const label = hasConfigError ? undefined : openLabel(findings);
-  return (
-    <button
-      aria-expanded={isOpen}
-      aria-label={label}
-      className="dt-open"
-      onClick={onOpen}
-      title={label}
-      type="button"
-    >
-      {hasConfigError ? (
-        <span className="dt-open-label">Config error</span>
-      ) : (
-        <FindingCount count={findings} />
-      )}
-      <PanelIcon />
-    </button>
-  );
+/** What the button that opens the panel shows before its icon. */
+export interface OpenFace {
+  face: ReactNode;
+  /** Left out when `face` reads well alone. */
+  name?: string;
 }
 
 export function Toolbar({
   children,
-  findings,
   grip,
-  hasConfigError,
   isOpen,
   onOpen,
+  open: { face, name },
 }: {
   children: ReactNode;
-  findings: number;
   grip: GripProps;
-  hasConfigError: boolean;
   isOpen: boolean;
   onOpen: () => void;
+  open: OpenFace;
 }) {
   const toolbarRef = useBarSize();
 
@@ -115,12 +67,17 @@ export function Toolbar({
         <GripIcon />
       </button>
       {children}
-      <OpenButton
-        findings={findings}
-        hasConfigError={hasConfigError}
-        isOpen={isOpen}
-        onOpen={onOpen}
-      />
+      <button
+        aria-expanded={isOpen}
+        aria-label={name}
+        className="dt-open"
+        onClick={onOpen}
+        title={name}
+        type="button"
+      >
+        {face}
+        <PanelIcon />
+      </button>
     </div>
   );
 }

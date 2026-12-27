@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 
 import type { VoiceStoredShot } from "../../../../protocol";
-import type { Voice, VoiceActions } from "../../voice";
+import type { Recorder, RecorderActions } from "../../voice";
 
-// What showing a shot takes: the dev overlay's voice has it, and so does a live recording.
-export interface ShotSource extends Pick<Voice, "session" | "shotUrls"> {
-  actions: Pick<VoiceActions, "loadShot">;
+// What showing a shot takes.
+export interface ShotSource extends Pick<Recorder, "session" | "shotUrls"> {
+  actions: Pick<RecorderActions, "loadShot">;
 }
 
 interface ShotImage {

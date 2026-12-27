@@ -9,6 +9,7 @@ import {
   type StoredPreference,
   useStoredPreference,
 } from "./shell/stored-preference";
+import { useStoredOpen } from "./surface/use-stored-open";
 
 export type PanelMove = "push" | "pop" | "step" | "lens";
 
@@ -51,12 +52,6 @@ const VOICE_SESSION: Place = {
   picked: null,
   voiceSpot: "session",
 };
-const STORED_PANEL: StoredPreference<{ isOpen: boolean }> = {
-  fallback: { isOpen: false },
-  key: "retouche-panel",
-  kind: "session",
-  schema: z.object({ isOpen: z.boolean() }),
-};
 
 type PanelView = "review" | "session";
 
@@ -66,14 +61,6 @@ const STORED_VIEW: StoredPreference<PanelView> = {
   kind: "session",
   schema: z.enum(["review", "session"]),
 };
-
-function useStoredOpen() {
-  const [panel, setPanel] = useStoredPreference(STORED_PANEL);
-  const setIsOpen = (isOpen: boolean) => {
-    setPanel({ isOpen });
-  };
-  return [panel.isOpen, setIsOpen] as const;
-}
 
 // React restores scroll offsets once focus leaves a removed row, cancelling a smooth scroll begun before the commit.
 function revealAfter(instance: OverrideInstance, commit: () => void): void {
@@ -182,27 +169,23 @@ function usePlace(isVoiceOffered: boolean): PlaceState {
 }
 
 export function useLayerNavigation(isVoiceOffered: boolean): LayerNavigation {
-  const [isOpen, setIsOpen] = useStoredOpen();
-  const [isRestored, setIsRestored] = useState(isOpen);
+  const { close, isOpen, isRestored, open } = useStoredOpen();
   const { inspect, move, navigation, place } = usePlace(isVoiceOffered);
   const show = (next: Place) => {
     inspect(next, isOpen ? "push" : null);
-    setIsOpen(true);
+    open();
   };
 
   return {
     ...navigation,
-    close: () => {
-      setIsOpen(false);
-      setIsRestored(false);
-    },
+    close,
     inspectElement: (element) => {
       show({ element, picked: null, voiceSpot: null });
     },
     isOpen,
     isRestored,
     open: ({ resume }) => {
-      setIsOpen(true);
+      open();
       move(resume ? place : OVERVIEW, null);
     },
     openVoice: () => {

@@ -8,7 +8,7 @@ import {
   voiceRun,
   voiceSession,
 } from "../../testing/voice-fixture";
-import { VoiceView } from "../../voice-view";
+import { VoiceView } from "../spots/voice-view";
 
 afterEach(cleanup);
 

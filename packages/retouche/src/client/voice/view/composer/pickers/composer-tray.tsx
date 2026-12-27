@@ -8,43 +8,34 @@ import {
   useState,
 } from "react";
 
-import { ChevronDownIcon, SparkIcon, WaveIcon } from "../../../../shell/icons";
+import { ChevronDownIcon } from "../../../../shell/icons";
 import { PopupContainer } from "../../../../shell/portal/overlay-root";
-import { FollowSection } from "../../../follow/follow-tray";
 import {
-  needsLanguage,
   PHASE_TRAITS,
   PROBLEM_CHOICES,
   type ProblemChoice,
-  type Voice,
+  type Recorder,
 } from "../../../voice";
-import { AgentChoice, AGENT_NAME } from "../../settings/agent/agent-choice";
-import {
-  LISTENING_GROUP_NAME,
-  ListeningOptions,
-  listeningLabel,
-} from "../../settings/hearing-choice";
-import { LanguageSelect } from "../../settings/language-select";
 import { closesOnPressAway, movesFocusIn } from "../../tray-dismiss";
 
-const TRAY_IDS = ["listening", "writer"] as const;
+const TRAY_IDS = ["listening", "agent"] as const;
 
-export type TrayId = (typeof TRAY_IDS)[number];
+type TrayId = (typeof TRAY_IDS)[number];
 
-const TRAY_NAMES: Record<TrayId, string> = {
-  listening: LISTENING_GROUP_NAME,
-  writer: AGENT_NAME,
-};
+/** What a tray shows, and what its button says of it. */
+export interface TrayView {
+  body: ReactNode;
+  /** The problems a choice in this tray can solve. */
+  fixes: readonly ProblemChoice[];
+  icon: ReactNode;
+  /** What it offers is not known yet: it holds its place under its name. */
+  isBusy: boolean;
+  isOffered: boolean;
+  label: string;
+  name: string;
+}
 
-const TRAY_ICONS: Record<TrayId, ReactNode> = {
-  listening: <WaveIcon />,
-  writer: <SparkIcon />,
-};
-
-const CHOICE_TRAYS: Record<ProblemChoice, TrayId> = {
-  hearing: "listening",
-  language: "listening",
-};
+export type TrayViews = Record<TrayId, TrayView>;
 
 const TRAY_EDGE_MARGIN = 8;
 const STAYS_ON_DOCK = { align: "none", side: "none" } as const;
@@ -52,23 +43,6 @@ const STAYS_ON_DOCK = { align: "none", side: "none" } as const;
 interface TrayState {
   isOpen: boolean;
   tray: TrayId;
-}
-
-// While it hears, the listening tray can only change the language, which a transcriber does not take.
-function listeningOffer(voice: Voice): "language" | "options" | null {
-  const { phase, preferences } = voice;
-  if (!PHASE_TRAITS[phase].isUnderway || phase === "paused") {
-    return "options";
-  }
-  return needsLanguage(preferences.hearing) ? "language" : null;
-}
-
-// Written by needs an agent to pick or a way for one to follow, and holds its place until the route says which.
-export function isOffered(tray: TrayId, voice: Voice): boolean {
-  const { agents, follow, isChecking } = voice;
-  return tray === "listening"
-    ? listeningOffer(voice) !== null
-    : isChecking || agents !== null || follow !== null;
 }
 
 export interface Trays {
@@ -79,13 +53,13 @@ export interface Trays {
   tray: TrayId;
 }
 
-export function useTrays(voice: Voice): Trays {
+export function useTrays(views: TrayViews): Trays {
   const [state, setState] = useState<TrayState>({
     isOpen: false,
     tray: "listening",
   });
   const base = useId();
-  const isHidden = state.isOpen && !isOffered(state.tray, voice);
+  const isHidden = state.isOpen && !views[state.tray].isOffered;
   if (isHidden) {
     setState({ ...state, isOpen: false });
   }
@@ -93,10 +67,7 @@ export function useTrays(voice: Voice): Trays {
     close: () => {
       setState((current) => ({ ...current, isOpen: false }));
     },
-    ids: {
-      listening: `${base}listening`,
-      writer: `${base}writer`,
-    },
+    ids: { agent: `${base}agent`, listening: `${base}listening` },
     isOpen: state.isOpen && !isHidden,
     show: (tray) => {
       setState({ isOpen: true, tray });
@@ -105,21 +76,33 @@ export function useTrays(voice: Voice): Trays {
   };
 }
 
-export function useRemedyTray(trays: Trays, voice: Voice): void {
-  const { phase, problem } = voice;
+function remedyTray(
+  views: TrayViews,
+  problem: Recorder["problem"]
+): TrayId | undefined {
+  const choice = problem === null ? undefined : PROBLEM_CHOICES[problem];
+  return choice === undefined
+    ? undefined
+    : TRAY_IDS.find((id) => views[id].fixes.includes(choice));
+}
+
+export function useRemedyTray(
+  trays: Trays,
+  views: TrayViews,
+  { phase, problem }: Pick<Recorder, "phase" | "problem">
+): void {
   const [seen, setSeen] = useState({ phase, problem });
   if (seen.phase === phase && seen.problem === problem) {
     return;
   }
   setSeen({ phase, problem });
-  const choice = problem === null ? undefined : PROBLEM_CHOICES[problem];
+  const remedy = remedyTray(views, problem);
   const hasRecordingHalted =
     PHASE_TRAITS[seen.phase].isUnderway &&
     (phase === "idle" || phase === "paused");
-  if (!hasRecordingHalted || choice === undefined) {
-    return;
+  if (hasRecordingHalted && remedy !== undefined) {
+    trays.show(remedy);
   }
-  trays.show(CHOICE_TRAYS[choice]);
 }
 
 function followsTrigger(trays: Trays) {
@@ -133,64 +116,32 @@ function followsTrigger(trays: Trays) {
   };
 }
 
-function writerLabel(voice: Voice): string {
-  const { agents, preferences } = voice;
-  const chosen = agents?.find(({ id }) => id === preferences.agent);
-  return chosen?.name ?? "No agent";
-}
-
-function TrayBody({ tray, voice }: { tray: TrayId; voice: Voice }) {
-  const { agents, follow } = voice;
-  if (tray === "writer") {
-    return (
-      <>
-        {agents !== null && <AgentChoice agents={agents} voice={voice} />}
-        {follow !== null && <FollowSection setup={follow} voice={voice} />}
-      </>
-    );
-  }
-  return listeningOffer(voice) === "language" ? (
-    <LanguageSelect
-      language={voice.preferences.language}
-      onPick={(language) => {
-        voice.actions.setPreferences({ language });
-      }}
-    />
-  ) : (
-    <ListeningOptions voice={voice} />
-  );
-}
-
-// Shows the tray's current choice. Until the route answers, it holds its place under its tray's name.
-// Its payload names its tray: a new payload makes the open sheet measure the next tray and glide to its height.
+// Shows the tray's current choice. Its payload names its tray: a new payload makes the open sheet measure the next tray and glide to its height.
 export function TrayButton({
   id,
   trays,
-  voice,
+  view: { icon, isBusy, label, name },
 }: {
   id: TrayId;
   trays: Trays;
-  voice: Voice;
+  view: TrayView;
 }) {
-  const { isChecking } = voice;
-  const name = TRAY_NAMES[id];
-  const label = id === "listening" ? listeningLabel(voice) : writerLabel(voice);
   return (
     <Popover.Trigger
-      aria-busy={isChecking}
-      aria-label={isChecking ? name : `${name}: ${label}`}
+      aria-busy={isBusy}
+      aria-label={isBusy ? name : `${name}: ${label}`}
       className="dt-voice-picker"
-      disabled={isChecking}
+      disabled={isBusy}
       id={trays.ids[id]}
       payload={id}
       title={name}
       type="button"
     >
-      {TRAY_ICONS[id]}
+      {icon}
       <span
-        className={`dt-voice-picker-label${isChecking ? " dt-voice-shimmer" : ""}`}
+        className={`dt-voice-picker-label${isBusy ? " dt-voice-shimmer" : ""}`}
       >
-        {isChecking ? name : label}
+        {isBusy ? name : label}
       </span>
       <ChevronDownIcon />
     </Popover.Trigger>
@@ -202,14 +153,15 @@ function ComposerTray({
   anchor,
   host,
   trays,
-  voice,
+  views,
 }: {
   anchor: RefObject<HTMLDivElement | null>;
   host: HTMLElement | null;
   trays: Trays;
-  voice: Voice;
+  views: TrayViews;
 }) {
   const container = use(PopupContainer);
+  const { body, name } = views[trays.tray];
   return (
     <Popover.Portal container={host}>
       <Popover.Positioner
@@ -220,13 +172,13 @@ function ComposerTray({
         side="top"
       >
         <Popover.Popup
-          aria-label={TRAY_NAMES[trays.tray]}
+          aria-label={name}
           className="dt-voice-dock-sheet"
           initialFocus={movesFocusIn}
           ref={closesOnPressAway({ anchor, layer: container, tray: trays })}
         >
           <Popover.Viewport className="dt-voice-tray dt-voice-dock-tray">
-            <TrayBody tray={trays.tray} voice={voice} />
+            {body}
           </Popover.Viewport>
         </Popover.Popup>
       </Popover.Positioner>
@@ -238,12 +190,12 @@ export function ComposerTrays({
   children,
   host,
   trays,
-  voice,
+  views,
 }: {
   children: ReactNode;
   host: HTMLElement | null;
   trays: Trays;
-  voice: Voice;
+  views: TrayViews;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
   return (
@@ -259,7 +211,7 @@ export function ComposerTrays({
       >
         {children}
       </div>
-      <ComposerTray anchor={anchor} host={host} trays={trays} voice={voice} />
+      <ComposerTray anchor={anchor} host={host} trays={trays} views={views} />
     </Popover.Root>
   );
 }

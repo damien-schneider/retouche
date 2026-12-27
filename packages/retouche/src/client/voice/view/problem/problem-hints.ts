@@ -1,4 +1,4 @@
-import type { CaptureProblem } from "../voice";
+import type { CaptureProblem } from "../../voice";
 
 // The hints that hold wherever Retouche records: none names a remedy only the dev overlay has.
 export const SHARED_HINTS = {

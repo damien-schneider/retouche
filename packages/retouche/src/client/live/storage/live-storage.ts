@@ -127,7 +127,7 @@ async function changeSession(
 ): Promise<VoiceSession> {
   const session = await readSession(transaction, id);
   if (session === null) {
-    throw new Error("This recording is no longer in the browser.");
+    throw new Error("This session is no longer in the browser.");
   }
   return await writeSession(transaction, {
     ...change(session),

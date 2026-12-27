@@ -16,8 +16,9 @@ import {
   voicePassage,
   voiceSession,
 } from "../testing/voice-fixture";
-import { VoiceView } from "../voice-view";
-import { COPY_NAME, DISMISS_NAME } from "./feedback-card";
+import { VoiceView } from "../view/spots/voice-view";
+import { COPY_NAME } from "./copy/copy-button";
+import { DISMISS_NAME } from "./feedback-card";
 import { DISMISSED_TEXT, UNDO_DISMISS_NAME } from "./feedback-list";
 
 afterEach(() => {

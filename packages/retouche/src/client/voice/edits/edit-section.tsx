@@ -1,5 +1,5 @@
 import type { ListedAgent } from "../../../protocol";
-import { useReviewCopy } from "../feedback/use-review-copy";
+import { useReviewCopy } from "../feedback/copy/use-review-copy";
 import { InstallCommand } from "../view/settings/agent/agent-catalog";
 import { NoAgentHelp, SignInReason } from "../view/settings/agent/agent-choice";
 import {

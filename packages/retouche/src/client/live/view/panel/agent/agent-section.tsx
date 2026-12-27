@@ -1,9 +1,10 @@
 import { RETOUCHE_PACKAGE } from "../../../../../protocol";
 import type { Live, LiveListener } from "../../../live";
-import { Fold } from "../fold";
+import { DownloadButton } from "../download-button";
 import { CodeForm } from "./code-form";
 import { CopyButton } from "./copy-button";
 
+export const WHERE_NAME = "Where it goes";
 export const AGENT_NAME = "Send to my coding agent";
 export const DISCONNECT_NAME = "Disconnect";
 export const COPY_COMMAND_NAME = "Copy command";
@@ -12,16 +13,6 @@ const RUN = `npx ${RETOUCHE_PACKAGE}`;
 
 export function listenCommand(): string {
   return `${RUN} listen ${window.location.origin}`;
-}
-
-function listenerNote(listener: LiveListener): string | null {
-  if (listener.kind === "connecting") {
-    return "Connecting…";
-  }
-  if (listener.kind === "connected") {
-    return "Connected";
-  }
-  return listener.problem === "gone" ? "Disconnected" : null;
 }
 
 function Command({ copied, text }: { copied?: string; text: string }) {
@@ -34,14 +25,23 @@ function Command({ copied, text }: { copied?: string; text: string }) {
 }
 
 /** What always works, in every browser: no connection to this computer is needed. */
-function ByFile({ hasFile }: { hasFile: boolean }) {
+function ByFile({ live: { actions, session } }: { live: Live }) {
+  // A new session has an empty id until the browser has stored it: before that, there is no file.
+  const id = session?.id ?? "";
   return (
     <div className="dt-live-by-file">
       <p>
-        {hasFile
-          ? "A file always works: press Download file below, then run this in your project."
-          : "A file always works: record, download the file, then run this in your project."}
+        {id === ""
+          ? "A file always works: record, download the file here, then run this in your project."
+          : "A file always works: download it, then run this in your project."}
       </p>
+      {id !== "" && (
+        <DownloadButton
+          onDownload={async () => {
+            await actions.download(id);
+          }}
+        />
+      )}
       {/* A shell would read the placeholder as a redirection, so the file's name is left to add. */}
       <Command copied={`${RUN} open `} text={`${RUN} open <file>`} />
     </div>
@@ -80,21 +80,17 @@ function Connected({
           ? "Your coding agent is following. What you ask for reaches it right away."
           : "Your project gets what you ask for, but no agent is following yet. Paste yours the prompt your terminal printed."}
       </p>
-      <div className="dt-live-actions">
-        <button className="dt-btn" onClick={onDisconnect} type="button">
-          <span>{DISCONNECT_NAME}</span>
-        </button>
-      </div>
+      <button className="dt-btn" onClick={onDisconnect} type="button">
+        <span>{DISCONNECT_NAME}</span>
+      </button>
     </>
   );
 }
 
 function ConnectSteps({
-  hasFile,
   listener,
   onConnect,
 }: {
-  hasFile: boolean;
   listener: Exclude<LiveListener, { kind: "connected" }>;
   onConnect: Live["actions"]["connect"];
 }) {
@@ -114,38 +110,26 @@ function ConnectSteps({
         onConnect={onConnect}
       />
       {problem === "unreachable" && <NothingAnswered />}
-      <ByFile hasFile={hasFile} />
     </>
   );
 }
 
-export function AgentSection({
-  hasFile,
-  live,
-}: {
-  /** Whether there is a recording to download as a file. */
-  hasFile: boolean;
-  live: Live;
-}) {
-  const { listener } = live;
+export function AgentSection({ live }: { live: Live }) {
+  const { actions, listener } = live;
   return (
-    <Fold
-      isOpenAtFirst={listener.kind !== "off" || listener.problem !== null}
-      name={AGENT_NAME}
-      note={listenerNote(listener)}
-    >
-      {listener.kind === "connected" ? (
-        <Connected
-          hasAgent={listener.hasAgent}
-          onDisconnect={live.actions.disconnect}
-        />
-      ) : (
-        <ConnectSteps
-          hasFile={hasFile}
-          listener={listener}
-          onConnect={live.actions.connect}
-        />
-      )}
-    </Fold>
+    <div className="dt-live-agent">
+      <section aria-label={AGENT_NAME}>
+        <h3>{AGENT_NAME}</h3>
+        {listener.kind === "connected" ? (
+          <Connected
+            hasAgent={listener.hasAgent}
+            onDisconnect={actions.disconnect}
+          />
+        ) : (
+          <ConnectSteps listener={listener} onConnect={actions.connect} />
+        )}
+      </section>
+      <ByFile live={live} />
+    </div>
   );
 }

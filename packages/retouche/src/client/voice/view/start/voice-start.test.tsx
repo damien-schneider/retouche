@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { DEV_KEEPS } from "../spots/voice-view";
 import { VoiceStart } from "./voice-start";
 
 afterEach(cleanup);
@@ -29,7 +30,7 @@ function showStart(): StartScreen {
         });
       }}
     >
-      <VoiceStart />
+      <VoiceStart keeps={DEV_KEEPS} />
     </div>
   );
   return { escapesPassedOn: () => escapes };

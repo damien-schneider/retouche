@@ -1,8 +1,8 @@
 import { useHeldSpace } from "../../page/use-held-space";
 import {
   PHASE_TRAITS,
+  type Recorder,
   type RecorderPhase,
-  type Voice,
   type VoiceFeed,
 } from "../../voice";
 import { LiveCaption, SpaceHint } from "./live-caption";
@@ -36,8 +36,8 @@ const followsLevel = (feed: VoiceFeed) => (view: HTMLElement | null) => {
   return feed.subscribe(show);
 };
 
-export function VoiceRecording({ voice }: { voice: Voice }) {
-  const { feed, phase } = voice;
+export function VoiceRecording({ voice }: { voice: Recorder }) {
+  const { feed, naming, phase } = voice;
   const { isHearing } = PHASE_TRAITS[phase];
   const isHeld = useHeldSpace(isHearing);
   const look = RECORDING_LOOKS[phase];
@@ -60,7 +60,7 @@ export function VoiceRecording({ voice }: { voice: Voice }) {
         </p>
       )}
       <p className="dt-voice-live-meta">
-        {look.isPointing && <PointedChip feed={feed} />}
+        {look.isPointing && <PointedChip feed={feed} naming={naming} />}
         {isHearing && (
           <span className="dt-voice-hold" data-held={isHeld}>
             <SpaceHint isHeld={isHeld} />

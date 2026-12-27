@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ENDPOINTS, type VoiceSession } from "../../../../protocol";
 import type { RefreshRoute } from "../../../route/use-dev-route";
 import { focusedIn } from "../../../testing/layer-page";
+import { COPY_ALL_NAME } from "../../feedback/copy/copy-button";
 import {
   readyRoute,
   setUpVoicePage,
@@ -16,7 +17,6 @@ import {
   voiceSession,
 } from "../../testing/voice-fixture";
 import { useVoice } from "../../use-voice";
-import { COPY_ALL_NAME } from "../session-actions";
 import {
   BACK_TO_SESSION_NAME,
   BACK_TO_START_NAME,

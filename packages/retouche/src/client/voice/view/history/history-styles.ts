@@ -18,7 +18,7 @@ export const HISTORY_STYLES = `
 .dt-voice-past-facts { flex: none; max-width: 60%; color: var(--rt-text-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dt-voice-past-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dt-voice-past-delete svg { width: 14px; height: 14px; }
-.dt-voice-past-delete[data-asking="true"] { width: 100%; padding: 0 8px 6px; }
+.dt-voice-past-delete[data-asking="true"] { order: 1; width: 100%; padding: 0 8px 6px; }
 .dt-voice-past-delete [data-variant="danger"] { color: var(--rt-error-ink); }
 .dt-voice-past :is(.dt-btn, .dt-voice-past-main)[aria-busy="true"] { opacity: .6; }
 /* The run line stays one line: the agent's name gives way first, the time and the count never wrap. */

@@ -14,8 +14,8 @@ import {
   voicePreview,
   voiceSession,
 } from "../../testing/voice-fixture";
+import { RETRY_NAME } from "../problem/problem-reason";
 import { VoiceHarness } from "../testing/voice-harness";
-import { RETRY_NAME } from "../voice-problem";
 import { NEXT_RUN_NAME } from "./next-run";
 
 afterEach(cleanup);

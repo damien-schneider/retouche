@@ -121,7 +121,7 @@ export const PANEL_STYLES = `
     opacity: 0; pointer-events: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   }
   .dt-body::before {
-    top: calc(-1 * var(--pad-top)); margin-bottom: calc(-1 * (var(--edge) + var(--gap))); mask-image: linear-gradient(to top, var(--ramp));
+    top: calc(-1 * var(--pad-top)); margin-block: calc(-1 * var(--pad-top)) calc(var(--pad-top) - var(--edge) - var(--gap)); mask-image: linear-gradient(to top, var(--ramp));
     animation: dt-edge-in linear both; animation-timeline: scroll(nearest); animation-range: 0 var(--edge);
   }
   .dt-body::after {

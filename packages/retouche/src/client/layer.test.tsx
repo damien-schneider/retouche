@@ -443,10 +443,10 @@ describe("comparing while the code is shown", () => {
 
 describe("voice sessions", () => {
   it.each([
-    [false, {}],
-    [true, { voice: true }],
+    [true, {}],
+    [false, { voice: false }],
   ])(
-    "offers a session only when the app turns voice on (%s)",
+    "offers a session unless the app turns voice off (%s)",
     async (isOffered, voiceProp) => {
       render(
         <>

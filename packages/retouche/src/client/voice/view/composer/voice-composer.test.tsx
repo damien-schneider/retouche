@@ -13,13 +13,13 @@ import {
   voicePassage,
   voiceSession,
 } from "../../testing/voice-fixture";
+import { DevComposer } from "./dev-composer";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,
   RESUME_NAME,
   START_NAME,
   STOP_NAME,
-  VoiceComposer,
 } from "./voice-composer";
 
 afterEach(cleanup);
@@ -31,12 +31,12 @@ function recorder() {
 describe("the recorder before recording", () => {
   it("turns the start button into the stop button without losing focus", () => {
     const idle = fakeVoice();
-    const { rerender } = render(<VoiceComposer voice={idle.voice} />);
+    const { rerender } = render(<DevComposer voice={idle.voice} />);
     const start = screen.getByRole("button", { name: START_NAME });
     start.focus();
 
     fireEvent.click(start);
-    rerender(<VoiceComposer voice={fakeVoice({ phase: "starting" }).voice} />);
+    rerender(<DevComposer voice={fakeVoice({ phase: "starting" }).voice} />);
 
     expect(idle.actions.start).toHaveBeenCalledOnce();
     const stop = screen.getByRole("button", { name: STOP_NAME });
@@ -47,7 +47,7 @@ describe("the recorder before recording", () => {
   it("records more where a session left off", () => {
     const session = voiceSession({ passages: [voicePassage("p1")] });
     const { actions, voice } = fakeVoice({ session });
-    render(<VoiceComposer voice={voice} />);
+    render(<DevComposer voice={voice} />);
 
     fireEvent.click(screen.getByRole("button", { name: RECORD_MORE_NAME }));
 
@@ -60,7 +60,7 @@ describe("the recorder before recording", () => {
       isBlocked: true,
       problem: "route-missing",
     });
-    render(<VoiceComposer voice={voice} />);
+    render(<DevComposer voice={voice} />);
 
     fireEvent.click(
       screen.getByRole("button", { description: /\S/, name: START_NAME })
@@ -71,7 +71,7 @@ describe("the recorder before recording", () => {
 
   it("reads out the reason right after the start button", () => {
     const { voice } = fakeVoice({ problem: "route-missing" });
-    render(<VoiceComposer voice={voice} />);
+    render(<DevComposer voice={voice} />);
     const start = screen.getByRole("button", { name: START_NAME });
     const describedBy = start.getAttribute("aria-describedby");
     const reason = screen.getByText(
@@ -88,7 +88,7 @@ describe("the recorder before recording", () => {
 describe("the recorder while recording", () => {
   it("keeps the time beside the stop button", () => {
     const { live, voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceComposer voice={voice} />);
+    render(<DevComposer voice={voice} />);
 
     act(() => {
       live({ elapsedMs: 65_400 });
@@ -99,7 +99,7 @@ describe("the recorder while recording", () => {
 
   it("stops while still waiting for the microphone", () => {
     const { actions, voice } = fakeVoice({ phase: "starting" });
-    render(<VoiceComposer voice={voice} />);
+    render(<DevComposer voice={voice} />);
 
     fireEvent.click(screen.getByRole("button", { name: STOP_NAME }));
 
@@ -111,7 +111,7 @@ describe("the recorder while recording", () => {
     render(
       <>
         <VoicePageLayer voice={voice} />
-        <VoiceComposer voice={voice} />
+        <DevComposer voice={voice} />
       </>
     );
     const pause = screen.getByRole("button", { name: PAUSE_NAME });
@@ -126,7 +126,7 @@ describe("the recorder while recording", () => {
 
   it("resumes from where it paused", () => {
     const { actions, voice } = fakeVoice({ phase: "paused" });
-    render(<VoiceComposer voice={voice} />);
+    render(<DevComposer voice={voice} />);
 
     fireEvent.click(screen.getByRole("button", { name: RESUME_NAME }));
 

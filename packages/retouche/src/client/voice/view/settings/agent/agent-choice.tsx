@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import { BUILT_IN_AGENTS, type ListedAgent } from "../../../../../protocol";
 import { AlertIcon } from "../../../../shell/icons";
-import { useReviewCopy } from "../../../feedback/use-review-copy";
+import { useReviewCopy } from "../../../feedback/copy/use-review-copy";
 import type { Voice } from "../../../voice";
 import { SelectField, type SelectOption } from "../choice";
 import { WritingOptions } from "../writing-options";

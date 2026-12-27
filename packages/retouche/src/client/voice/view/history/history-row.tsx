@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { VoiceSessionSummary } from "../../../../protocol";
 import { counted } from "../counted";
 import { DeleteControl } from "./delete-control";
@@ -26,6 +28,7 @@ export function HistoryRow({
   onDelete,
   onOpen,
   showsPage,
+  tool,
 }: {
   entry: VoiceSessionSummary;
   isCurrent: boolean;
@@ -34,6 +37,7 @@ export function HistoryRow({
   onDelete: () => Promise<boolean>;
   onOpen: () => void;
   showsPage: boolean;
+  tool: ReactNode;
 }) {
   const body = (
     <>
@@ -59,7 +63,8 @@ export function HistoryRow({
           {body}
         </button>
       )}
-      <DeleteControl noun="session" onDelete={onDelete} />
+      <DeleteControl onDelete={onDelete} />
+      {tool}
     </li>
   );
 }

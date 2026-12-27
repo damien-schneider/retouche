@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { COPY_ALL_NAME } from "../../feedback/copy/copy-button";
 import { VoicePageLayer } from "../../page/voice-page-layer";
 import {
   type FakeVoice,
@@ -11,16 +12,18 @@ import {
 } from "../../testing/voice-fixture";
 import { RECORDER_PHASES, type RecorderPhase } from "../../voice";
 import { SESSION_NAME, VoiceToggle } from "../../voice-toggle";
+import { DevComposer } from "../composer/dev-composer";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,
   RESUME_NAME,
   STOP_NAME,
-  VoiceComposer,
 } from "../composer/voice-composer";
-import { COPY_ALL_NAME } from "../session-actions";
 import { AGENT_NAME } from "../settings/agent/agent-choice";
-import { BROWSER_NAME, LISTENING_GROUP_NAME } from "../settings/hearing-choice";
+import {
+  BROWSER_NAME,
+  LISTENING_GROUP_NAME,
+} from "../settings/language-select";
 import { SESSIONS_NAME } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
 import { VoiceRecording } from "./voice-recording";
@@ -160,7 +163,7 @@ describe("the panel's voice place in every phase", () => {
 
 describe("the recorder in every phase", () => {
   it.each(RECORDER_PHASES)("while %s", (phase) => {
-    render(<VoiceComposer voice={voiceIn(phase).voice} />);
+    render(<DevComposer voice={voiceIn(phase).voice} />);
     const recorder = screen.getByRole("group", { name: "Recorder" });
 
     expect(buttonsIn(recorder)).toStrictEqual(RECORDER[phase]);

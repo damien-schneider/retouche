@@ -1,6 +1,8 @@
 import { fireEvent, render, within } from "@testing-library/react";
 import { type Mock, vi } from "vitest";
 
+import type { VoiceSessionSummary } from "../../../../protocol";
+import { UNNAMED } from "../../../picker/element/element-naming";
 import {
   fakeVoice,
   voiceMoment,
@@ -9,10 +11,10 @@ import {
   voiceShot,
 } from "../../../voice/testing/voice-fixture";
 import type { VoiceLive } from "../../../voice/voice";
-import type { Live, LiveActions, LiveSummary } from "../../live";
-import { OPEN_NAME } from "../live-dock";
-import { LiveOverlay } from "../live-overlay";
-import { PANEL_NAME } from "../panel/live-panel";
+import type { Live, LiveActions } from "../../live";
+import { LiveOverlay, OPEN_NAME } from "../live-overlay";
+
+export const PICK_NAME = "Pick an element";
 
 type FakeLiveActions = {
   [Name in keyof LiveActions]: Mock<LiveActions[Name]>;
@@ -28,14 +30,13 @@ export const RECORDED = voiceSession({
 
 export function liveSummary(
   id: string,
-  overrides: Partial<LiveSummary> = {}
-): LiveSummary {
+  overrides: Partial<VoiceSessionSummary> = {}
+): VoiceSessionSummary {
   return {
     id,
-    isRecording: false,
-    label: `Recording ${id}`,
+    itemCount: 1,
+    label: `Session ${id}`,
     page: "/",
-    passages: 1,
     recordedMs: 12_000,
     startedAt: Date.UTC(2025, 0, 1, 9),
     ...overrides,
@@ -48,6 +49,8 @@ function fakeActions(): FakeLiveActions {
     disconnect: vi.fn<LiveActions["disconnect"]>(),
     download: vi.fn<LiveActions["download"]>().mockResolvedValue(),
     loadShot: vi.fn<LiveActions["loadShot"]>().mockResolvedValue("blob:shot"),
+    newSession: vi.fn<LiveActions["newSession"]>(),
+    openSession: vi.fn<LiveActions["openSession"]>().mockResolvedValue("found"),
     pause: vi.fn<LiveActions["pause"]>(),
     readCode: vi
       .fn<LiveActions["readCode"]>()
@@ -64,7 +67,7 @@ function fakeActions(): FakeLiveActions {
 
 type LiveState = Partial<Omit<Live, "actions" | "feed">>;
 
-interface ShownLive {
+export interface ShownLive {
   actions: FakeLiveActions;
   /** What has the focus inside the overlay. */
   focused: () => Element | null;
@@ -87,6 +90,8 @@ export function showLive(
   first: LiveState = {},
   { hasNotes = false, isSentToSite = false } = {}
 ): ShownLive {
+  // Whether the panel is open outlives a reload, so the test before would open this one.
+  sessionStorage.clear();
   const actions = fakeActions();
   const { live: hear, voice } = fakeVoice();
   let live: Live = {
@@ -96,10 +101,13 @@ export function showLive(
     isSettling: false,
     language: "en-US",
     listener: { kind: "off", problem: null },
+    naming: UNNAMED,
     phase: "idle",
     problem: null,
+    recordStarts: 0,
     session: null,
     sessions: [],
+    shotUrls: new Map([["shot1", "blob:shot"]]),
     upload: null,
     ...first,
   };
@@ -123,7 +131,16 @@ export function showLive(
 /** The panel of the same overlay, opened the way its reader opens it. */
 export function openPanel({ overlay }: ShownLive): HTMLElement {
   fireEvent.click(
-    within(overlay).getByRole("button", { name: new RegExp(`^${OPEN_NAME}`) })
+    within(barOf(overlay)).getByRole("button", { name: OPEN_NAME })
   );
-  return within(overlay).getByRole("dialog", { name: PANEL_NAME });
+  return panelOf(overlay);
+}
+
+/** Both the bar and the panel stay in the document, and hold some of the same buttons. */
+export function barOf(overlay: HTMLElement): HTMLElement {
+  return within(overlay).getByRole("toolbar", { name: "Retouche" });
+}
+
+export function panelOf(overlay: HTMLElement): HTMLElement {
+  return within(overlay).getByRole("complementary", { name: "Retouche panel" });
 }

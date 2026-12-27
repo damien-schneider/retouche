@@ -8,7 +8,6 @@ import { ElementTypography } from "../../../picker/element/element-typography";
 import { NoteForm } from "../../../picker/notes/note-form";
 import { ArrowUpIcon, ChevronDownIcon } from "../../../shell/icons";
 import { LiveElementCode } from "./live-element-code";
-import { PICKING_BAR_ROOM } from "./picking-bar";
 import type { LiveNotes } from "./use-live-notes";
 
 export const SEND_NOTE_NAME = "Send note";
@@ -97,7 +96,6 @@ export function LiveNoteCard({
   return (
     <NoteForm
       actions={<SendRow hasText={draft.trim() !== ""} />}
-      bottomRoom={PICKING_BAR_ROOM}
       draft={draft}
       element={element}
       layerRef={layerRef}

@@ -32,7 +32,7 @@ export function CodeForm({
   const wrongId = useId();
   return (
     <form
-      className="dt-live-code"
+      className="dt-live-code-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!isConnecting) {

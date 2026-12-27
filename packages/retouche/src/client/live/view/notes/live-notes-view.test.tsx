@@ -6,13 +6,10 @@ import {
   voicePassage,
   voiceSession,
 } from "../../../voice/testing/voice-fixture";
-import { OPEN_NAME } from "../live-dock";
-import { LIVE_HINTS } from "../live-problem";
-import { RECORD_NAME, WRITE_NAME } from "../panel/live-panel";
-import { openPanel, RECORDED, showLive } from "../testing/fake-live";
+import { START_NAME } from "../../../voice/view/composer/voice-composer";
+import { openPanel, PICK_NAME, RECORDED, showLive } from "../testing/fake-live";
 import { NOTES_PAGE, onPage, showNotes } from "../testing/notes-page";
 import { SEND_NOTE_NAME, STYLES_NAME } from "./live-note-card";
-import { DONE_NAME } from "./picking-bar";
 
 beforeAll(giveElementsSize);
 
@@ -36,19 +33,17 @@ describe("a site that has not turned notes on", () => {
     const panel = openPanel(shown);
 
     expect(
-      within(panel).getByRole("button", { name: RECORD_NAME })
+      within(panel).getByRole("button", { name: START_NAME })
     ).toBeTruthy();
-    expect(
-      within(panel).queryByRole("button", { name: WRITE_NAME })
-    ).toBeNull();
-    expect(panel.textContent).not.toContain(WRITE_NAME);
+    expect(within(panel).queryByRole("button", { name: PICK_NAME })).toBeNull();
+    expect(panel.textContent).not.toMatch(/write/i);
   });
 });
 
 describe("writing about an element", () => {
   it("sends what was typed with the element it is about, on Enter", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("  Make it green ");
     shown.pressKey("Enter");
@@ -62,7 +57,7 @@ describe("writing about an element", () => {
 
   it("sends nothing for an empty note", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("   ");
     shown.pressKey("Enter");
@@ -74,7 +69,7 @@ describe("writing about an element", () => {
 
   it("moves to another element with what was typed", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("Larger");
     shown.pick("p");
@@ -87,7 +82,7 @@ describe("writing about an element", () => {
 
   it("starts the next note empty", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("Larger");
     shown.pressKey("Enter");
@@ -105,7 +100,7 @@ describe("picking on a live page", () => {
       clicks += 1;
     });
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
 
     expect(clicks).toBe(0);
@@ -120,7 +115,7 @@ describe("leaving a note", () => {
     };
     document.addEventListener("keydown", hear);
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("Larger");
 
@@ -132,15 +127,15 @@ describe("leaving a note", () => {
     expect(afterOne.field).toBeNull();
     expect(afterOne.layer).not.toBeNull();
     expect(shown.layer()).toBeNull();
-    expect(shown.button(WRITE_NAME)).not.toBeNull();
+    expect(shown.picker()).not.toBeNull();
     expect(shown.actions.write).not.toHaveBeenCalled();
     expect(heard).toStrictEqual([]);
   });
 
   it("gives the keys back to the site once done", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
-    shown.press(DONE_NAME);
+    shown.togglePicking();
+    shown.togglePicking();
 
     const wasLeftAlone = fireEvent.keyDown(document.body, { key: "Escape" });
 
@@ -149,14 +144,14 @@ describe("leaving a note", () => {
 });
 
 describe("coming back to a note that was not sent", () => {
-  it("keeps what was typed when Done is pressed, for the next time", () => {
+  it("keeps what was typed when picking is turned off, for the next time", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("Larger");
-    shown.press(DONE_NAME);
+    shown.togglePicking();
     const whileDone = shown.field();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
 
     expect(whileDone).toBeNull();
     expect(shown.field()).toHaveProperty("value", "Larger");
@@ -164,12 +159,12 @@ describe("coming back to a note that was not sent", () => {
 
   it("keeps what was typed for another element when its own left the page", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("Larger");
-    shown.press(DONE_NAME);
+    shown.togglePicking();
     onPage("button").remove();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     const reopened = shown.field();
     shown.pick("p");
 
@@ -192,7 +187,7 @@ function coverNothing(): void {
 function written() {
   const shown = showNotes({}, { isSentToSite: true });
   shown.actions.write.mockReturnValueOnce("n1").mockReturnValueOnce("n2");
-  shown.press(WRITE_NAME);
+  shown.togglePicking();
   shown.pick("button");
   shown.type("Larger");
   shown.pressKey("Enter");
@@ -246,6 +241,7 @@ describe("what is said about notes already written", () => {
 
   it("say so when the browser could not keep them", () => {
     const shown = written();
+    shown.press("Close Retouche panel");
     shown.report({
       problem: "save-failed",
       session: sessionWith("n1", "n2"),
@@ -253,14 +249,14 @@ describe("what is said about notes already written", () => {
     });
 
     const alert = within(shown.overlay).getByRole("alert");
-    expect(alert.textContent).toContain(LIVE_HINTS["save-failed"]);
+    expect(alert.textContent).toContain("Couldn’t save");
   });
 });
 
 describe("reading an element's styles", () => {
   it("shows its measured typography, and stays open for the next element", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     const closed = within(shown.overlay).queryByRole("list", {
       name: "Typography",
@@ -289,13 +285,13 @@ describe("a browser without a microphone", () => {
   it("can still write, and is told how", () => {
     const shown = showNotes({ ...BLOCKED, sessions: [] });
     const { textContent } = shown.panel;
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     shown.pick("button");
     shown.type("Larger");
     shown.pressKey("Enter");
 
-    expect(textContent).toContain(WRITE_NAME);
-    expect(textContent).not.toMatch(/your voice|press record/i);
+    expect(textContent).toMatch(/press the pick button/);
+    expect(textContent).not.toMatch(/what you say/i);
     expect(shown.actions.write).toHaveBeenCalledOnce();
   });
 });
@@ -304,17 +300,17 @@ describe("a recording and a note", () => {
   it("waits for the last words of a recording before a note can be written", () => {
     const shown = showNotes({ isSettling: true, session: RECORDED });
 
-    expect(shown.button(WRITE_NAME)).toHaveProperty("disabled", true);
+    expect(shown.picker()).toHaveProperty("disabled", true);
   });
 
   it("gives the page to a recording that starts", () => {
     const shown = showNotes();
-    shown.press(WRITE_NAME);
+    shown.togglePicking();
     act(() => {
       shown.report({ phase: "recording" });
     });
 
     expect(shown.layer()).toBeNull();
-    expect(shown.button(OPEN_NAME)).toBeNull();
+    expect(shown.picker()).toBeNull();
   });
 });

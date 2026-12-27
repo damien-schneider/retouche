@@ -1,26 +1,26 @@
-import type { Crumb } from "../../../panel/panel-head";
-import { EyeIcon, HistoryIcon } from "../../../shell/icons";
-import type { VoiceSpot } from "../../../use-layer-navigation";
-import { PHASE_TRAITS, type Voice } from "../../voice";
-import { dayAndTime, useNow } from "../history/time-ago";
-import { hasNextRun, NEXT_RUN_NAME, NextRunTray } from "../sent/next-run";
-import { NEW_SESSION_NAME } from "../session-actions";
-import { HeadTool } from "./head-tool";
+import type { ReactNode } from "react";
 
+import type { Crumb } from "../../../panel/panel-head";
+import { HistoryIcon } from "../../../shell/icons";
+import type { VoiceSpot } from "../../../use-layer-navigation";
+import { PHASE_TRAITS, type Recorder } from "../../voice";
+import { dayAndTime, useNow } from "../history/time-ago";
+
+export const NEW_SESSION_NAME = "New session";
 export const SESSIONS_NAME = "Sessions";
 export const BACK_TO_SESSION_NAME = "Back to the session";
 export const BACK_TO_START_NAME = "Back to start";
 
-export function shownSpot(spot: VoiceSpot, voice: Voice): VoiceSpot {
+export function shownSpot(spot: VoiceSpot, voice: Recorder): VoiceSpot {
   const isUnderway = PHASE_TRAITS[voice.phase].isUnderway;
   return spot === "history" && isUnderway ? "session" : spot;
 }
 
-function hasSaid(voice: Voice): boolean {
+function hasSaid(voice: Recorder): boolean {
   return voice.session !== null && voice.session.passages.length > 0;
 }
 
-function VoiceTitle({ spot, voice }: { spot: VoiceSpot; voice: Voice }) {
+function VoiceTitle({ spot, voice }: { spot: VoiceSpot; voice: Recorder }) {
   if (spot === "history") {
     return SESSIONS_NAME;
   }
@@ -43,11 +43,13 @@ function SessionDay({ at }: { at: number }) {
 function VoiceHeadTools({
   onSpot,
   spot,
+  tool,
   voice,
 }: {
   onSpot: (spot: VoiceSpot) => void;
   spot: VoiceSpot;
-  voice: Voice;
+  tool: ReactNode;
+  voice: Recorder;
 }) {
   if (spot !== "session") {
     return null;
@@ -73,17 +75,13 @@ function VoiceHeadTools({
           )}
         </button>
       )}
-      {hasNextRun(voice) && (
-        <HeadTool icon={<EyeIcon />} name={NEXT_RUN_NAME}>
-          <NextRunTray voice={voice} />
-        </HeadTool>
-      )}
+      {tool}
     </span>
   );
 }
 
 function startBack(
-  voice: Voice,
+  voice: Recorder,
   onSpot: (spot: VoiceSpot) => void
 ): Crumb["back"] {
   if (!hasSaid(voice) || PHASE_TRAITS[voice.phase].isUnderway) {
@@ -102,9 +100,11 @@ export function voiceCrumb(options: {
   onBack: () => void;
   onSpot: (spot: VoiceSpot) => void;
   spot: VoiceSpot;
-  voice: Voice;
+  /** Shown beside Sessions while the session is. */
+  tool: ReactNode;
+  voice: Recorder;
 }): Crumb {
-  const { onBack, onSpot, voice } = options;
+  const { onBack, onSpot, tool, voice } = options;
   const spot = shownSpot(options.spot, voice);
   return {
     back:
@@ -115,6 +115,8 @@ export function voiceCrumb(options: {
     stepper: null,
     tab: "session",
     title: <VoiceTitle spot={spot} voice={voice} />,
-    tools: <VoiceHeadTools onSpot={onSpot} spot={spot} voice={voice} />,
+    tools: (
+      <VoiceHeadTools onSpot={onSpot} spot={spot} tool={tool} voice={voice} />
+    ),
   };
 }

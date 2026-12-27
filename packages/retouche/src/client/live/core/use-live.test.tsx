@@ -42,7 +42,6 @@ describe("a recording on a deployed page", () => {
     expect(sessions).toMatchObject([
       {
         id: session?.id,
-        isRecording: false,
         label: "this button should be blue",
         page: "/plans",
       },
@@ -146,6 +145,12 @@ describe("leaving the page", () => {
   });
 });
 
+async function open(id: string) {
+  const opening = live().actions.openSession(id);
+  await wait(500);
+  return await opening;
+}
+
 describe("several recordings", () => {
   it("starts a new one after the first ended", async () => {
     await openPage();
@@ -154,9 +159,73 @@ describe("several recordings", () => {
     await record("second");
 
     expect(live().sessions).toMatchObject([
-      { isRecording: true, label: "second" },
-      { isRecording: false, label: "first" },
+      { label: "second" },
+      { label: "first" },
     ]);
+  });
+});
+
+describe("opening a saved session", () => {
+  it("opens a saved one again, adds to it, and finds it there on the next page", async () => {
+    await openPage();
+    await record("first");
+    await stop();
+    const id = live().session?.id ?? "";
+    await record("second");
+    await stop();
+
+    await open(id);
+    const shown = live().session?.passages.map(({ text }) => text);
+    await press(() => {
+      live().actions.resume();
+    });
+    listening().conclude("and larger");
+    await wait(2000);
+    await stop();
+    await reload();
+    await wait(500);
+
+    expect(shown).toStrictEqual(["first"]);
+    expect(live().session?.id).toBe(id);
+    expect(live().session?.passages.map(({ text }) => text)).toStrictEqual([
+      "first",
+      "and larger",
+    ]);
+    expect(live().sessions).toHaveLength(2);
+  });
+
+  it("keeps the open one when the one asked for is gone or can't be read", async () => {
+    await openPage();
+    await record("first");
+    await stop();
+
+    const missing = await open("no-such-session");
+    const refused = vi
+      .spyOn(IDBObjectStore.prototype, "get")
+      .mockImplementation(() => {
+        throw new DOMException("The database is closing", "InvalidStateError");
+      });
+    const failed = await open(live().session?.id ?? "");
+    refused.mockRestore();
+
+    expect(missing).toBe("missing");
+    expect(failed).toBe("failed");
+    expect(live().session?.passages[0]?.text).toBe("first");
+  });
+});
+
+describe("leaving the open session", () => {
+  it("goes back to an empty session, and keeps the one it leaves", async () => {
+    await openPage();
+    await record("first");
+    await stop();
+
+    await press(() => {
+      live().actions.newSession();
+    });
+
+    expect(live().session).toBeNull();
+    expect(live().sessions).toMatchObject([{ label: "first" }]);
   });
 
   it("forgets the open one when it is removed, for the next page too", async () => {

@@ -9,29 +9,32 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import type { ListedAgent } from "../../../protocol";
-import { openOptions, pickOption } from "../../testing/select-field";
-import { CONVERSATION_NAME } from "../feedback/feedback-list";
+import type { ListedAgent } from "../../../../protocol";
+import { openOptions, pickOption } from "../../../testing/select-field";
 import {
   fakeVoice,
   voiceFeedback,
   voicePassage,
   voiceSession,
-} from "../testing/voice-fixture";
-import type { Voice, VoiceProblem } from "../voice";
-import { VoiceView } from "../voice-view";
+} from "../../testing/voice-fixture";
+import type { Voice, VoiceProblem } from "../../voice";
+import { DevComposer } from "../composer/dev-composer";
 import {
   PAUSE_NAME,
   RECORD_MORE_NAME,
   START_NAME,
-  VoiceComposer,
-} from "./composer/voice-composer";
-import { AGENT_NAME, AGENT_SELECT_NAME } from "./settings/agent/agent-choice";
-import { LISTENING_GROUP_NAME as LISTENING_NAME } from "./settings/hearing-choice";
-import { LANGUAGE_NAME } from "./settings/language-select";
-import { LIVE_NAME } from "./settings/writing-options";
-import { VoiceHarness } from "./testing/voice-harness";
-import { PROBLEM_HINTS, RETRY_NAME } from "./voice-problem";
+} from "../composer/voice-composer";
+import { RETRY_NAME } from "../problem/problem-reason";
+import { PROBLEM_HINTS } from "../problem/voice-problem";
+import { CONVERSATION_NAME } from "../session-frame";
+import { AGENT_NAME, AGENT_SELECT_NAME } from "../settings/agent/agent-choice";
+import {
+  LISTENING_GROUP_NAME as LISTENING_NAME,
+  LANGUAGE_NAME,
+} from "../settings/language-select";
+import { LIVE_NAME } from "../settings/writing-options";
+import { VoiceHarness } from "../testing/voice-harness";
+import { VoiceView } from "./voice-view";
 
 const CLAUDE: ListedAgent = {
   id: "claude",
@@ -82,7 +85,7 @@ function showPlace(voice: Voice) {
   return render(
     <>
       <VoiceView editor={null} voice={voice} />
-      <VoiceComposer voice={voice} />
+      <DevComposer voice={voice} />
     </>
   );
 }
@@ -210,7 +213,7 @@ describe("the recorder saying why", () => {
       const problem = "speech-silent";
       const { voice } = fakeVoice({ phase, problem, session: spoken });
       const session = render(<VoiceView editor={null} voice={voice} />);
-      const recorder = render(<VoiceComposer voice={voice} />);
+      const recorder = render(<DevComposer voice={voice} />);
 
       expect(session.container.textContent).not.toContain(hintOf(problem));
       expect(recorder.container.textContent).toContain(hintOf(problem));

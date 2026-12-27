@@ -10,8 +10,8 @@ import {
 import { EDITOR_NAME } from "../../../code/code-panel";
 import { siteEditorUrl } from "../../../code/editor-url";
 import { elementTag } from "../../../panel/element-names";
+import { RETRY_NAME } from "../../view/problem/problem-reason";
 import { isLanding } from "../../view/run/card-landing";
-import { RETRY_NAME } from "../../view/voice-problem";
 import type { Voice } from "../../voice";
 import { type DevelopEnd, developInto } from "./develop/develop-loop";
 import { planFigure } from "./figure-geometry";

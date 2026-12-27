@@ -73,7 +73,7 @@ Each step of the code trace ends with a prompt, placed where its change lands: w
 | Add a variant for this style | Under the component | Add a variant carrying the override and use it at the call site |
 | Allow on every _component_ | Under the config | Add the `allow` entry shown above it to `retouche.config.ts`, so that override stops being reported on every instance of the component |
 
-With the dev route, the `allow` entry is shown inside your `retouche.config.ts`, at the line it would take, with the file's own line numbers around it and the rest of the file a click away. When the file can't be read, or its `allow` list doesn't open on a line of its own, the entry is shown alone. The prompts and the entry need no dev route.
+With the dev route, the `allow` entry is shown inside your `retouche.config.ts`, at the line it would take, with the file's own line numbers around it and the rest of the file a click away. When the file can't be read, or its `allow` list doesn't open on a line of its own, the entry is shown alone. The file is found in any folder of the app. The prompts and the entry need no dev route.
 
 ## Nested corners
 

@@ -74,7 +74,7 @@ describe("a request typed on a deployed page", () => {
       { stamps: [[STAMP]], text: "Make it blue" },
     ]);
     expect(session?.endedAt).toStrictEqual(expect.any(Number));
-    expect(sessions).toMatchObject([{ id: session?.id, passages: 1 }]);
+    expect(sessions).toMatchObject([{ id: session?.id, itemCount: 1 }]);
     expect(live().phase).toBe("idle");
     expect(live().problem).toBeNull();
     expect(strayRequests()).toStrictEqual([]);

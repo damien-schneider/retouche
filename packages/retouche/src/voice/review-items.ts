@@ -48,8 +48,12 @@ function pointedAt(
   momentId: string | null | undefined
 ): Pick<ItemBase, "moment" | "screenshot"> {
   const moment = session.moments.find(({ id }) => id === momentId) ?? null;
-  const shot = session.shots.find(({ id }) => id === moment?.shotId);
-  return { moment, screenshot: shot?.path ?? null };
+  // A shot still in the browser that took it has no file yet.
+  const path = session.shots.find(({ id }) => id === moment?.shotId)?.path;
+  return {
+    moment,
+    screenshot: path === undefined || path === "" ? null : path,
+  };
 }
 
 function comparableWords(text: string): string[] {

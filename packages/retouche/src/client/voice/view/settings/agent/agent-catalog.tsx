@@ -4,8 +4,8 @@ import { type RefObject, use, useId, useRef, useState } from "react";
 import type { CatalogAgent } from "../../../../../protocol";
 import { PlusIcon } from "../../../../shell/icons";
 import { PopupContainer } from "../../../../shell/portal/overlay-root";
-import { CopyButton } from "../../../feedback/feedback-card";
-import type { ReviewCopy } from "../../../feedback/use-review-copy";
+import { CopyButton } from "../../../feedback/copy/copy-button";
+import type { Copier } from "../../../feedback/copy/use-copier";
 
 export const CATALOG_NAME = "Agents you can install";
 export const COPY_INSTALL_NAME = "Copy install command";
@@ -18,7 +18,7 @@ export function InstallCommand({
   copier,
   entry,
 }: {
-  copier: ReviewCopy;
+  copier: Copier;
   entry: CatalogAgent;
 }) {
   const { install, url } = entry;
@@ -59,7 +59,7 @@ function CatalogEntries({
   entries,
   listId,
 }: {
-  copier: ReviewCopy;
+  copier: Copier;
   entries: CatalogAgent[];
   listId: string;
 }) {
@@ -83,7 +83,7 @@ function CatalogList({
   entries,
   searchRef,
 }: {
-  copier: ReviewCopy;
+  copier: Copier;
   entries: CatalogAgent[];
   searchRef: RefObject<HTMLInputElement | null>;
 }) {
@@ -122,7 +122,7 @@ export function CatalogButton({
   copier,
   entries,
 }: {
-  copier: ReviewCopy;
+  copier: Copier;
   entries: CatalogAgent[];
 }) {
   const container = use(PopupContainer);

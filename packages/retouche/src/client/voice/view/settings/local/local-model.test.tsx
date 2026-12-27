@@ -20,7 +20,8 @@ import {
 import { fakeVoice } from "../../../testing/voice-fixture";
 import type { ModelDownload, Voice } from "../../../voice";
 import { VoiceHarness } from "../../testing/voice-harness";
-import { LISTENING_GROUP_NAME, SPEECH_TO_TEXT_NAME } from "../hearing-choice";
+import { SPEECH_TO_TEXT_NAME } from "../hearing-choice";
+import { LISTENING_GROUP_NAME } from "../language-select";
 import { CANCEL_DOWNLOAD_NAME, CONFIRM_DELETE_NAME } from "./local-model";
 
 const DELETE_NAME = "Delete Local small";

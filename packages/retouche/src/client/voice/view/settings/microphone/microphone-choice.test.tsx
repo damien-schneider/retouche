@@ -19,7 +19,7 @@ import {
 import { fakeVoice } from "../../../testing/voice-fixture";
 import type { Voice } from "../../../voice";
 import { VoiceHarness } from "../../testing/voice-harness";
-import { LISTENING_GROUP_NAME } from "../hearing-choice";
+import { LISTENING_GROUP_NAME } from "../language-select";
 import { MICROPHONE_NAME, TEST_MICROPHONE_NAME } from "./microphone-choice";
 
 const MICROPHONES = ["MacBook Pro Microphone", "Studio Display Microphone"];

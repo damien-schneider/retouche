@@ -1,7 +1,13 @@
-import type { Live, LiveActions, LiveSummary } from "../src/client/live/live";
+import type { Live, LiveActions } from "../src/client/live/live";
+import { UNNAMED } from "../src/client/picker/element/element-naming";
 import type { VoiceFeed, VoiceLive } from "../src/client/voice/voice";
 import type { LiveCodePlace } from "../src/live/live-protocol";
-import type { VoiceMoment, VoicePassage, VoiceSession } from "../src/protocol";
+import type {
+  VoiceMoment,
+  VoicePassage,
+  VoiceSession,
+  VoiceSessionSummary,
+} from "../src/protocol";
 
 const SHOT = { height: 800, width: 1280 };
 const BUTTON = { height: 44, width: 190, x: 300, y: 340 };
@@ -94,28 +100,27 @@ const RECORDED = recording([
 
 function summary(
   id: string,
-  label: string | null,
+  label: string,
   minutesAgo: number
-): LiveSummary {
+): VoiceSessionSummary {
   return {
     id,
-    isRecording: false,
+    itemCount: 2,
     label,
     page: "/",
-    passages: 2,
     recordedMs: 42_000,
     startedAt: Date.now() - minutesAgo * MINUTE,
   };
 }
 
 const SAVED = [
-  summary("open", RECORDED.passages[0]?.text ?? null, 2),
+  summary("open", RECORDED.passages[0]?.text ?? "", 2),
   summary(
     "yesterday",
     "The logo sits too close to the menu on small screens",
     1500
   ),
-  { ...summary("older", null, 4300), page: "/checkout" },
+  { ...summary("older", "", 4300), page: "/checkout" },
 ];
 
 const IDLE: Omit<Live, "actions" | "feed"> = {
@@ -123,10 +128,13 @@ const IDLE: Omit<Live, "actions" | "feed"> = {
   isSettling: false,
   language: "en-US",
   listener: { kind: "off", problem: null },
+  naming: UNNAMED,
   phase: "idle",
   problem: null,
+  recordStarts: 0,
   session: null,
   sessions: [],
+  shotUrls: new Map(),
   upload: null,
 };
 
@@ -201,6 +209,14 @@ function recorderActions(update: LiveUpdate) {
     }));
   };
   return {
+    newSession: () => {
+      move("idle", { session: null });
+    },
+    openSession: async (id: string) => {
+      await Promise.resolve();
+      move("idle", { session: { ...RECORDED, id } });
+      return "found" as const;
+    },
     pause: () => {
       move("paused");
     },
@@ -270,16 +286,26 @@ export function fakeActions(update: LiveUpdate): LiveActions {
   return {
     ...handoverActions(update),
     ...recorderActions(update),
-    loadShot: drawnPage,
+    loadShot: async (shotId) => {
+      const url = await drawnPage();
+      if (url !== null) {
+        update((live) => ({
+          ...live,
+          shotUrls: new Map([...live.shotUrls, [shotId, url]]),
+        }));
+      }
+      return url;
+    },
     readCode: async () => await Promise.resolve({ places: DEMO_PLACES }),
     remove: async (id) => {
       await Promise.resolve();
       update((live) => ({
         ...live,
         session: live.session?.id === id ? null : live.session,
-        sessions: Array.isArray(live.sessions)
-          ? live.sessions.filter((each) => each.id !== id)
-          : live.sessions,
+        sessions:
+          live.sessions === null || live.sessions === "unreadable"
+            ? live.sessions
+            : live.sessions.filter((each) => each.id !== id),
       }));
     },
     setLanguage: (language) => {

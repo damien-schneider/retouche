@@ -1,21 +1,32 @@
-import { type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-import type { VoiceSession } from "../../../../protocol";
+import type { VoiceSession, VoiceSessionSummary } from "../../../../protocol";
 import { AlertIcon } from "../../../shell/icons";
-import type { SessionLoad } from "../../session/sync/session-sync";
-import type { Voice } from "../../voice";
+import type { Recorder } from "../../voice";
 import { SESSIONS_NAME } from "../spots/voice-head";
 import { HistoryRow } from "./history-row";
 import { useNow } from "./time-ago";
-import { type HistoryState, useSessionHistory } from "./use-session-history";
 
 export const SAVED_SESSIONS_NAME = "Saved sessions";
 export const TRY_AGAIN_NAME = "Try again";
 
-const OPEN_NOTICES: Record<Exclude<SessionLoad, "found">, string> = {
-  failed: "Retouche couldn’t open that session. Is the dev server running?",
-  missing: "That session’s files are gone, so it was taken off the list.",
-};
+const MISSING_NOTICE = "That session is gone, so it was taken off the list.";
+
+export type HistoryState =
+  | { kind: "failed" }
+  | { kind: "loading" }
+  | { kind: "ready"; sessions: readonly VoiceSessionSummary[] };
+
+/** Where the saved sessions are read from. */
+export interface SessionShelf {
+  reload: () => Promise<void> | void;
+  /** Tells whether it went. */
+  remove: (id: string) => Promise<boolean>;
+  state: HistoryState;
+}
+
+/** The tool a row has beside its delete. */
+type RowTool = (entry: VoiceSessionSummary) => ReactNode;
 
 function HistoryFailed({ onRetry }: { onRetry: () => void }) {
   return (
@@ -42,9 +53,11 @@ interface HistoryPlace {
 function HistoryList({
   current,
   place,
+  renderTool,
 }: {
   current: VoiceSession | null;
   place: HistoryPlace;
+  renderTool: RowTool | undefined;
 }) {
   const { state } = place;
   const now = useNow();
@@ -72,6 +85,7 @@ function HistoryList({
             void place.open(entry.id);
           }}
           showsPage={showsPage}
+          tool={renderTool?.(entry)}
         />
       ))}
     </ul>
@@ -79,13 +93,13 @@ function HistoryList({
 }
 
 function useHistoryPlace(options: {
-  current: VoiceSession | null;
+  failedNotice: string;
   onOpened: () => void;
+  shelf: SessionShelf;
   spot: RefObject<HTMLElement | null>;
-  voice: Voice;
+  voice: Recorder;
 }): HistoryPlace {
-  const { current, onOpened, spot, voice } = options;
-  const history = useSessionHistory();
+  const { failedNotice, onOpened, shelf, spot, voice } = options;
   const [notice, setNotice] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const open = async (id: string) => {
@@ -101,19 +115,16 @@ function useHistoryPlace(options: {
       onOpened();
       return;
     }
-    setNotice(OPEN_NOTICES[outcome]);
-    // Reading the list again only helps when the files are gone; with the dev
+    setNotice(outcome === "missing" ? MISSING_NOTICE : failedNotice);
+    // Reading the list again only helps when the session is gone; with the dev
     // server down it would swap the list for a second error about the same cause.
     if (outcome === "missing") {
-      await history.reload();
+      await shelf.reload();
       spot.current?.focus();
     }
   };
   const remove = async (id: string) => {
-    const isDeleted = await history.remove(id);
-    if (isDeleted && id === current?.id) {
-      voice.actions.newSession();
-    }
+    const isDeleted = await shelf.remove(id);
     if (isDeleted) {
       spot.current?.focus();
     }
@@ -121,23 +132,30 @@ function useHistoryPlace(options: {
   };
   const retry = () => {
     spot.current?.focus();
-    void history.reload();
+    void shelf.reload();
   };
-  return { notice, open, opening, remove, retry, state: history.state };
+  return { notice, open, opening, remove, retry, state: shelf.state };
 }
 
 export function HistorySpot({
+  failedNotice,
   onOpened,
+  renderTool,
+  shelf,
   voice,
 }: {
+  /** What to say when a session can't be opened. */
+  failedNotice: string;
   onOpened: () => void;
-  voice: Voice;
+  renderTool?: RowTool;
+  shelf: SessionShelf;
+  voice: Recorder;
 }) {
   const spot = useRef<HTMLElement>(null);
   const { session } = voice;
   const current =
     session !== null && session.passages.length > 0 ? session : null;
-  const place = useHistoryPlace({ current, onOpened, spot, voice });
+  const place = useHistoryPlace({ failedNotice, onOpened, shelf, spot, voice });
   return (
     <section
       aria-label={SESSIONS_NAME}
@@ -145,7 +163,7 @@ export function HistorySpot({
       ref={spot}
       tabIndex={-1}
     >
-      <HistoryList current={current} place={place} />
+      <HistoryList current={current} place={place} renderTool={renderTool} />
       {place.notice !== null && (
         <p className="dt-voice-note" role="status">
           {place.notice}

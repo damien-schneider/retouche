@@ -3,7 +3,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { LiveCode, LiveCodePlace } from "../../../../live/live-protocol";
 import { giveElementsSize } from "../../../testing/layer-page";
-import { WRITE_NAME } from "../panel/live-panel";
 import { NOTES_PAGE, onPage, showNotes } from "../testing/notes-page";
 import { AROUND_NAME, CODE_NAME, OWN_NAME } from "./live-element-code";
 import { STYLES_NAME } from "./live-note-card";
@@ -51,7 +50,7 @@ async function showCode(places: LiveCode["places"] | Error) {
       await Promise.resolve();
     });
   };
-  shown.press(WRITE_NAME);
+  shown.togglePicking();
   await pick("button");
   const code = () =>
     within(shown.overlay).queryByRole("region", { name: CODE_NAME });

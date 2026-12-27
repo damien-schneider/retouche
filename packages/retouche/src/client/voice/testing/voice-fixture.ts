@@ -11,6 +11,7 @@ import {
   type VoiceSession,
   type VoiceStoredShot,
 } from "../../../protocol";
+import { COMPONENT_NAMING } from "../../picker/element/located-sites";
 import type { Edits } from "../edits/use-edits";
 import { UNFOLLOWED } from "../follow/use-follow";
 import type { RunActivity, RunFeed } from "../session/sync/analysis-run";
@@ -148,6 +149,7 @@ export function fakeVoice(
       isChecking: false,
       isOffered: true,
       isSettling: false,
+      naming: COMPONENT_NAMING,
       phase: "idle",
       preferences: {
         agent: "claude",

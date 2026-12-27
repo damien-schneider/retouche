@@ -12,6 +12,7 @@ import type {
   VoiceSession,
 } from "../../protocol";
 import type { VoiceFollow } from "../../voice/follow-cards";
+import type { ElementNaming } from "../picker/element/element-naming";
 import type { Edits } from "./edits/use-edits";
 import type { RunFeed } from "./session/sync/analysis-run";
 import type { SessionLoad } from "./session/sync/session-sync";
@@ -103,6 +104,39 @@ export interface VoiceFeed {
   subscribe: (listener: () => void) => () => void;
 }
 
+/** What every recorder does, on localhost and on a deployed site. */
+export interface RecorderActions {
+  loadShot: (shotId: string) => Promise<string | null>;
+  newSession: () => void;
+  openSession: (id: string) => Promise<SessionLoad>;
+  pause: () => void;
+  resume: () => void;
+  start: () => void;
+  stop: () => void;
+}
+
+export interface Recorder {
+  actions: RecorderActions;
+  feed: VoiceFeed;
+  // `problem` is sure to fail a start or resume until it is fixed outside the recorder.
+  isBlocked: boolean;
+  isSettling: boolean;
+  naming: ElementNaming;
+  phase: RecorderPhase;
+  problem: VoiceProblem | null;
+  recordStarts: number;
+  session: VoiceSession | null;
+  shotUrls: ReadonlyMap<string, string>;
+}
+
+/** Whether something went wrong that the person may not have seen. A blocker is said where recording starts. */
+export function hasNewProblem({
+  isBlocked,
+  problem,
+}: Pick<Recorder, "isBlocked" | "problem">): boolean {
+  return problem === "save-failed" || (problem !== null && !isBlocked);
+}
+
 export type VoiceAnalysis =
   | { kind: "idle" }
   | { agent: VoiceAgent; kind: "running" }
@@ -156,24 +190,20 @@ export interface ListeningActions {
   ) => Promise<string | null>;
 }
 
-export interface PanelActions extends ListeningActions {
-  newSession: () => void;
-  openSession: (id: string) => Promise<SessionLoad>;
+export interface PanelActions
+  extends
+    ListeningActions,
+    Pick<RecorderActions, "newSession" | "openSession"> {
   setFollowFast: (isFast: boolean) => void;
   setPreferences: (next: Partial<VoicePreferences>) => void;
 }
 
-export interface VoiceActions extends PanelActions {
+export interface VoiceActions extends PanelActions, RecorderActions {
   analyze: () => void;
   dismiss: (feedbackId: string) => void;
-  loadShot: (shotId: string) => Promise<string | null>;
-  pause: () => void;
   preview: (images: number) => Promise<VoiceAnalysisPreview>;
   restore: (feedbackId: string) => void;
-  resume: () => void;
   retrySync: () => void;
-  start: () => void;
-  stop: () => void;
   undo: (feedbackId: string) => void;
   uploadFigure: (
     upload: Omit<VoiceFigureUpload, "session">
@@ -188,28 +218,19 @@ export interface VoiceListeningOffer {
 
 export type FollowView = VoiceFollow;
 
-export interface Voice extends VoiceListeningOffer {
+export interface Voice extends Recorder, VoiceListeningOffer {
   actions: VoiceActions;
   agents: ListedAgent[] | null;
   analysis: VoiceAnalysis;
   catalog: CatalogAgent[];
   downloads: ReadonlyMap<LocalModel, ModelDownload>;
-  feed: VoiceFeed;
   edits: Edits;
   // The dev route has not answered yet, so the agents and transcribers on offer are unknown.
   isChecking: boolean;
-  // `problem` is sure to fail a start or resume until it is fixed outside the recorder.
-  isBlocked: boolean;
   isOffered: boolean;
   follow: FollowSetup | null;
   followed: FollowView;
-  isSettling: boolean;
-  phase: RecorderPhase;
   preferences: VoicePreferences;
-  problem: VoiceProblem | null;
-  recordStarts: number;
   routeError: string | null;
   run: RunFeed;
-  session: VoiceSession | null;
-  shotUrls: ReadonlyMap<string, string>;
 }

@@ -22,12 +22,12 @@ import {
   voiceSession,
   voiceShot,
 } from "../testing/voice-fixture";
-import { COPY_ALL_NAME } from "../view/session-actions";
-import { VoiceView } from "../voice-view";
-import { COPY_NAME, DISMISS_NAME } from "./feedback-card";
+import { VoiceView } from "../view/spots/voice-view";
+import { COPY_ALL_NAME, COPY_NAME } from "./copy/copy-button";
+import { DISMISS_NAME } from "./feedback-card";
 import { FULL_SCREEN_NAME } from "./figure/feedback-figure";
 import { CLOSE_SHOT_NAME, SHOT_NAME } from "./figure/shot-viewer";
-import { POINTED_NAME } from "./pointed-attachments";
+import { POINTED_NAME } from "./passage/pointed-attachments";
 
 afterEach(() => {
   cleanup();

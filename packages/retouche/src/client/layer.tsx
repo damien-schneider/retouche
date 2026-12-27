@@ -30,10 +30,9 @@ import { PICKER_STYLES } from "./styles/picker-styles";
 import { SURFACE_STYLES } from "./styles/surface-styles";
 import { REDUCED_MOTION_STYLES, TOKEN_STYLES } from "./styles/tokens";
 import { DotsToggle, PinToggle } from "./surface/dock-controls";
-import { usePanelResize } from "./surface/gestures/use-panel-resize";
-import { useSheetDrag } from "./surface/gestures/use-sheet-drag";
-import { type GripProps, useSnapDrag } from "./surface/gestures/use-snap-drag";
-import { Surface } from "./surface/surface";
+import { DockedSurface } from "./surface/docked-surface";
+import { findingsFace } from "./surface/findings-face";
+import type { GripProps } from "./surface/gestures/use-snap-drag";
 import { Toolbar } from "./surface/toolbar";
 import { type Dock, useDock } from "./surface/use-dock";
 import { ThemeToggle } from "./theme/theme-toggle";
@@ -41,12 +40,14 @@ import { type ThemeChoice, useTheme } from "./theme/use-theme";
 import { useLayerConfig } from "./use-layer-config";
 import { layerKeys } from "./use-layer-keys";
 import { type LayerState, useLayerState } from "./use-layer-state";
+import { FEEDBACK_RUN_STYLES } from "./voice/feedback-run-styles";
 import { VoicePageLayer } from "./voice/page/voice-page-layer";
+import { RECORDER_STYLES } from "./voice/recorder-styles";
 import { useVoice } from "./voice/use-voice";
+import { NextRunTool } from "./voice/view/sent/next-run";
 import { voiceCrumb } from "./voice/view/spots/voice-head";
 import { VoiceSpotView } from "./voice/view/spots/voice-spot-view";
 import type { Voice } from "./voice/voice";
-import { VOICE_STYLES } from "./voice/voice-styles";
 import { VoiceToggle } from "./voice/voice-toggle";
 
 const STYLES = [
@@ -58,7 +59,8 @@ const STYLES = [
   DOTS_STYLES,
   PICKER_STYLES,
   NOTES_STYLES,
-  VOICE_STYLES,
+  RECORDER_STYLES,
+  FEEDBACK_RUN_STYLES,
   REDUCED_MOTION_STYLES,
 ].join("\n");
 
@@ -84,12 +86,14 @@ function LayerTools({ state, voice }: { state: LayerState; voice: Voice }) {
           <PickToggle isPicking={picker.isPicking} onToggle={picker.toggle} />
         </>
       )}
-      <VoiceToggle
-        isPlaceShown={navigation.isVoice}
-        onOpen={navigation.openVoice}
-        place="bar"
-        voice={voice}
-      />
+      {voice.isOffered && (
+        <VoiceToggle
+          isPlaceShown={navigation.isVoice}
+          onOpen={navigation.openVoice}
+          place="bar"
+          voice={voice}
+        />
+      )}
     </>
   );
 }
@@ -110,13 +114,15 @@ function LayerToolbar({
     navigation.isVoice;
   return (
     <Toolbar
-      findings={state.sites.length + state.corners.length}
       grip={grip}
-      hasConfigError={state.layerConfig.config === null}
       isOpen={navigation.isOpen}
       onOpen={() => {
         navigation.open({ resume });
       }}
+      open={findingsFace({
+        findings: state.sites.length + state.corners.length,
+        hasConfigError: state.layerConfig.config === null,
+      })}
     >
       <LayerTools state={state} voice={voice} />
     </Toolbar>
@@ -159,6 +165,7 @@ function LayerPanelHead({
               onBack: navigation.back,
               onSpot: navigation.showVoiceSpot,
               spot: navigation.voiceSpot,
+              tool: <NextRunTool voice={voice} />,
               voice,
             })
       }
@@ -321,29 +328,29 @@ function LayerSurface({
   theme: ThemeChoice;
 }) {
   const { navigation } = state;
-  const { isOpen } = navigation;
-  const { gripProps, surfaceRef } = useSnapDrag({ dock, isOpen });
-  const resize = usePanelResize({ dock, surfaceRef });
-  const handles = {
-    grip: gripProps,
-    sheet: useSheetDrag({ dock, onClose: navigation.close, surfaceRef }),
-  };
   return (
-    <Surface dock={dock} isOpen={isOpen} ref={surfaceRef} resize={resize}>
-      <LayerToolbar grip={gripProps} state={state} voice={voice} />
-      <LayerPanel
-        foot={
-          navigation.isVoice ? null : (
-            <LayerRenders dock={dock} state={state} theme={theme} />
-          )
-        }
-        handles={handles}
-        head={<LayerPanelHead route={route} state={state} voice={voice} />}
-        route={route}
-        state={state}
-        voice={voice}
-      />
-    </Surface>
+    <DockedSurface
+      renderBar={(grip) => (
+        <LayerToolbar grip={grip} state={state} voice={voice} />
+      )}
+      dock={dock}
+      isOpen={navigation.isOpen}
+      onClose={navigation.close}
+      renderPanel={(handles) => (
+        <LayerPanel
+          foot={
+            navigation.isVoice ? null : (
+              <LayerRenders dock={dock} state={state} theme={theme} />
+            )
+          }
+          handles={handles}
+          head={<LayerPanelHead route={route} state={state} voice={voice} />}
+          route={route}
+          state={state}
+          voice={voice}
+        />
+      )}
+    />
   );
 }
 
@@ -354,7 +361,7 @@ export interface LayerProps {
 }
 
 export default function Layer(props: LayerProps) {
-  const isVoiceOffered = props.voice === true;
+  const isVoiceOffered = props.voice !== false;
   const state = useLayerState(useLayerConfig(props), {
     isVoiceOffered,
     rememberDotVisibility: props.rememberDotVisibility,
