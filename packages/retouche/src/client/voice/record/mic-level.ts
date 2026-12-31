@@ -1,4 +1,5 @@
 import type { CaptureProblem } from "../voice";
+import { levelFollower } from "./voice-level";
 
 export interface MicMeter {
   close: () => void;
@@ -14,12 +15,7 @@ type MicOpening =
 // Browsers hide `mediaDevices` from a page served over plain HTTP from another host.
 export const NO_MEDIA_DEVICES: CaptureProblem = "mic-insecure";
 
-const FLOOR_DB = -60;
-const RANGE_DB = 50;
-const ATTACK = 0.6;
-const RELEASE = 0.08;
 const FFT_SIZE = 1024;
-const FRAME_MS = 1000 / 60;
 
 const MIC_PROBLEMS = new Map(
   Object.entries({
@@ -29,14 +25,12 @@ const MIC_PROBLEMS = new Map(
   } satisfies Record<string, CaptureProblem>)
 );
 
-function loudness(samples: Float32Array): number {
+function rmsOf(samples: Float32Array): number {
   let sum = 0;
   for (const sample of samples) {
     sum += sample * sample;
   }
-  const rms = Math.sqrt(sum / Math.max(1, samples.length));
-  const decibels = 20 * Math.log10(Math.max(rms, 1e-6));
-  return Math.min(1, Math.max(0, (decibels - FLOOR_DB) / RANGE_DB));
+  return Math.sqrt(sum / Math.max(1, samples.length));
 }
 
 function releaser(stream: MediaStream, onEnded: () => void): () => void {
@@ -69,8 +63,7 @@ function meterOf(stream: MediaStream, release: () => void): MicMeter {
   const analyser = analyserOf(context, stream);
   const waking = context.resume();
   const samples = new Float32Array(analyser.fftSize);
-  let level = 0;
-  let readAt = Date.now();
+  const levelFor = levelFollower();
   return {
     close: () => {
       release();
@@ -79,13 +72,7 @@ function meterOf(stream: MediaStream, release: () => void): MicMeter {
     isMetered: true,
     read: () => {
       analyser.getFloatTimeDomainData(samples);
-      const target = loudness(samples);
-      const now = Date.now();
-      const rate = target > level ? ATTACK : RELEASE;
-      level +=
-        (target - level) * (1 - (1 - rate) ** ((now - readAt) / FRAME_MS));
-      readAt = now;
-      return level;
+      return levelFor(rmsOf(samples));
     },
     stream,
   };

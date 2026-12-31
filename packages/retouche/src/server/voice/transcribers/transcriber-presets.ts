@@ -30,7 +30,7 @@ const PRESETS: Record<TranscriberProvider, TranscriberPreset> = {
     baseUrl: "https://api.mistral.ai/v1",
     clip: { format: null, model: "voxtral-mini-transcribe-3" },
     keyEnv: "MISTRAL_API_KEY",
-    streamModel: "voxtral-mini-transcribe-realtime-3",
+    streamModel: "voxtral-mini-transcribe-realtime-3-1",
   },
   openai: {
     baseUrl: "https://api.openai.com/v1",

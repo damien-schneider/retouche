@@ -1,0 +1,7 @@
+{"at":"2026-12-27T14:00:00.000Z","continues":"20261227-130000000","pid":4242,"type":"started","version":1}
+{"app":{"name":"Ghostty"},"atMs":100,"projects":["/Users/sam/code/blog","/Users/sam/code/shop"],"type":"focused"}
+{"app":{"name":"Dia","path":"/Applications/Dia.app"},"atMs":1000,"element":{"address":"http://localhost:3000/cart","classes":["btn","btn-primary"],"frame":{"height":50,"width":260,"x":40,"y":120},"id":"save","label":"Save changes","role":"button","states":["disabled"]},"id":"m1","inside":[{"classes":["settings-form"],"label":"Settings","role":"form"}],"page":{"folder":"/Users/sam/code/shop/apps/web","title":"Settings","url":"http://localhost:3000/settings?tab=team"},"pointer":{"x":60,"y":140},"type":"pointed","window":"Settings - Dia"}
+{"atMs":1900,"moment":"m1","type":"clicked"}
+{"colors":["#ff6900","#ffffff"],"moment":"m1","type":"pictured","window":"m1-window.jpg","windowFrame":{"height":900,"width":1440,"x":0,"y":38}}
+{"atMs":1900,"moment":"m1","picture":"m1-after.jpg","type":"resulted"}
+{"atMs":6000,"type":"ended"}

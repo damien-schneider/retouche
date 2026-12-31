@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { REDUCED_MOTION } from "../../../../styles/tokens";
-import type { VoiceFeed } from "../../../voice";
-import { type GlowLoop, startGlow } from "./glow-loop";
+import { type GlowLoop, type LevelFeed, startGlow } from "./glow-loop";
 
 function GlowCanvas({
   anchor,
@@ -11,7 +10,7 @@ function GlowCanvas({
   isOn,
 }: {
   anchor: HTMLElement;
-  feed: VoiceFeed;
+  feed: LevelFeed;
   isOn: boolean;
 }) {
   const glow = useRef<GlowLoop | null>(null);
@@ -43,7 +42,7 @@ function GlowCanvas({
   );
 }
 
-export function EdgeGlow({ feed, isOn }: { feed: VoiceFeed; isOn: boolean }) {
+export function EdgeGlow({ feed, isOn }: { feed: LevelFeed; isOn: boolean }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const isDrawn =
     "WebGL2RenderingContext" in window && !matchMedia(REDUCED_MOTION).matches;

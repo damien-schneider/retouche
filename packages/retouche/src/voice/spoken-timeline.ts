@@ -5,6 +5,12 @@ export type TimedPassage = Pick<
   "endMs" | "startMs" | "text" | "wordMs"
 >;
 
+/** What was pointed at, in a page with Retouche or anywhere on screen. */
+export type SpokenMoment = Pick<
+  VoiceMoment,
+  "atMs" | "durationMs" | "id" | "kind"
+>;
+
 export interface SpokenRun {
   momentId: string | null;
   text: string;
@@ -25,7 +31,7 @@ export function spokenWords(text: string): string[] {
   return text.match(WORD) ?? [];
 }
 
-export function momentWeight(moment: VoiceMoment): number {
+export function momentWeight(moment: SpokenMoment): number {
   const hold = Math.min(
     1,
     (moment.durationMs + HOLD_HEAD_START_MS) / FULL_HOLD_MS
@@ -57,7 +63,7 @@ export function wordTimes(passage: TimedPassage): number[] {
   });
 }
 
-function nearness(moment: VoiceMoment, atMs: number): number {
+function nearness(moment: SpokenMoment, atMs: number): number {
   const endMs = moment.atMs + moment.durationMs;
   if (atMs < moment.atMs) {
     return 1 - (moment.atMs - atMs) / SAID_BEFORE_MS;
@@ -69,7 +75,7 @@ function nearness(moment: VoiceMoment, atMs: number): number {
 }
 
 export function wordOwners(
-  moments: readonly VoiceMoment[],
+  moments: readonly SpokenMoment[],
   times: readonly number[]
 ): (string | null)[] {
   return times.map((atMs) => {
@@ -88,7 +94,7 @@ export function wordOwners(
 
 export function passageRuns(
   passage: TimedPassage & Pick<VoicePassage, "momentIds">,
-  moments: readonly VoiceMoment[]
+  moments: readonly SpokenMoment[]
 ): SpokenRun[] {
   const linked = moments.filter(({ id }) => passage.momentIds.includes(id));
   const owners = wordOwners(linked, wordTimes(passage));

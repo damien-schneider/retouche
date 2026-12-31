@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -101,5 +107,29 @@ describe("retouche help", () => {
     expect(run.status).toBe(1);
     expect(run.stdout).toBe("");
     expect(run.stderr).toContain("Unknown command: setup");
+  });
+});
+
+describe.runIf(process.platform === "darwin")("retouche look", () => {
+  it("goes on with the script of the Mac app when that started it, so an agent is allowed one command once", () => {
+    const home = mkdtempSync(join(tmpdir(), "retouche-look-"));
+    cpSync(
+      join(import.meta.dirname, "server/screen/__tests__/recording.jsonl"),
+      join(
+        home,
+        "Library/Application Support/retouche/screen/20261227-140000000/events.jsonl"
+      )
+    );
+    const script = "/Applications/Retouche.app/Contents/Resources/retouche";
+
+    const run = spawnSync("bun", [CLI, "look"], {
+      encoding: "utf-8",
+      env: { ...process.env, HOME: home, RETOUCHE_COMMAND: script },
+    });
+
+    expect(run.stderr).toBe("");
+    expect(run.stdout).toContain(
+      `\`${script} look --after 20261227-140000000.`
+    );
   });
 });

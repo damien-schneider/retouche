@@ -107,7 +107,7 @@ While you type it, the key is in the page, where any script running there, the a
 | --- | --- | --- |
 | Groq | `whisper-large-v3-turbo` | One clip per sentence |
 | OpenAI | `gpt-transcribe` | One clip per sentence |
-| Mistral | `voxtral-mini-transcribe-realtime-3` | As you speak: the dev route streams each sentence over a WebSocket, which needs Node 22 or later, and the words show about half a second behind. Mistral bills the audio streamed, each sentence and its 1.5 s tail |
+| Mistral | `voxtral-mini-transcribe-realtime-3-1` | As you speak: the dev route streams each sentence over a WebSocket, which needs Node 22 or later, and the words show about half a second behind. Mistral bills the audio streamed, each sentence and its 1.5 s tail |
 
 ### Other writers and transcribers
 

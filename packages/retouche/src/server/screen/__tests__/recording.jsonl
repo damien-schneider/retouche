@@ -1,0 +1,14 @@
+{"at":"2026-12-27T14:00:00.000Z","language":"fr-FR","pid":4242,"type":"started","version":1}
+{"app":{"name":"Dia","path":"/Applications/Dia.app"},"atMs":100,"page":{"folder":"/Users/sam/code/shop/apps/web","title":"Settings","url":"http://localhost:3000/settings?tab=team"},"type":"focused","window":"Settings - Dia"}
+{"app":{"name":"Dia","path":"/Applications/Dia.app"},"atMs":1000,"element":{"classes":["btn","btn-primary"],"frame":{"height":50,"width":260,"x":40,"y":120},"id":"save","label":"Save changes","role":"button"},"id":"m1","inside":[{"classes":["settings-form"],"label":"Settings","role":"form"}],"page":{"folder":"/Users/sam/code/shop/apps/web","title":"Settings","url":"http://localhost:3000/settings?tab=team"},"pointer":{"x":60,"y":140},"type":"pointed","window":"Settings - Dia"}
+{"atMs":1200,"type":"speaking"}
+{"atMs":1900,"moment":"m1","type":"clicked"}
+{"atMs":2600,"moment":"m1","type":"left"}
+{"app":{"name":"Zed","path":"/Applications/Zed.app"},"atMs":2700,"code":{"file":"/Users/sam/code/shop/src/cart.ts","firstLine":12,"lastLine":13},"id":"s1","text":"const total = 0;\nreturn total;","type":"selected","window":"shop"}
+{"app":{"name":"Notes"},"atMs":3000,"element":{"classes":[],"frame":{"height":20,"width":100,"x":10,"y":10},"label":"Groceries","role":"static text"},"id":"m2","inside":[],"pointer":{"x":12,"y":14},"type":"pointed"}
+{"moment":"m1","screen":"m1-screen.jpg","type":"pictured","window":"m1-window.jpg","windowFrame":{"height":900,"width":1440,"x":0,"y":38}}
+{"endMs":3900,"startMs":1200,"type":"said","words":[{"atMs":1200,"text":"Ce"},{"atMs":1500,"text":"bouton"},{"atMs":3300,"text":"et"},{"atMs":3500,"text":"ça."}]}
+{"atMs":5000,"type":"speaking"}
+{"atMs":5600,"type":"quiet"}
+{"atMs":5800,"type":"deselected"}
+{"atMs":6000,"type":"ended"}

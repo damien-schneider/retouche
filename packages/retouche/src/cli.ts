@@ -7,6 +7,7 @@ import { z } from "zod";
 import { RETOUCHE_PACKAGE } from "./protocol";
 import { WATCHED_GROUPS } from "./rules/class-groups";
 import { CODE_USAGE, LISTEN_USAGE, OPEN_USAGE } from "./server/live/usage";
+import { LOOK_USAGE } from "./server/screen/usage";
 import {
   APPLY_USAGE,
   runApply,
@@ -79,6 +80,7 @@ const COMMANDS_USAGE = [
   OPEN_USAGE,
   LISTEN_USAGE,
   CODE_USAGE,
+  LOOK_USAGE,
 ].join("\n");
 
 if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
@@ -95,6 +97,8 @@ if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
   process.stdout.write(LISTEN_USAGE);
 } else if (command === "code" && asksHelp) {
   process.stdout.write(CODE_USAGE);
+} else if (command === "look" && asksHelp) {
+  process.stdout.write(LOOK_USAGE);
 } else if (command === "prompt") {
   const source = installSource(args[0]);
   if (source === null) {
@@ -120,6 +124,9 @@ if (command === "" || command === "help" || HELP_FLAGS.has(command)) {
 } else if (command === "code") {
   const { runCode } = await import("./server/live/live-cli");
   process.exitCode = await runCode(args);
+} else if (command === "look") {
+  const { runLook } = await import("./server/screen/look-cli");
+  process.exitCode = await runLook(args, process.argv[1] ?? "retouche");
 } else {
   process.stderr.write(`Unknown command: ${command}\n\n${COMMANDS_USAGE}`);
   process.exitCode = 1;

@@ -1,7 +1,13 @@
 import { tonesOf } from "../../../page/wave/play-wave";
-import type { VoiceFeed } from "../../../voice";
+import type { VoiceFeed, VoiceLive } from "../../../voice";
 import { createGlowRenderer } from "./glow-gl";
 import { type GlowPlace, placeOf } from "./glow-place";
+
+/** All the glow needs of a voice, so that the desktop app can light it with its own. */
+export interface LevelFeed {
+  read: () => Pick<VoiceLive, "level">;
+  subscribe: VoiceFeed["subscribe"];
+}
 
 export interface GlowLoop {
   stop: () => void;
@@ -16,7 +22,7 @@ const LONGEST_STEP_MS = 64;
 
 interface GlowParts {
   anchor: HTMLElement;
-  feed: VoiceFeed;
+  feed: LevelFeed;
   surface: HTMLElement;
 }
 
