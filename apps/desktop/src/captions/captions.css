@@ -1,0 +1,68 @@
+/* Read over anything the screen shows: white, held by its own shadow. */
+.captions {
+  position: fixed;
+  inset: 0;
+  color: white;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 42px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 0 1.5px rgb(0 0 0 / 0.8),
+    0 1px 5px rgb(0 0 0 / 0.6),
+    0 2px 16px rgb(0 0 0 / 0.5);
+  transition:
+    opacity 0.45s ease-out,
+    filter 0.45s ease-out;
+}
+
+.captions[data-leaving] {
+  opacity: 0;
+  filter: blur(6px);
+}
+
+.caption-line {
+  position: absolute;
+  inset: auto 0 24px;
+  translate: 0 calc(var(--lines-after) * -40px);
+  transform-origin: bottom;
+  transition:
+    translate 0.4s var(--ease-land),
+    scale 0.4s var(--ease-land),
+    opacity 0.4s ease-out;
+}
+
+.caption-line:not([data-after="0"]) {
+  opacity: 0.88;
+  scale: 0.8;
+}
+
+.caption-line[data-after="2"] {
+  opacity: 0;
+}
+
+.caption-word {
+  display: inline-block;
+  white-space: pre;
+  transition:
+    opacity 0.45s ease-out,
+    filter 0.45s ease-out,
+    translate 0.45s var(--ease-land);
+  /* Several are heard at once: they come one after the other, as they were said. */
+  transition-delay: calc(var(--arrival) * 60ms);
+}
+
+@starting-style {
+  .caption-word {
+    opacity: 0;
+    filter: blur(8px);
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caption-word {
+    transition-delay: 0ms;
+  }
+}

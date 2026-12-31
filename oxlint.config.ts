@@ -62,7 +62,7 @@ const RUNTIME_GLOBALS = [
 
 export default defineConfig({
   extends: [core, react, tanstack, antiSlop],
-  ignorePatterns: ["**/routeTree.gen.ts"],
+  ignorePatterns: ["**/*.gen.ts", "apps/desktop/{dist,target}/**"],
   options: { typeAware: true },
   overrides: [
     {
@@ -128,6 +128,8 @@ export default defineConfig({
       // Where printing is the job: scripts, what the terminal and the page's console are told, and the app's own logs held quiet.
       files: [
         "scripts/**",
+        "apps/mac/scripts/**",
+        "apps/desktop/scripts/**",
         `${SRC}/live/retouche-live.tsx`,
         `${SRC}/retouche.tsx`,
         `${SRC}/server/handler.ts`,
@@ -145,6 +147,8 @@ export default defineConfig({
     },
   ],
   rules: {
+    // A switch names every case of its union: typescript/switch-exhaustiveness-check.
+    "default-case": "off",
     "func-style": "off",
     "import/consistent-type-specifier-style": "off",
     "import/export": "error",

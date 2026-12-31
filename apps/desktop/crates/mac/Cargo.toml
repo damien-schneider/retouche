@@ -1,0 +1,45 @@
+[package]
+name = "retouche-mac"
+description = "What Retouche asks of macOS: its glass, its windows, its screen and its microphone."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+retouche-core.workspace = true
+block2.workspace = true
+dispatch2.workspace = true
+futures-util.workspace = true
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-application-services.workspace = true
+objc2-av-foundation.workspace = true
+objc2-avf-audio.workspace = true
+objc2-core-foundation.workspace = true
+objc2-core-graphics = { workspace = true, features = [
+  "CGBitmapContext",
+  "CGColorSpace",
+  "CGContext",
+] }
+objc2-foundation.workspace = true
+objc2-image-io.workspace = true
+objc2-quartz-core.workspace = true
+objc2-screen-capture-kit.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-image-io = { workspace = true, features = ["CGImageSource"] }
+tempfile.workspace = true

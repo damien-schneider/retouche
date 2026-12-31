@@ -1,0 +1,3 @@
+# Linked for an older macOS, the app looks for the Swift runtime in its own folder, and never opens.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "26.0"

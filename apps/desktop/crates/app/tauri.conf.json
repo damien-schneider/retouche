@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Retouche Desktop",
+  "identifier": "dev.retouche.desktop",
+  "build": {
+    "beforeBuildCommand": "bun run build",
+    "beforeDevCommand": "bun run dev",
+    "devUrl": "http://localhost:1430",
+    "frontendDist": "../../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' app-icon: picture: http://app-icon.localhost http://picture.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    },
+    "windows": []
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "icon": ["icons/icon.png", "icons/AppIcon.icns"],
+    "macOS": {
+      "entitlements": "Retouche.entitlements",
+      "infoPlist": "Info.plist",
+      "minimumSystemVersion": "26.0"
+    },
+    "targets": ["app"],
+    "resources": {
+      "resources/retouche": "retouche"
+    }
+  }
+}

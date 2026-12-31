@@ -1,0 +1,5 @@
+/target
+/dist
+/crates/app/gen
+crates/app/gen/
+crates/app/resources/

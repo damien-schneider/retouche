@@ -28,10 +28,37 @@ For agents and crawlers, a build also writes `/robots.txt` (every crawler allowe
 | `bun run pack` | Build and pack `packages/retouche/retouche.tgz` |
 | `bun run check:package` | Install that tarball in an app outside the workspace with the oldest React and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `THIRD-PARTY-NOTICES.md` |
 | `bun run prompt` | Pack, then print the setup prompt installing that tarball |
-| `bun run test` | Run the package's Vitest suite (jsdom, real React rendering) |
+| `bun run test` | Run the Vitest suites of the package (jsdom, real React rendering) and of the desktop app |
+| `bun run dev:desktop` | Run the [desktop app](#the-desktop-app) from its source, beside the installed one, to [work on it by pointing at it](#work-on-the-desktop-app-by-pointing-at-it) |
+| `bun run check:desktop` | Check everything in the desktop app: rustfmt, Clippy, types, and the tests in Rust and TypeScript. It needs a Mac |
+| `bun run types:desktop` | Write `apps/desktop/src/app/contract.gen.ts`, the types and commands the UI gets from Rust, after a change to either. A test fails when it is out of date |
+| `bun run build:desktop` | Build the package, then the desktop app in `apps/desktop/target/release/bundle/macos` |
+| `bun run install:desktop` | Build the desktop app and put it in `/Applications` as Retouche Desktop, reopening it if it was open. It stops without changing anything while Retouche records |
 | `bun run typecheck` | Type-check the root config files and every workspace |
 | `bun run check` | Lint with oxlint, check formatting with oxfmt, then check folder sizes, file names, the package manifest and the site's breakpoints |
 | `bun run fix` | Apply oxlint fixes, then format with oxfmt |
+
+## The desktop app
+
+`apps/desktop` is the app users are told to build. It is made with Tauri 2, so that it can later run on Windows and Linux too. It only runs on macOS 26 or later today. `apps/mac` is its prototype, in Swift: change it no more.
+
+It needs Xcode 26 and [Rust](https://rustup.rs/), whose version `apps/desktop/rust-toolchain.toml` sets.
+
+The installed copy and the dev one share the recordings and the Mistral key, so record with one at a time. Each has its own settings.
+
+To bring it to another system, write what `crates/mac` does for that system: hear, see, and show the bar. `crates/core` already has everything else, and its tests run on Linux and Windows in CI.
+
+## Work on the desktop app by pointing at it
+
+An app never records itself, so it takes two copies: the installed one records, and the one you work on is pointed at.
+
+1. Run `bun run install:desktop` once, and open Retouche Desktop.
+2. Run `bun run dev:desktop`. Its bar and its icon in the menu bar say **Dev**. If one bar covers the other, drag it aside.
+3. Click Record on the installed one, point at the other, and say what to change. Your agent gets the folder of this clone with each element.
+4. Leave the recording on. A change to the UI shows at once, and a change to the Rust restarts the dev copy alone.
+5. Once you like the result, stop the recording and run `bun run install:desktop` again.
+
+If the dev copy asks for a permission, you can ignore it until you record with it. The outline and the captions let the pointer through, so they can't be pointed at.
 
 ## Releasing
 
@@ -66,8 +93,11 @@ Never commit an npm token or a repository `.npmrc`. CI runs `bun run check:packa
 | `packages/retouche/src/client/theme` | The app's light or dark theme read from the page, the choice that overrides it, and its switch |
 | `packages/retouche/src/client/styles` | Overlay CSS as strings, injected into the shadow root |
 | `packages/retouche/src/server` | Dev route handler, in `source/` the source reader, in `editor/` the choice and opening of the editor, in `guard/` the checks on who may call the route, in `adapters/` the Vite plugin, the Next.js route and the Bun routes, and in `voice/` the voice sessions kept in the user's data folder and their history route, the writers behind one backend (the Claude Code, Codex and Mastra Code CLIs, ACP agents and OpenAI-compatible endpoints), the speech-to-text keys, in `voice/follow/` the feed `retouche next` and `retouche mcp` serve to a following agent, and in `voice/apply/` edit mode: `retouche apply` running the agent on each card, the permissions it passes to the page, and the route that starts, streams and stops it |
+| `packages/retouche/src/server/screen` | `retouche look`: reads what the desktop app records in `recording/`, matches words with elements and writes the answer in `seen/`, and waits for what comes next. `seen/agent-view.ts` also runs inside the desktop app, so its transcript shows what the agent gets |
 | `packages/retouche/src/protocol.ts` | The client and server wire contract |
 | `packages/retouche/src/voice`, `src/host` and `src/source` | Pure code that both the client and the server import |
 | `packages/retouche/PROMPT.md` | The setup prompt handed to agents |
 | `packages/retouche/templates` | Starter config |
+| `apps/mac` | The prototype of the desktop app, in Swift: `Sources/RetoucheKit` hears, sees and writes recordings, `Sources/Retouche` is the bar, which opens into the transcript, the captions and the outline. The transcript reads a recording with the code of `retouche look`, which `scripts/build-look.ts` bundles as `look.js`. It never runs an agent: it writes files that `retouche look` reads. Both sides test the format against `packages/retouche/src/server/screen/__tests__/recording.jsonl` |
+| `apps/desktop` | The desktop app, in Rust and React: `crates/core` is what a recording is on every system, `crates/mac` hears, sees and draws the glass on macOS, and `crates/app` is the Tauri app that joins them. `src` is the React UI: the bar, the transcript and the captions, each in its own window. Rust decides and React draws what it is told |
 | `apps/site` | TanStack Start site: the promotional page, the legal page at `/legal` and, in dev, the overlay's test bed |

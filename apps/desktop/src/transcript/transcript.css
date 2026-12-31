@@ -1,0 +1,75 @@
+/* Each time it opens. */
+[data-open] .row {
+  animation: row-lands 0.4s var(--ease-land) backwards;
+  animation-delay: calc(var(--turn, 0) * 40ms);
+}
+
+@keyframes row-lands {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* Its lines grow out toward the words. */
+[data-open] .tape {
+  transform-origin: left;
+  animation: tape-grows 0.6s var(--ease-land) backwards;
+}
+
+@keyframes tape-grows {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* The times of the rows fade out under it rather than being cut. */
+.reading-head {
+  background: linear-gradient(
+    transparent,
+    var(--color-surface) 25% 75%,
+    transparent
+  );
+}
+
+/* It slides out to the left. Only its share of the width eases: the width itself follows the pointer
+   that drags it. */
+.list {
+  width: calc(var(--list-width) * var(--list-share));
+  transition: --list-share 0.35s var(--ease-land);
+}
+
+/* The three buttons of the window are no glass: nothing is read behind them. */
+.list .hazy {
+  --haze-from: 32px;
+}
+
+.list[data-hidden] {
+  --list-share: 0;
+}
+
+@property --list-share {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* What scrolls fades out under the buttons of the window and the bar, rather than being cut. */
+.hazy {
+  mask-image: linear-gradient(
+    transparent var(--haze-from, 0px),
+    black 56px calc(100% - 28px),
+    transparent
+  );
+}
+
+.viewer {
+  animation: viewer-opens 0.25s var(--ease-land);
+}
+
+@keyframes viewer-opens {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}

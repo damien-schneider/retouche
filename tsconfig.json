@@ -4,5 +4,11 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["oxlint.config.ts", "oxfmt.config.ts", "scripts"]
+  "include": [
+    "oxlint.config.ts",
+    "oxfmt.config.ts",
+    "scripts",
+    "apps/desktop/scripts",
+    "apps/mac/scripts"
+  ]
 }

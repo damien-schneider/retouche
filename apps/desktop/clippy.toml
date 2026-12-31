@@ -1,0 +1,7 @@
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+too-many-arguments-threshold = 4
+too-many-lines-threshold = 50
+doc-valid-idents = ["WebKit", ".."]

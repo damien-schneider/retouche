@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: light-dark(rgb(0 0 0 / 0.88), rgb(255 255 255 / 0.94));
+  --color-soft: light-dark(rgb(0 0 0 / 0.6), rgb(255 255 255 / 0.64));
+  --color-line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
+  --color-fill: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.09));
+  --color-fill-strong: light-dark(rgb(0 0 0 / 0.11), rgb(255 255 255 / 0.16));
+  --color-surface: light-dark(#fff, #1e1e1e);
+  --color-list: light-dark(#f6f6f6, #191919);
+  /* The outline drawn on the screen around what the person points at. */
+  --color-pointed: rgb(255 105 0);
+  --color-pointed-text: light-dark(#b84300, #ff9a52);
+  --color-record: #e5484d;
+  --color-problem: light-dark(#b3261e, #ff8f86);
+  --color-granted: light-dark(#1f7a37, #4cd471);
+
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.125rem;
+  --text-small: 0.6875rem;
+  --text-small--line-height: 0.875rem;
+
+  --ease-land: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    overscroll-behavior: none;
+  }
+
+  body {
+    @apply text-body text-ink cursor-default font-sans select-none;
+  }
+
+  button:enabled,
+  label:has(input:enabled) {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid AccentColor;
+    outline-offset: 1px;
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --color-soft: var(--color-ink);
+      --color-line: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+    }
+  }
+}
+
+/* What is under the glass shows through it: what is soft elsewhere would be lost there. */
+@utility on-glass {
+  @media not (prefers-contrast: more) {
+    --color-soft: light-dark(rgb(0 0 0 / 0.72), rgb(255 255 255 / 0.8));
+  }
+}

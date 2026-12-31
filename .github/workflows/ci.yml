@@ -50,3 +50,21 @@ jobs:
       - run: bun run pack
       - run: bun run check:package
       - run: bun run test
+
+  recording-core:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install lsof, which finds the project a page comes from
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes lsof
+      - run: cargo fmt --check
+      - run: cargo clippy --package retouche-core --all-targets --locked -- -D warnings
+      - run: cargo test --package retouche-core --locked
