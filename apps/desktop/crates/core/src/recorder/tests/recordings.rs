@@ -231,6 +231,7 @@ async fn going_on_with_a_conversation_is_told_in_a_recording_of_its_own() {
     scene.recorder.finish_writing().await;
     assert_eq!(scene.written()[0].get("continues"), None);
     let first = "20261227-140000000".to_owned();
+    let_a_millisecond_go_by();
     scene.recorder.start(french(), Some(first.clone()));
     scene
         .wait_for(|state| matches!(state, RecorderState::Recording { .. }))
@@ -238,6 +239,11 @@ async fn going_on_with_a_conversation_is_told_in_a_recording_of_its_own() {
     scene.recorder.finish_writing().await;
     assert_eq!(scene.recordings(), 2);
     assert_eq!(scene.written()[0]["continues"], json!(first));
+}
+
+/// On the clock of the system, which names recordings: the one of the tests is paused.
+fn let_a_millisecond_go_by() {
+    std::thread::sleep(std::time::Duration::from_millis(2));
 }
 
 #[tokio::test(start_paused = true)]
