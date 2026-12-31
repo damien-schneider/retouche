@@ -1,0 +1,2 @@
+# Tests compare recordings byte for byte, on Windows too.
+*.jsonl text eol=lf

@@ -361,6 +361,15 @@ mod tests {
         );
     }
 
+    /// The address of a file, then its path.
+    #[cfg(not(windows))]
+    const LOGO: (&str, &str) = ("file:///Users/sam/My%20logo.png", "/Users/sam/My logo.png");
+    #[cfg(windows)]
+    const LOGO: (&str, &str) = (
+        "file:///C:/Users/sam/My%20logo.png",
+        r"C:\Users\sam\My logo.png",
+    );
+
     #[test]
     fn a_link_an_image_or_a_file_says_what_it_leads_to_without_what_can_carry_a_secret() {
         for (address, kept) in [
@@ -369,10 +378,7 @@ mod tests {
                 "http://localhost:3000/_next/image?url=%2Flogo.png",
                 Some("http://localhost:3000/_next/image?url=%2Flogo.png"),
             ),
-            (
-                "file:///Users/sam/My%20logo.png",
-                Some("/Users/sam/My logo.png"),
-            ),
+            (LOGO.0, Some(LOGO.1)),
             ("data:image/png;base64,aGk=", None),
             ("mailto:sam@shop.test", None),
         ] {
