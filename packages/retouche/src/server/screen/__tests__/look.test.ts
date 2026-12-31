@@ -71,12 +71,9 @@ describe("a recording of the app for Mac", () => {
       "Page: http://localhost:3000/settings?tab=team “Settings”"
     );
     expect(text).toContain("Project: /Users/sam/code/shop/apps/web");
-    expect(text).toContain(
-      join(recordings.folder, Recordings.live, "m1-window.jpg")
-    );
-    expect(text).toContain(
-      join(recordings.folder, Recordings.live, "m1-screen.jpg")
-    );
+    const folder = join(recordings.folder, Recordings.live);
+    expect(text).toContain(`Picture: ${folder}/m1-window.jpg`);
+    expect(text).toContain(`Picture: ${folder}/m1-screen.jpg`);
     expect(text).toContain("[m2] static text “Groceries”");
     expect(text).toContain("finished, 0:06 long");
   });
@@ -111,7 +108,7 @@ describe("a recording of the desktop app", () => {
       ].join("\n")
     );
     expect(text).toContain(
-      `Just after the click: ${join(recordings.folder, Recordings.live, "m1-after.jpg")}`
+      `Just after the click: ${join(recordings.folder, Recordings.live)}/m1-after.jpg`
     );
   });
 

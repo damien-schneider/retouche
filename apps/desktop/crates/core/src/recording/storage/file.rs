@@ -114,7 +114,7 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::geometry::{Frame, Point, Rect};
+    use crate::geometry::{Frame, Point};
     use crate::recording::{
         CodeLines, Moment, Place, PointedApp, PointedElement, PointedPage, Selection,
         SurroundingElement, Utterance, Word,
@@ -369,7 +369,7 @@ mod tests {
         let mut file = RecordingFile::create(recording.clone()).await.unwrap();
         let pictures = ScreenPictures {
             window: vec![1],
-            window_frame: Rect::default(),
+            window_frame: crate::geometry::Rect::default(),
             screen: None,
             colors: vec![],
         };
