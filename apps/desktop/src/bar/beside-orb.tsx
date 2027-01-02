@@ -10,10 +10,9 @@ import { duration } from "../ui/duration";
 import { CloseIcon } from "../ui/icons";
 import { Busy } from "./busy";
 import { MenuButton } from "./controls";
-import { CopyPromptButton } from "./copy-prompt-button";
 import { Preparing } from "./preparing";
 
-/** Who writes the words, then what to do with the recording. */
+/** Who writes the words, then what is being waited for. */
 export function BeforeOrb({ view }: { view: RetoucheView }) {
   const { recorder } = view;
   switch (recorder.kind) {
@@ -35,7 +34,7 @@ export function BeforeOrb({ view }: { view: RetoucheView }) {
       );
     }
     case "recording": {
-      return <CopyPromptButton />;
+      return null;
     }
     case "stopping": {
       return <Busy>{view.isQuitting ? "Quitting…" : "Finishing…"}</Busy>;

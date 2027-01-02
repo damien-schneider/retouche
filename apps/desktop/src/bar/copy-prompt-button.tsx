@@ -6,8 +6,13 @@ import { CheckIcon, CopyIcon } from "../ui/icons";
 
 const COPIED_FOR_MS = 2000;
 
+interface CopyPromptButtonProps {
+  /** Where the bar has no room for its words, they are only read aloud. */
+  isIconAlone: boolean;
+}
+
 /** What failed is told above the bar, by the app. */
-export function CopyPromptButton() {
+export function CopyPromptButton({ isIconAlone }: CopyPromptButtonProps) {
   const [copies, setCopies] = useState(0);
   const isCopied = copies > 0;
 
@@ -26,7 +31,7 @@ export function CopyPromptButton() {
       onClick={() => {
         void copy();
       }}
-      title="Paste it to your agent, so it follows what you point at and say"
+      title="Copy a prompt for your agent, so it follows what you point at and say"
     >
       {isCopied ? (
         <span className="text-granted">
@@ -36,7 +41,10 @@ export function CopyPromptButton() {
         <CopyIcon />
       )}
       {/* Both take their room, so that nothing beside them moves. */}
-      <span aria-live="polite" className="grid text-left">
+      <span
+        aria-live="polite"
+        className={isIconAlone ? "sr-only" : "grid text-left"}
+      >
         <span className="invisible col-start-1 row-start-1" aria-hidden>
           Copy prompt
         </span>

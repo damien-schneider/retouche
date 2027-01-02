@@ -31,11 +31,14 @@ pub(crate) fn copy_prompt(app: &AppHandle) -> bool {
 
 fn prompt(script: &str) -> String {
     format!(
-        "I'm recording my screen and my voice with Retouche. Run `\"{script}\" look` to read what I \
-         point at and what I say: each element, the page and app it is in, the project folder that \
-         serves it, and pictures.\n\n\
+        "I use Retouche to record my screen and my voice while I tell you what to change. Run \
+         `\"{script}\" look` to read what I point at and what I say: each element, the page and app \
+         it is in, the project folder that serves it, and pictures.\n\n\
          Follow along while I talk: each answer ends with the command that waits for what comes \
          next. Run it again and again until the recording is finished. I can switch between \
-         projects, so make each change in the project of the element I point at."
+         projects, so make each change in the project of the element I point at.\n\n\
+         If the first answer is about a finished recording, or there is none yet, I'm about to \
+         start a new one. Don't act on the finished one: run the command that ends the answer, or \
+         `\"{script}\" look --wait 50` if there is none, again and again until I start."
     )
 }

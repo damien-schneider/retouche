@@ -44,8 +44,8 @@ A bar appears at the bottom of the screen. Drag it wherever it's out of your way
 ## Use it in a call with your agent
 
 1. Start your agent in the folder that holds your projects. It has to run on this Mac: an agent in the cloud can't read the recording.
-2. Pick [what writes your words](#pick-what-writes-your-words) in the bar, and click **Record**. An orange outline follows what you point at, and your words show at the bottom of the screen as they are heard. Clicks go through both.
-3. Say "retouche" if your agent has the [skill](#say-retouche-to-your-agent). Without it, click **Copy prompt**, which the bar shows while you record, and paste it.
+2. Give it the prompt: click the copy icon in the bar, and paste. If your agent has the [skill](#say-retouche-to-your-agent), say "retouche" instead. You can also do this while you record.
+3. Pick [what writes your words](#pick-what-writes-your-words) in the bar, and click **Record**. An orange outline follows what you point at, and your words show at the bottom of the screen as they are heard. Clicks go through both.
 
 The agent runs `retouche look` in a loop. Each answer ends with the command that waits for what you say next, so it gets every sentence once. In a call the agent also hears you, but it can't tell when each word was said. The recording can, which is how "make this one bigger" finds the right button.
 

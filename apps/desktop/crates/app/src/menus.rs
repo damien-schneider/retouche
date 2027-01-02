@@ -151,12 +151,15 @@ pub(crate) fn whole_menu(
                 SubmenuBuilder::new(app, "Transcribe With"),
                 &hearing_items(app, controls)?,
             );
-            menu = menu.item(&record).item(&hearings.build()?);
+            menu = menu
+                .item(&record)
+                .item(&copy_prompt(app)?)
+                .item(&hearings.build()?);
         }
         RecorderState::Recording { .. } => {
             menu = menu
                 .text(Choice::Stop.id(), "Stop")
-                .text(Choice::CopyPrompt.id(), "Copy Prompt for Your Agent");
+                .item(&copy_prompt(app)?);
         }
         RecorderState::Preparing { .. } | RecorderState::Stopping => {}
     }
@@ -301,6 +304,10 @@ fn with_all<'m>(
 
 fn forget_mistral_key(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
     MenuItemBuilder::with_id(Choice::ForgetMistralKey.id(), "Forget Mistral Key").build(app)
+}
+
+fn copy_prompt(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
+    MenuItemBuilder::with_id(Choice::CopyPrompt.id(), "Copy Prompt for Your Agent").build(app)
 }
 
 fn quit(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {

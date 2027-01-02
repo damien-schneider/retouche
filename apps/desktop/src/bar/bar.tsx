@@ -5,6 +5,7 @@ import { followSize } from "../app/follow-size";
 import { type Store, useStore } from "../app/store";
 import { AfterOrb, BeforeOrb, LeaveButton } from "./beside-orb";
 import { TranscriptButton } from "./controls";
+import { CopyPromptButton } from "./copy-prompt-button";
 import { NoticeCard } from "./notice/notice-card";
 import { RecordOrb } from "./record-orb";
 
@@ -54,6 +55,9 @@ function Dock({ view }: { view: RetoucheView }) {
       >
         <div className="flex items-center">
           <TranscriptButton isOpen={view.transcript.isOpen} />
+          {(kind === "idle" || kind === "recording") && (
+            <CopyPromptButton isIconAlone={kind === "idle"} />
+          )}
           <div className="flex grow justify-center">
             <BeforeOrb view={view} />
           </div>
