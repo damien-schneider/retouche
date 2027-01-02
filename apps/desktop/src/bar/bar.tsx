@@ -56,7 +56,10 @@ function Dock({ view }: { view: RetoucheView }) {
         <div className="flex items-center">
           <TranscriptButton isOpen={view.transcript.isOpen} />
           {(kind === "idle" || kind === "recording") && (
-            <CopyPromptButton isIconAlone={kind === "idle"} />
+            <CopyPromptButton
+              isAboutConversation={view.promptedConversation !== null}
+              isIconAlone={kind === "idle"}
+            />
           )}
           <div className="flex grow justify-center">
             <BeforeOrb view={view} />

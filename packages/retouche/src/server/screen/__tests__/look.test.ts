@@ -4,9 +4,8 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { look } from "../look";
-import { lookText } from "../seen/look-text";
-import { type Mark, markSchema } from "../seen/mark";
+import type { Mark } from "../seen/mark";
+import { markIn, readAnswer } from "./read-answer";
 import {
   ended,
   focused,
@@ -28,7 +27,6 @@ const RECORDED_ON_DESKTOP = readFileSync(
   join(import.meta.dirname, "recording-additions.jsonl"),
   "utf-8"
 );
-const MARK = /--after (?<mark>[\w.-]+)/;
 
 let recordings = new Recordings();
 
@@ -42,18 +40,7 @@ afterEach(() => {
 });
 
 async function read(after: Mark | null = null, waitMs = 0): Promise<string> {
-  const { folder } = recordings;
-  const reading = look({ after, folder, now: Date.now, waitMs });
-  await vi.advanceTimersByTimeAsync(waitMs + 10_000);
-  const seen = await reading;
-  if (!seen.ok) {
-    return seen.error;
-  }
-  return seen.value === null ? "none" : lookText(seen.value, "retouche look");
-}
-
-function markIn(text: string): Mark {
-  return markSchema.parse(MARK.exec(text)?.groups?.mark);
+  return await readAnswer({ after, folder: recordings.folder, waitMs });
 }
 
 /** Every answer until the agent has caught up. */

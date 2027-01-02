@@ -15,7 +15,13 @@ function rowsOf(...lines: object[]): TimelineRow[] {
     [started(), ...lines, { type: "ended", atMs: 60_000 }]
       .map((line) => `${JSON.stringify(line)}\n`)
       .join(""),
-    { folder: "/recordings", id: "one", isAlive: () => false, script: "look" }
+    {
+      folder: "/recordings",
+      id: "one",
+      isAlive: () => false,
+      now: 0,
+      script: "look",
+    }
   );
   if ("error" in reading || !reading.view) {
     throw new Error("The recording can't be read.");

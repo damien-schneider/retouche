@@ -7,8 +7,9 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 
-/// What agents run, at a path that never changes: `resources/retouche`, copied in the app.
+/// What agents run: `resources/retouche`, copied in the app. `launcher.rs` gives it a shorter name.
 ///
+/// It tells the CLI how it was started, so that an agent is allowed one command once.
 /// An app for this computer starts the CLI of this clone, a released one the CLI on npm.
 fn write_launcher() -> io::Result<()> {
     println!("cargo::rerun-if-env-changed=RETOUCHE_RELEASE");
@@ -24,7 +25,16 @@ fn write_launcher() -> io::Result<()> {
             clone.join("packages/retouche/dist/cli.js").display()
         )
     };
-    let script = format!("#!/bin/sh\nexport RETOUCHE_COMMAND=\"$0\"\nexec {cli} \"$@\"\n");
+    let script = format!(
+        r#"#!/bin/sh
+RETOUCHE_COMMAND="$0"
+if [ "$(command -v retouche)" = "$0" ]; then
+  RETOUCHE_COMMAND=retouche
+fi
+export RETOUCHE_COMMAND
+exec {cli} "$@"
+"#
+    );
     let launcher = Path::new("resources/retouche");
     if fs::read_to_string(launcher).is_ok_and(|written| written == script) {
         return Ok(());

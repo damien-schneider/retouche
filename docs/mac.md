@@ -58,6 +58,8 @@ Click the lines at the left end of the bar, or **Show Transcript** in the menu b
 - **Timeline** puts your words and the elements you pointed at along the recording, each at its time. The lines on the left get wider where you spoke. Rest the pointer on a word, an element or a line to see what goes with it, or press Tab then the arrow keys to go word by word. Click an element to open its pictures.
 - **Exact Text** is what your agent reads, word for word.
 
+To have your agent work from a conversation you already recorded, pick it in the list and click the copy icon in the bar. The prompt then names that conversation. With the transcript closed, or on a new conversation, the prompt tells your agent to wait for the next recording.
+
 The transcript follows along while you record, and stays open until you click the lines again or press Esc.
 
 Click **Record** while a conversation is open to go on with it. What you say comes under what is there, after the time you started again. To start another one, click **New conversation** at the top of the window, or press Command-N, then **Record**. With the window closed, **Record** always starts a new one.
@@ -90,15 +92,20 @@ The skill tells your agent which command to run and how to follow you, so you do
 npx skills add damien-schneider/retouche -g
 ```
 
-It looks for the app in `/Applications`.
+It runs `retouche look`, and looks for the app in `/Applications` if your shell doesn't know that command.
 
 ## `retouche look`
 
 ```bash
 retouche look                             # the last conversation, from its start
+retouche look --conversation <id>         # an earlier one, by the id in the prompt you copy
 retouche look --after <mark>              # only what is new since an earlier look, which prints its mark
 retouche look --after <mark> --wait 50    # the same, and waits up to 50 seconds for you to say something
 ```
+
+Each answer starts with the day and time of the recording, and the time it is now. That tells your agent an old request from one you just made.
+
+The app adds the `retouche` command each time it opens, as a link in `~/.local/bin`. If that folder doesn't exist, isn't in your `PATH`, or already has another `retouche`, the prompt you copy has the whole path of the command instead. If you delete the app, delete the link too.
 
 It runs from any folder. It shares nothing with `retouche next`, `retouche listen` and `retouche apply`, which read recordings made in an app where Retouche is set up.
 

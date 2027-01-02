@@ -7,12 +7,17 @@ import { CheckIcon, CopyIcon } from "../ui/icons";
 const COPIED_FOR_MS = 2000;
 
 interface CopyPromptButtonProps {
+  /** The finished conversation in sight, or else the prompt follows what is recorded. */
+  isAboutConversation: boolean;
   /** Where the bar has no room for its words, they are only read aloud. */
   isIconAlone: boolean;
 }
 
 /** What failed is told above the bar, by the app. */
-export function CopyPromptButton({ isIconAlone }: CopyPromptButtonProps) {
+export function CopyPromptButton({
+  isAboutConversation,
+  isIconAlone,
+}: CopyPromptButtonProps) {
   const [copies, setCopies] = useState(0);
   const isCopied = copies > 0;
 
@@ -31,7 +36,11 @@ export function CopyPromptButton({ isIconAlone }: CopyPromptButtonProps) {
       onClick={() => {
         void copy();
       }}
-      title="Copy a prompt for your agent, so it follows what you point at and say"
+      title={
+        isAboutConversation
+          ? "Copy a prompt for your agent, so it makes the changes asked for in this conversation"
+          : "Copy a prompt for your agent, so it follows what you point at and say"
+      }
     >
       {isCopied ? (
         <span className="text-granted">

@@ -121,6 +121,7 @@ async function contentOf(id: string): Promise<Content | null> {
     folder,
     id,
     isAlive: () => isWriterAlive,
+    now: Date.now(),
     script,
   });
   if ("error" in reading) {

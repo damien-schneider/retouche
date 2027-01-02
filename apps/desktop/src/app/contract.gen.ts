@@ -197,6 +197,8 @@ export type RetoucheView = {
 	/**  Until then, who hears is not known, and a bar shown without it would soon move its buttons. */
 	isReady: boolean,
 	transcript: TranscriptView,
+	/**  The finished conversation in sight, which the prompt for an agent is then about. */
+	promptedConversation?: string | null,
 	theme: Theme,
 };
 

@@ -8,6 +8,7 @@ mod contract;
 mod controls;
 mod following;
 mod images;
+mod launcher;
 mod menus;
 mod pages;
 mod platform;
@@ -54,6 +55,7 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
     platform::stay_out_of_the_dock(app)?;
     let settings = app.path().app_config_dir()?.join("settings.json");
     app.manage(Retouche::new(settings));
+    launcher::add(app)?;
     pages::open(app)?;
     tray::add(app)?;
     following::follow(app);

@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { RouteOutcome } from "../json-response";
+import { failure, type RouteOutcome } from "../json-response";
 import type { ScreenRecording } from "./recording/recorded";
 import { readRecording, recordingIds } from "./recording/recording-files";
 import { recordingStory } from "./recording/recording-story";
@@ -16,6 +16,8 @@ const SENTENCE_MS = 5000;
 export interface LookRequest {
   /** Nothing read yet: the last conversation, from its start. */
   after: Mark | null;
+  /** The one to read instead of the last, by the id of its first recording. */
+  conversation: string | null;
   folder: string;
   now: () => number;
   waitMs: number;
@@ -82,20 +84,56 @@ async function firstUnread(
   return next.ok && next.value === null ? { ok: true, value: seen } : next;
 }
 
-async function lookOnce({
-  after,
-  folder,
-}: LookRequest): Promise<RouteOutcome<Look | null>> {
-  const ids = await recordingIds(folder);
+async function lastRecordingOf(
+  conversation: string,
+  folder: string,
+  ids: string[]
+): Promise<RouteOutcome<ScreenRecording>> {
+  const id = ids.at(-1);
+  if (id === undefined) {
+    return failure(
+      `No recording of the conversation ${conversation} is left. Each one is deleted after a week.`,
+      404
+    );
+  }
+  const read = await readRecording(folder, id);
+  if (!read.ok) {
+    return read;
+  }
+  return read.value?.conversationId === conversation
+    ? { ok: true, value: read.value }
+    : await lastRecordingOf(conversation, folder, ids.slice(0, -1));
+}
+
+async function joinedRecording(
+  { after, conversation, folder }: LookRequest,
+  ids: string[]
+): Promise<RouteOutcome<ScreenRecording | null>> {
+  if (conversation !== null) {
+    return await lastRecordingOf(conversation, folder, ids);
+  }
   const joinedAt = (after === null ? ids.at(-1) : after.joinedAt) ?? null;
-  const joined =
-    joinedAt === null ? nothingJoined : await readRecording(folder, joinedAt);
+  return joinedAt === null
+    ? nothingJoined
+    : await readRecording(folder, joinedAt);
+}
+
+async function lookOnce(
+  request: LookRequest
+): Promise<RouteOutcome<Look | null>> {
+  const { after, conversation, folder } = request;
+  const ids = await recordingIds(folder);
+  const joined = await joinedRecording(request, ids);
   if (!joined.ok) {
     return joined;
   }
   const first = after?.recording ?? joined.value?.conversationId;
+  // Nothing said in the one asked for never leads to what was said since about something else.
+  const last = conversation === null ? undefined : joined.value?.id;
   return await firstUnread(
-    first === undefined ? [] : ids.filter((id) => id >= first),
+    first === undefined
+      ? []
+      : ids.filter((id) => id >= first && (last === undefined || id <= last)),
     { after, folder, joined: joined.value }
   );
 }

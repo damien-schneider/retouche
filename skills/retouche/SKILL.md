@@ -7,7 +7,7 @@ description: Follow what the user points at and says on their Mac, through the R
 
 The Retouche app records the user's voice and screen. `look` prints each sentence beside the element they pointed at when they said it.
 
-1. Run `"/Applications/Retouche Desktop.app/Contents/Resources/retouche" look`.
+1. Run `retouche look`. If the shell doesn't find `retouche`, run `"/Applications/Retouche Desktop.app/Contents/Resources/retouche" look`.
 2. If no recording is under way, run `open -a "Retouche Desktop"`, ask the user to click Record, and look again.
 3. Make each change in the project of the element it is about. The user switches between projects as they talk, so never assume it is the current folder or the last project.
 4. Run the command that ends each answer, again and again, until the recording is finished. Never stop between two requests to ask whether to go on.

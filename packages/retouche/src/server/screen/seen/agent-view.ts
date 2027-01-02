@@ -1,7 +1,7 @@
 import { recordedIn, type ScreenRecording } from "../recording/recorded";
 import type { Selected } from "../recording/recording-events";
 import { recordingStory } from "../recording/recording-story";
-import { lookCommand, lookText } from "./look-text";
+import { type Asked, lookCommand, lookText } from "./look-text";
 import { type Look, type Seen, seenIn } from "./seen";
 
 // The desktop app shows a recording with the code that answers an agent, so that
@@ -27,29 +27,30 @@ interface Reader {
   folder: string;
   id: string;
   isAlive: (pid: number) => boolean;
+  now: number;
   /** What the agent runs. */
   script: string;
 }
 
 /** Every answer an agent gets when it reads the whole recording. */
-function answers(look: Look, command: string): Answer[] {
+function answers(look: Look, asked: Asked): Answer[] {
   const { moments, next, now, selections, sentences } = seenIn(look);
   const answer = {
     moments,
     now,
     selections: selections.map(({ selected }) => selected),
     sentences,
-    text: lookText(look, command),
+    text: lookText(look, asked),
   };
   return next.line < look.recording.events.length
-    ? [answer, ...answers({ ...look, from: next.line }, command)]
+    ? [answer, ...answers({ ...look, from: next.line }, asked)]
     : [answer];
 }
 
-function agentView(recording: ScreenRecording, command: string): AgentView {
+function agentView(recording: ScreenRecording, asked: Asked): AgentView {
   const story = recordingStory(recording);
   return {
-    answers: answers({ from: 0, joinedAt: null, recording, story }, command),
+    answers: answers({ from: 0, joinedAt: null, recording, story }, asked),
     conversationId: recording.conversationId,
     isLive: recording.isLive,
     lengthMs: story.lastMs,
@@ -59,7 +60,7 @@ function agentView(recording: ScreenRecording, command: string): AgentView {
 /** What an agent sees of the recording whose `events.jsonl` holds `text`. */
 export function readAsAgent(
   text: string,
-  { script, ...source }: Reader
+  { now, script, ...source }: Reader
 ): Reading {
   const recorded = recordedIn(text, source);
   if (!recorded.ok) {
@@ -69,6 +70,6 @@ export function readAsAgent(
     view:
       recorded.value === null
         ? null
-        : agentView(recorded.value, lookCommand(script)),
+        : agentView(recorded.value, { command: lookCommand(script), now }),
   };
 }

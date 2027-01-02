@@ -7,7 +7,7 @@ use tauri::{AppHandle, State};
 
 use crate::retouche::Retouche;
 use crate::settings::Theme;
-use crate::{agent, pages, platform};
+use crate::{launcher, pages, platform};
 
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -53,11 +53,11 @@ pub(crate) fn read_recording(
     let Some(events) = retouche.recordings.read_events(id).map_err(told)? else {
         return Ok(None);
     };
-    let script = agent::script(&app).map_err(|error| error.to_string())?;
+    let script = launcher::command(&app).map_err(|error| error.to_string())?;
     Ok(Some(WrittenRecording {
         folder: retouche.recordings.path().join(id).display().to_string(),
         is_writer_alive: writer(&events).is_some_and(platform::is_alive),
-        script: script.display().to_string(),
+        script,
         events,
     }))
 }

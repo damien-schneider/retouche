@@ -1,4 +1,5 @@
-export const LOOK_USAGE = `Usage: retouche look [--after <mark>] [--wait <seconds>]
+export const LOOK_USAGE = `Usage: retouche look [--after <mark> | --conversation <id>]
+                     [--wait <seconds>]
 
   Print what the developer points at and says anywhere on their Mac,
   recorded by the Retouche app: the app in front, the address of the
@@ -7,5 +8,6 @@ export const LOOK_USAGE = `Usage: retouche look [--after <mark>] [--wait <second
 
   Alone, it prints the last conversation from its start, with every
   recording that goes on with it. With --after, only what is new since
-  the mark an earlier look printed. With --wait, it waits that long for
-  something to be said.\n`;
+  the mark an earlier look printed. With --conversation, an earlier
+  conversation, by the id in the prompt the app copies. With --wait, it
+  waits that long for something to be said.\n`;

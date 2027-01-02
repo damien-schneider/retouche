@@ -180,6 +180,8 @@ pub(crate) struct RetoucheView {
     /// Until then, who hears is not known, and a bar shown without it would soon move its buttons.
     pub(crate) is_ready: bool,
     pub(crate) transcript: TranscriptView,
+    /// The finished conversation in sight, which the prompt for an agent is then about.
+    pub(crate) prompted_conversation: Option<String>,
     pub(crate) theme: Theme,
 }
 
@@ -214,6 +216,9 @@ impl RetoucheView {
                 is_list_shown: !controls.is_list_hidden,
                 reading: controls.reading,
             },
+            prompted_conversation: matches!(recorder, RecorderState::Idle { .. })
+                .then(|| controls.conversation_in_sight())
+                .flatten(),
             theme: controls.theme,
             notice,
         }
@@ -344,6 +349,18 @@ mod tests {
         );
         assert_eq!(reading(OnScreen::Bar).conversation_in_sight(), None);
         assert_eq!(reading(OnScreen::Nothing).conversation_in_sight(), None);
+    }
+
+    #[test]
+    fn the_prompt_is_about_what_is_read_until_something_is_recorded() {
+        let controls = Controls {
+            conversation: Some("20261227-140000000".into()),
+            on_screen: OnScreen::Transcript,
+            ..ready(french())
+        };
+        let prompted = |recorder| RetoucheView::of(&controls, &recorder).prompted_conversation;
+        assert_eq!(prompted(IDLE).as_deref(), Some("20261227-140000000"));
+        assert_eq!(prompted(RecorderState::Stopping), None);
     }
 
     #[test]
