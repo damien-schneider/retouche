@@ -1,5 +1,6 @@
 import { IconButton } from "../../ui/buttons";
 import { CloseIcon } from "../../ui/icons";
+import { openAsModal } from "../../ui/open-as-modal";
 import { boxIn, type ElementCrop } from "./element-crop";
 import { pictureAddress } from "./picture-address";
 
@@ -15,12 +16,6 @@ export interface Viewed {
 interface ViewerProps {
   onClose: () => void;
   viewed: Viewed;
-}
-
-function openAsModal(dialog: HTMLDialogElement | null): void {
-  if (dialog?.open === false) {
-    dialog.showModal();
-  }
 }
 
 export function Viewer({ onClose, viewed }: ViewerProps) {

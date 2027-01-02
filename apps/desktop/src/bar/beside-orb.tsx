@@ -5,10 +5,10 @@ import {
   type RecorderState,
   type RetoucheView,
 } from "../app/contract.gen";
+import { Busy } from "../ui/busy";
 import { IconButton } from "../ui/buttons";
 import { duration } from "../ui/duration";
 import { CloseIcon } from "../ui/icons";
-import { Busy } from "./busy";
 import { MenuButton } from "./controls";
 import { Preparing } from "./preparing";
 
@@ -37,7 +37,11 @@ export function BeforeOrb({ view }: { view: RetoucheView }) {
       return null;
     }
     case "stopping": {
-      return <Busy>{view.isQuitting ? "Quitting…" : "Finishing…"}</Busy>;
+      if (!view.isQuitting) {
+        return <Busy>Finishing…</Busy>;
+      }
+      // An open transcript says it, over all it shows.
+      return view.transcript.isOpen ? null : <Busy>Quitting…</Busy>;
     }
   }
 }
@@ -60,7 +64,7 @@ export function AfterOrb({ view }: { view: RetoucheView }) {
       label={
         view.hearing?.kind === "system"
           ? "The language you speak"
-          : "Where Mistral runs"
+          : "Where Mistral runs, and the languages you speak"
       }
       showMenu={commands.showWaysMenu}
       value={picked.way}

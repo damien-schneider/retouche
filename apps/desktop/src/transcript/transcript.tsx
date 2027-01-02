@@ -10,6 +10,7 @@ import { ListDivider } from "./history/list-divider";
 import { TrashToast } from "./history/trash-toast";
 import type { TrashBin } from "./history/trash-with-undo";
 import { Message } from "./message";
+import { Quitting } from "./quitting";
 import {
   type Conversation as Read,
   conversationsOf,
@@ -30,7 +31,7 @@ interface TranscriptProps {
 /** What an agent sees. It stays drawn while closed: it slides behind the bar with what it shows. */
 export function Transcript(props: TranscriptProps) {
   const { bin, firstListWidth, retouche, transcripts, voice } = props;
-  const { recorder, theme, transcript } = useStore(retouche);
+  const { isQuitting, recorder, theme, transcript } = useStore(retouche);
   const { isListShown, isOpen, reading } = transcript;
   const read = useStore(transcripts);
   const [listWidth, setListWidth] = useState(firstListWidth);
@@ -75,6 +76,7 @@ export function Transcript(props: TranscriptProps) {
         <TrashToast onUndo={bin.undo} trash={read.trash} />
       </section>
       <VoiceGlow isOn={isOpen && recorder.kind === "recording"} voice={voice} />
+      {isQuitting && <Quitting />}
     </main>
   );
 }

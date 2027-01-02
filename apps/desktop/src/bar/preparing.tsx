@@ -1,5 +1,5 @@
 import type { Hearing } from "../app/contract.gen";
-import { Busy } from "./busy";
+import { Busy } from "../ui/busy";
 
 interface PreparingProps {
   /** From 0 to 1, while the system downloads a language. */

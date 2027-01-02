@@ -1,28 +1,33 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::async_runtime::{block_on, spawn};
 use tauri::{AppHandle, Manager, RunEvent};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
-use crate::pages;
+use crate::controls::OnScreen;
 use crate::retouche::Retouche;
+use crate::{pages, platform};
 
 /// macOS kills an app that takes longer to leave.
 const LONGEST: Duration = Duration::from_secs(4);
+/// The shortest time the pages say that Retouche is quitting. It can be gone in 50 ms, and nobody would
+/// know whether it quit or crashed.
+const SAID_FOR: Duration = Duration::from_millis(600);
+/// The time the windows take to fade out.
+const FADING: Duration = Duration::from_millis(280);
+
+/// Nothing keeps it open any more.
+static IS_DONE: AtomicBool = AtomicBool::new(false);
 
 /// The last words said are written before the app is gone.
 pub(crate) fn on_run_event(app: &AppHandle, event: RunEvent) {
     match event {
-        RunEvent::ExitRequested { api, .. } if app.state::<Retouche>().recorder.is_writing() => {
+        RunEvent::ExitRequested { api, .. } if is_kept_open(&app.state::<Retouche>()) => {
             api.prevent_exit();
-            if !app.state::<Retouche>().begin_quitting() {
-                return;
+            if app.state::<Retouche>().begin_quitting() {
+                spawn(leave(app.clone()));
             }
-            let app = app.clone();
-            spawn(async move {
-                app.state::<Retouche>().recorder.finish_writing().await;
-                app.exit(0);
-            });
         }
         // Opened again from the Finder or Spotlight.
         #[cfg(target_os = "macos")]
@@ -40,4 +45,20 @@ pub(crate) fn on_run_event(app: &AppHandle, event: RunEvent) {
         }
         _ => {}
     }
+}
+
+/// With nothing to write and nothing on the screen, there is nothing to wait for, nor to say.
+fn is_kept_open(retouche: &Retouche) -> bool {
+    !IS_DONE.load(Ordering::Relaxed)
+        && (retouche.recorder.is_writing() || retouche.on_screen() != OnScreen::Nothing)
+}
+
+/// The pages say it from `begin_quitting` on, and until they are gone.
+async fn leave(app: AppHandle) {
+    let retouche = app.state::<Retouche>();
+    tokio::join!(retouche.recorder.finish_writing(), sleep(SAID_FOR));
+    platform::show(&app, OnScreen::Nothing);
+    sleep(FADING).await;
+    IS_DONE.store(true, Ordering::Relaxed);
+    app.exit(0);
 }
