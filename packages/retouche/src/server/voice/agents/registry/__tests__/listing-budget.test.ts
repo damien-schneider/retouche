@@ -10,7 +10,7 @@ import { z } from "zod";
 
 import { type RouteStatus, statusSchema } from "../../../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
-import { writeNodeCommand } from "../../../__tests__/platform";
+import { COMMAND_WAIT, writeNodeCommand } from "../../../__tests__/platform";
 import {
   routeRequest,
   sandboxEnv,
@@ -22,7 +22,6 @@ const sandbox = mkdtempSync(join(tmpdir(), "retouche-listing-"));
 
 // The time the list may take, plus what a busy machine adds to it.
 const SOON_MS = 2500;
-const LATER = { timeout: 15_000 };
 
 afterAll(() => {
   rmSync(sandbox, { force: true, recursive: true });
@@ -81,7 +80,7 @@ describe("the first page load while an agent or the network hangs", () => {
     expect(performance.now() - start).toBeLessThan(SOON_MS);
     expect(first.agents).toMatchObject([{ id: "claude", state: "unchecked" }]);
     expect(second.agents).toStrictEqual(first.agents);
-    await expect.poll(() => existsSync(checks), LATER).toBeTruthy();
+    await expect.poll(() => existsSync(checks), COMMAND_WAIT).toBeTruthy();
     expect(readFileSync(checks, "utf-8")).toBe("check\n");
   });
 });
@@ -103,7 +102,7 @@ describe("an agent slower than the list", () => {
       expect(later.agents).toMatchObject([
         { id: "claude", state: "signed-out" },
       ]);
-    }, LATER);
+    }, COMMAND_WAIT);
   }, 20_000);
 
   it("is listed once it answers over ACP", async () => {
@@ -123,6 +122,6 @@ describe("an agent slower than the list", () => {
       const later = await statusOf(handler);
       expect(later.agents).toMatchObject([{ id: "omp", kind: "acp" }]);
       expect(later.isListing).toBeFalsy();
-    }, LATER);
+    }, COMMAND_WAIT);
   }, 20_000);
 });

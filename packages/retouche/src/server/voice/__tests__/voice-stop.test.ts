@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createRouteHandler } from "../../handler";
 import { KILL_GRACE_MS } from "../agents/agent-process";
 import { isAlive } from "../user-folders";
-import { writeNodeCommand } from "./platform";
+import { COMMAND_WAIT, writeNodeCommand } from "./platform";
 import {
   analyzedSession,
   recordedSession,
@@ -69,7 +69,9 @@ describe("stopping a coding agent that ignores the request to stop", () => {
         { signal: controller.signal }
       )
     );
-    await expect.poll(() => existsSync(grandchildPid)).toBeTruthy();
+    await expect
+      .poll(() => existsSync(grandchildPid), COMMAND_WAIT)
+      .toBeTruthy();
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     controller.abort();
     vi.advanceTimersByTime(KILL_GRACE_MS);

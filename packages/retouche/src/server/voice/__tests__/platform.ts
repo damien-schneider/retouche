@@ -3,6 +3,9 @@ import { dirname, relative } from "node:path";
 
 export const IS_WINDOWS = process.platform === "win32";
 
+/** How long to wait for what a command does once started: a busy machine takes seconds to start one. */
+export const COMMAND_WAIT = { timeout: 15_000 };
+
 function writeBatch(path: string, script: string): string {
   const batch = `${path}.cmd`;
   const start = `node "%~dp0\\${relative(dirname(path), script)}" %*`;
