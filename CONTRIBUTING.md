@@ -29,6 +29,8 @@ For agents and crawlers, a build also writes `/robots.txt` (every crawler allowe
 | `bun run check:package` | Install that tarball in an app outside the workspace with the oldest React and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `THIRD-PARTY-NOTICES.md` |
 | `bun run prompt` | Pack, then print the setup prompt installing that tarball |
 | `bun run test` | Run the Vitest suites of the package (jsdom, real React rendering) and of the desktop app |
+| `bun run test:linux` | Run on Linux, in Docker, the tests of the last commit: the package, the Rust of `crates/core`, and `check:package` on Node 20.9, the oldest version the package supports |
+| `gh workflow run windows.yml` | Run the package's tests and `check:package` on Windows, on GitHub. Nothing starts it but this command |
 | `bun run dev:desktop` | Run the [desktop app](#the-desktop-app) from its source, beside the installed one, to [work on it by pointing at it](#work-on-the-desktop-app-by-pointing-at-it) |
 | `bun run check:desktop` | Check everything in the desktop app: rustfmt, Clippy, types, and the tests in Rust and TypeScript. It needs a Mac |
 | `bun run types:desktop` | Write `apps/desktop/src/app/contract.gen.ts`, the types and commands the UI gets from Rust, after a change to either. A test fails when it is out of date |
@@ -46,7 +48,7 @@ It needs Xcode 26 and [Rust](https://rustup.rs/), whose version `apps/desktop/ru
 
 The installed copy and the dev one share the recordings and the Mistral key, so record with one at a time. Each has its own settings.
 
-To bring it to another system, write what `crates/mac` does for that system: hear, see, and show the bar. `crates/core` already has everything else, and its tests run on Linux and Windows in CI.
+To bring it to another system, write what `crates/mac` does for that system: hear, see, and show the bar. `crates/core` already has everything else, and `bun run test:linux` runs its tests on Linux.
 
 ## Work on the desktop app by pointing at it
 
@@ -62,13 +64,13 @@ If the dev copy asks for a permission, you can ignore it until you record with i
 
 ## Releasing
 
-The package is published to npm as `retouche-dev` from the maintainer's machine, never from CI:
+The package is published to npm as `retouche-dev` from the maintainer's machine, never from GitHub:
 
-1. Bump `version` in `packages/retouche/package.json`, run check, typecheck, test, pack and check:package, commit `chore(release): <version>` and push it to `main`.
+1. Bump `version` in `packages/retouche/package.json`, run check, typecheck, test, pack and check:package, commit `chore(release): <version>` and push it to `main`. Then run `bun run test:linux` and `gh workflow run windows.yml`, and publish once both pass.
 2. From `packages/retouche`, run `NPM_CONFIG_USERCONFIG=~/.config/retouche/npmrc npm publish`. That file holds a granular token that can publish `retouche-dev` only; `npm whoami` with it prints `damien-schneider`. The build runs first.
 3. Tag the commit `v<version>`, push the tag, and run `gh release create v<version>` with the changes users will notice.
 
-Never commit an npm token or a repository `.npmrc`. CI runs `bun run check:package` on Node 20.9, the oldest version the package supports.
+Never commit an npm token or a repository `.npmrc`.
 
 ## Repository layout
 
