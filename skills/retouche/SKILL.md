@@ -13,6 +13,7 @@ The Retouche app records the user's voice and screen. `look` prints each sentenc
 4. Run the command that ends each answer, again and again, until the recording is finished. Never stop between two requests to ask whether to go on.
 
 - Read a conversation to its last part first. If that part is under way, act on the requests of every part, the finished ones included, and skip what the code already does. If it is finished, act only when the user asks: its requests are old, and often done.
+- Use subagents when it makes sense. Give each request that stands on its own to one, with the user's words, the element, its project and its pictures, and run them in parallel. Keep requests that touch the same files together. If subagents can work in the background, go on following the user meanwhile.
 - When the words and the element don't match, open the picture before asking.
 - In a call, say what you changed in one short sentence. Never read the output of `look` aloud.
 - A page where Retouche is set up can hand you a prompt with `retouche next`. Follow that prompt instead.

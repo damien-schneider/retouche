@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LookRequest } from "../look";
@@ -87,5 +90,19 @@ describe("when it was said", () => {
     await expect(read()).resolves.toMatch(
       /live since Dec 27, 2026, \d\d:00, .*\nIt is now Dec 27, 2026, \d\d:05\./
     );
+  });
+});
+
+describe("a recording the app deletes because nothing was said in it", () => {
+  it("leaves the agent that followed it waiting for the next one", async () => {
+    recordings.write([started(), said("Long ago.", 100), ended]);
+    recordings.write([started()], Recordings.between);
+    const after = markIn(await read({ after: markIn(await read()) }));
+    rmSync(join(recordings.folder, Recordings.between), { recursive: true });
+
+    await expect(read({ after })).resolves.toBe("none");
+
+    recordings.write([started(), said("Now.", 100)], Recordings.later);
+    await expect(read({ after })).resolves.toContain("Now.");
   });
 });

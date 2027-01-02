@@ -58,7 +58,7 @@ Click the lines at the left end of the bar, or **Show Transcript** in the menu b
 - **Timeline** puts your words and the elements you pointed at along the recording, each at its time. The lines on the left get wider where you spoke. Rest the pointer on a word, an element or a line to see what goes with it, or press Tab then the arrow keys to go word by word. Click an element to open its pictures.
 - **Exact Text** is what your agent reads, word for word.
 
-To have your agent work from a conversation you already recorded, pick it in the list and click the copy icon in the bar. The prompt then names that conversation. With the transcript closed, or on a new conversation, the prompt tells your agent to wait for the next recording.
+To have your agent work from a conversation you already recorded, pick it in the list and click the copy icon in the bar. Your agent makes the changes you asked for in it, then waits for you to record more. With the transcript closed, or on a new conversation, it only waits for your next recording. Retouche always opens on a new conversation.
 
 The transcript follows along while you record, and stays open until you click the lines again or press Esc.
 

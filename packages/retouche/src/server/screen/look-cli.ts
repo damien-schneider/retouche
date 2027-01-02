@@ -4,7 +4,12 @@ import { cliOptions } from "../voice/follow/follow-cli";
 import { cliCommand } from "../voice/follow/follow-route";
 import { look } from "./look";
 import { recordingsFolder } from "./recording/recording-files";
-import { lookCommand, lookText, NO_RECORDING } from "./seen/look-text";
+import {
+  lookCommand,
+  lookText,
+  NO_RECORDING,
+  NOTHING_SINCE,
+} from "./seen/look-text";
 import { markSchema } from "./seen/mark";
 import { LOOK_USAGE } from "./usage";
 
@@ -53,9 +58,11 @@ export async function runLook(args: string[], script: string): Promise<number> {
   if (!seen.ok) {
     return fail(seen.error);
   }
+  if (seen.value === null) {
+    process.stdout.write(`${after === null ? NO_RECORDING : NOTHING_SINCE}\n`);
+    return 0;
+  }
   const asked = { command: commandFor(script, process.env), now: Date.now() };
-  process.stdout.write(
-    `${seen.value === null ? NO_RECORDING : lookText(seen.value, asked)}\n`
-  );
+  process.stdout.write(`${lookText(seen.value, asked)}\n`);
   return 0;
 }

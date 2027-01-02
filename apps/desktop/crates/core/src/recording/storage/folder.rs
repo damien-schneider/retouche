@@ -106,6 +106,12 @@ impl RecordingsFolder {
         Ok(())
     }
 
+    /// After the names of all the recordings there are, and before the ones to come.
+    #[must_use]
+    pub fn name_from_now_on() -> String {
+        name_of(Timestamp::now())
+    }
+
     pub async fn make_recording(
         &self,
         started_at: Timestamp,
