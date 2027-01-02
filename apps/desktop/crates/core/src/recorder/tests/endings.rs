@@ -129,13 +129,27 @@ async fn a_disk_that_fails_stops_the_recording() {
 
 #[tokio::test(start_paused = true)]
 async fn left_alone_it_stops_by_itself() {
-    let scene = Scene::hearing(Speech::default());
+    let scene = Scene::hearing(Speech::one_word());
     scene.start().await;
     pass(29 * 60 * 1000).await;
     assert!(scene.recorder.is_writing());
     pass(2 * 60 * 1000).await;
     assert_eq!(scene.problem().await, None);
     assert_eq!(scene.written_types().last().unwrap(), "ended");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_recording_without_a_word_is_gone_once_it_stops() {
+    let scene = Scene::hearing(Speech::default());
+    scene.senses.point_at(sighting("Save", 1));
+    scene.start().await;
+    pass(1000).await;
+    scene.senses.click();
+    pass(1000).await;
+    assert_eq!(scene.recordings(), 1);
+    scene.recorder.stop();
+    assert_eq!(scene.problem().await, None);
+    assert_eq!(scene.recordings(), 0);
 }
 
 #[tokio::test(start_paused = true)]

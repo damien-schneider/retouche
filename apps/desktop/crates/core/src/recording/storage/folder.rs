@@ -12,6 +12,10 @@ use super::file::EVENTS_FILE;
 use crate::folders::retouche_folder;
 
 const KEPT_FOR: Duration = Duration::from_hours(7 * 24);
+/// A recording stops by itself long before, when nobody talks.
+const SURELY_OVER_AFTER: Duration = Duration::from_hours(1);
+/// In a line of `RecordingEvent::Said`. What is read on screen has its quotes escaped.
+const SAID: &str = r#""type":"said""#;
 /// Names sort by date: `retouche look` takes the last one.
 const NAME_FORMAT: &str = "%Y%m%d-%H%M%S%3f";
 
@@ -89,12 +93,13 @@ impl RecordingsFolder {
         Ok(silent_trash().delete(recording)?)
     }
 
-    /// Deletes the recordings nothing has written to for a week.
-    pub fn delete_old(&self) -> io::Result<()> {
+    /// Deletes the recordings nothing has written to for a week, and the ones left without a word, as
+    /// when the app crashed.
+    pub fn clean_up(&self) -> io::Result<()> {
         let now = SystemTime::now();
         for recording in self.entries()? {
             let is_hidden = recording.file_name().as_encoded_bytes().starts_with(b".");
-            if !is_hidden && is_old(&recording, now)? {
+            if !is_hidden && (is_old(&recording, now)? || is_silent(&recording, now)?) {
                 delete(&recording)?;
             }
         }
@@ -166,6 +171,20 @@ fn is_old(recording: &DirEntry, now: SystemTime) -> io::Result<bool> {
         .is_ok_and(|age| age > KEPT_FOR))
 }
 
+/// Never one under way, which another copy of the app can be writing.
+fn is_silent(recording: &DirEntry, now: SystemTime) -> io::Result<bool> {
+    let events = recording.path().join(EVENTS_FILE);
+    let last_write = match fs::metadata(&events) {
+        Ok(metadata) => metadata.modified()?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let is_over = now
+        .duration_since(last_write)
+        .is_ok_and(|age| age > SURELY_OVER_AFTER);
+    Ok(is_over && !fs::read_to_string(events)?.contains(SAID))
+}
+
 fn delete(recording: &DirEntry) -> io::Result<()> {
     if recording.file_type()?.is_dir() {
         fs::remove_dir_all(recording.path())
@@ -179,6 +198,7 @@ mod tests {
     use jiff::ToSpan;
 
     use super::*;
+    use crate::recording::{RecordingEvent, Utterance};
 
     const RECORDING: &str = "20261227-140000000";
 
@@ -202,9 +222,41 @@ mod tests {
             opened.set_modified(last_write).unwrap();
         }
 
-        RecordingsFolder::at(folder.path()).delete_old().unwrap();
+        RecordingsFolder::at(folder.path()).clean_up().unwrap();
 
         assert_eq!(names_in(folder.path()), ["recent"]);
+    }
+
+    #[tokio::test]
+    async fn deletes_a_recording_left_without_a_word_once_it_is_surely_over() {
+        let folder = tempfile::tempdir().unwrap();
+        let recordings = RecordingsFolder::at(folder.path());
+        let start = RecordingsFolder::started_at(RECORDING).unwrap();
+        let word = RecordingEvent::Said(Utterance {
+            end_ms: 2,
+            start_ms: 1,
+            words: vec![],
+        });
+        let mut kept = Vec::new();
+        for (minute, event, minutes_ago) in [
+            (0, RecordingEvent::Ended { at_ms: 3 }, 61),
+            (1, RecordingEvent::Quiet { at_ms: 3 }, 59),
+            (2, word, 61),
+        ] {
+            let started_at = start + minute.minutes();
+            let (id, mut file) = recordings.make_recording(started_at).await.unwrap();
+            file.add(&event).await.unwrap();
+            let events = folder.path().join(&id).join(EVENTS_FILE);
+            let opened = fs::File::options().append(true).open(events).unwrap();
+            let last_write = SystemTime::now() - Duration::from_mins(minutes_ago);
+            opened.set_modified(last_write).unwrap();
+            kept.insert(0, id);
+        }
+        kept.pop();
+
+        recordings.clean_up().unwrap();
+
+        assert_eq!(recordings.list().unwrap(), kept);
     }
 
     #[tokio::test]
@@ -238,7 +290,7 @@ mod tests {
 
         assert_eq!(recordings.list().unwrap(), [""; 0]);
         assert_eq!(recordings.read_events(RECORDING).unwrap(), None);
-        recordings.delete_old().unwrap();
+        recordings.clean_up().unwrap();
     }
 
     #[tokio::test]

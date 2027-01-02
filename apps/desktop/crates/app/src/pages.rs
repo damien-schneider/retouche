@@ -88,6 +88,10 @@ pub(crate) fn come_back(app: &AppHandle) {
 }
 
 pub(crate) fn show(app: &AppHandle, on_screen: OnScreen) {
+    // Called back, it starts afresh, as when the app opens: what was read before is not meant.
+    if app.state::<Retouche>().on_screen() == OnScreen::Nothing {
+        begin_conversation(app);
+    }
     app.state::<Retouche>().set_on_screen(on_screen);
     platform::show(app, on_screen);
 }

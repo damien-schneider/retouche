@@ -49,7 +49,7 @@ A bar appears at the bottom of the screen. Drag it wherever it's out of your way
 
 The agent runs `retouche look` in a loop. Each answer ends with the command that waits for what you say next, so it gets every sentence once. In a call the agent also hears you, but it can't tell when each word was said. The recording can, which is how "make this one bigger" finds the right button.
 
-Recording stops when you click **Stop**, after 30 minutes without a word, or when the Mac sleeps. The Retouche icon in the menu bar does the same as the bar, from the keyboard.
+Recording stops when you click **Stop**, after 30 minutes without a word, or when the Mac sleeps. A recording in which you said nothing is deleted when it stops. The Retouche icon in the menu bar does the same as the bar, from the keyboard.
 
 ## See what your agent sees
 
@@ -116,7 +116,7 @@ It runs from any folder. It shares nothing with `retouche next`, `retouche liste
 - Your voice is turned into text on your Mac, unless you pick **Mistral, online**, which gets the audio while you talk and nothing while you are silent. Retouche never saves the audio.
 - What is typed in a field is read only if you select it, and never in a field of one line, where passwords, searches and addresses go. It can still show in a picture.
 - Your clipboard is read only in the apps that hide their selection, when you copy there while recording. What a password manager marks as secret is skipped.
-- The text you select while recording is saved, even if you say nothing about it.
+- The text you select while recording is saved, even if you say nothing about it, unless you say nothing in the whole recording.
 - Your words on screen, the bar and the transcript are left out of the pictures.
 - A picture is saved only if you said something around the time you pointed.
 - The address of a site loses its query and hash, which can carry a token. Pages served from your Mac keep theirs.

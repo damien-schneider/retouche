@@ -13,6 +13,7 @@ import {
   NO_TRANSCRIPTS,
   type Transcripts,
   withoutRecordings,
+  withoutSilent,
   withTranscript,
 } from "./transcripts";
 
@@ -20,7 +21,10 @@ import {
 export function followTranscripts(
   retouche: Store<RetoucheView>
 ): Store<Transcripts> {
-  const transcripts = storeOf(NO_TRANSCRIPTS);
+  const transcripts = storeOf({
+    ...NO_TRANSCRIPTS,
+    openedAt: Date.now(),
+  });
   let wasOpen = false;
   const followLive = liveReader(transcripts);
 
@@ -130,21 +134,20 @@ async function contentOf(id: string): Promise<Content | null> {
   return reading.view && { kind: "seen", view: reading.view };
 }
 
-async function listedAs(id: string): Promise<ListedRecording | undefined> {
-  const listed = await commands.listRecordings();
-  return listed.status === "error"
-    ? undefined
-    : listed.data.find((recording) => recording.id === id);
-}
-
 /** Reads the recording under way each time it grows, and once more when its last words are in. */
 function liveReader(
   transcripts: Store<Transcripts>
 ): (recorder: RetoucheView["recorder"]) => void {
   const readAgain = oneAtATime(async (id: string) => {
-    const recording = await listedAs(id);
+    const listed = await commands.listRecordings();
+    if (listed.status === "error") {
+      return;
+    }
+    const recording = listed.data.find((one) => one.id === id);
     if (recording) {
       await read(transcripts, recording);
+    } else {
+      transcripts.set(withoutSilent(transcripts.get(), id));
     }
   });
   let live: { id: string; linesWritten: number } | null = null;

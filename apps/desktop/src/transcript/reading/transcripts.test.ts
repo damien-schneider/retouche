@@ -6,6 +6,7 @@ import {
   type Transcript,
   type Transcripts,
   withoutRecordings,
+  withoutSilent,
   withTranscript,
   withTranscripts,
 } from "./transcripts";
@@ -120,4 +121,28 @@ test("deleting another one, or a part of it, changes nothing of what is read", (
   expect(withoutRecordings(transcripts, ["2"]).selectedId).toBe("1");
   expect(withoutRecordings(transcripts, ["1"]).selectedId).toBe("1");
   expect(withoutRecordings(transcripts, ["gone"])).toStrictEqual(transcripts);
+});
+
+test("a recording without a word leaves a new conversation to begin, or the one it went on with", () => {
+  const before = transcript(1);
+
+  const begun = reading("2", before, transcript(2));
+  expect(withoutSilent(begun, "2")).toMatchObject({
+    all: [before],
+    selectedId: null,
+  });
+
+  const resumed = reading("1", before, transcript(2, { continues: "1" }));
+  expect(withoutSilent(resumed, "2")).toMatchObject({
+    all: [before],
+    selectedId: "1",
+  });
+});
+
+test("the app opens on a new conversation, and shows what is recorded since", () => {
+  const opened = { ...NO_TRANSCRIPTS, openedAt: 3 };
+
+  const listed = withTranscripts(opened, [transcript(2), transcript(1)]);
+  expect(listed.selectedId).toBeNull();
+  expect(withTranscript(listed, transcript(4)).selectedId).toBe("4");
 });

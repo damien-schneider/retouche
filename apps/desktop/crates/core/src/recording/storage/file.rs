@@ -15,6 +15,7 @@ pub struct RecordingFile {
     folder: PathBuf,
     events: File,
     lines: u32,
+    has_words: bool,
 }
 
 impl RecordingFile {
@@ -25,6 +26,7 @@ impl RecordingFile {
             folder,
             events,
             lines: 0,
+            has_words: false,
         })
     }
 
@@ -40,7 +42,18 @@ impl RecordingFile {
         // The write goes on after `write_all` returns. A disk that refuses it says so here.
         self.events.flush().await?;
         self.lines += 1;
+        self.has_words |= matches!(event, RecordingEvent::Said { .. });
         Ok(())
+    }
+
+    /// Deletes one without a word: it asks for nothing, as when Record is clicked by mistake.
+    pub async fn close(self) -> io::Result<()> {
+        if self.has_words {
+            return Ok(());
+        }
+        // Windows deletes no file that is still open.
+        drop(self.events);
+        tokio::fs::remove_dir_all(self.folder).await
     }
 
     /// The pictures first: whoever reads the line finds them there.

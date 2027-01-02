@@ -208,6 +208,16 @@ pub(super) struct Speech {
     pub(super) ends: Result<(), ListenError>,
 }
 
+impl Speech {
+    /// A recording without a word is not kept.
+    pub(super) fn one_word() -> Self {
+        Self {
+            heard: vec![(50, said("bon", 10))],
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for Speech {
     fn default() -> Self {
         Self {

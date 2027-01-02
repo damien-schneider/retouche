@@ -59,14 +59,14 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
     pages::open(app)?;
     tray::add(app)?;
     following::follow(app);
-    delete_old_recordings();
+    clean_up_recordings();
     Ok(())
 }
 
-fn delete_old_recordings() {
+fn clean_up_recordings() {
     tauri::async_runtime::spawn_blocking(|| {
-        if let Err(error) = RecordingsFolder::default().delete_old() {
-            tracing::error!(%error, "old recordings are still there");
+        if let Err(error) = RecordingsFolder::default().clean_up() {
+            tracing::error!(%error, "old and empty recordings are still there");
         }
     });
 }

@@ -28,6 +28,8 @@ export interface Transcripts {
   failure: string | null;
   /** Whether `all` holds everything there is. */
   isLoaded: boolean;
+  /** When the app opened, in milliseconds since 1970. */
+  openedAt: number;
   /** The conversation that is read. Null for a new one, until something is recorded. */
   selectedId: string | null;
   trash: Trash | null;
@@ -44,6 +46,7 @@ export const NO_TRANSCRIPTS: Transcripts = {
   all: [],
   failure: null,
   isLoaded: false,
+  openedAt: 0,
   selectedId: null,
   trash: null,
 };
@@ -72,14 +75,17 @@ export function conversationsOf(all: Transcript[]): Conversation[] {
   }));
 }
 
-/** A recording made since takes the place of what is read: it is what the person does now. */
+/**
+ * A recording made since takes the place of what is read: it is what the person does now. The ones from
+ * before the app opened are only listed.
+ */
 export function withTranscript(
   transcripts: Transcripts,
   read: Transcript
 ): Transcripts {
-  const isMadeSince = transcripts.all.every(
-    ({ startedAt }) => startedAt < read.startedAt
-  );
+  const isMadeSince =
+    read.startedAt >= transcripts.openedAt &&
+    transcripts.all.every(({ startedAt }) => startedAt < read.startedAt);
   return {
     ...transcripts,
     all: [...transcripts.all.filter(({ id }) => id !== read.id), read].toSorted(
@@ -98,6 +104,17 @@ export function withTranscripts(
     together = withTranscript(together, transcript);
   }
   return together;
+}
+
+/** A recording without a word is not kept. What is said next goes where it would have gone without it. */
+export function withoutSilent(
+  transcripts: Transcripts,
+  id: string
+): Transcripts {
+  const left = withoutRecordings(transcripts, [id]);
+  return left.selectedId === transcripts.selectedId
+    ? left
+    : { ...left, selectedId: null };
 }
 
 /** Once nothing is left of the conversation that is read, the one made just before is, as in Mail. */

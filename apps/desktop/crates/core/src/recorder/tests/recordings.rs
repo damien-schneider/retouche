@@ -123,7 +123,7 @@ async fn words_said_after_a_click_keep_what_the_last_one_led_to() {
 
 #[tokio::test(start_paused = true)]
 async fn what_is_copied_by_hand_in_an_app_that_hides_its_selection_is_kept() {
-    let scene = Scene::hearing(Speech::default());
+    let scene = Scene::hearing(Speech::one_word());
     scene.start().await;
     pass(1000).await;
     scene.senses.copy("error: no such file");
@@ -137,7 +137,7 @@ async fn what_is_copied_by_hand_in_an_app_that_hides_its_selection_is_kept() {
 
 #[tokio::test(start_paused = true)]
 async fn a_mouse_that_selects_nothing_copies_nothing() {
-    let scene = Scene::hearing(Speech::default());
+    let scene = Scene::hearing(Speech::one_word());
     scene.start().await;
     scene.senses.let_go_after(0.0);
     pass(100).await;
@@ -226,8 +226,9 @@ async fn captions_leave_a_while_after_the_last_word() {
 
 #[tokio::test(start_paused = true)]
 async fn going_on_with_a_conversation_is_told_in_a_recording_of_its_own() {
-    let scene = Scene::hearing(Speech::default());
+    let scene = Scene::hearing(Speech::one_word());
     scene.start().await;
+    pass(100).await;
     scene.recorder.finish_writing().await;
     assert_eq!(scene.written()[0].get("continues"), None);
     let first = "20261227-140000000".to_owned();
@@ -236,6 +237,7 @@ async fn going_on_with_a_conversation_is_told_in_a_recording_of_its_own() {
     scene
         .wait_for(|state| matches!(state, RecorderState::Recording { .. }))
         .await;
+    pass(100).await;
     scene.recorder.finish_writing().await;
     assert_eq!(scene.recordings(), 2);
     assert_eq!(scene.written()[0]["continues"], json!(first));
@@ -248,11 +250,12 @@ fn let_a_millisecond_go_by() {
 
 #[tokio::test(start_paused = true)]
 async fn starting_twice_makes_one_recording_and_stopping_none_does_nothing() {
-    let scene = Scene::new(FakeSenses::default(), Some(Speech::default()));
+    let scene = Scene::new(FakeSenses::default(), Some(Speech::one_word()));
     scene.recorder.stop();
     assert_eq!(scene.problem().await, None);
     scene.recorder.start(french(), None);
     scene.start().await;
+    pass(100).await;
     scene.recorder.finish_writing().await;
     let recordings = scene.folder.path().join("screen").read_dir().unwrap();
     assert_eq!(recordings.count(), 1);

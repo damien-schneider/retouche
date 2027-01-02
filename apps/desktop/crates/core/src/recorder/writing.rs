@@ -33,6 +33,10 @@ pub(super) async fn write_notes(
         }
         board.show_lines_written(file.lines());
     }
+    if let Err(error) = file.close().await {
+        // No word is lost: an empty recording stays in the list for a week.
+        tracing::warn!(%error, "a recording without a word is not deleted");
+    }
     Ok(())
 }
 
