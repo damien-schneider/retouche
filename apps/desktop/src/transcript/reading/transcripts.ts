@@ -60,7 +60,7 @@ export function viewsOf({ recordings }: Conversation): AgentView[] {
 }
 
 function conversationId({ content, id }: Transcript): string {
-  return content.kind === "seen" ? (content.view.continues ?? id) : id;
+  return content.kind === "seen" ? content.view.conversationId : id;
 }
 
 /** The one recorded last comes first, as `all` does. */

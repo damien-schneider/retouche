@@ -12,14 +12,20 @@ import {
 
 function transcript(
   startedAt: number,
-  { continues = null }: { continues?: string | null } = {}
+  { continues }: { continues?: string } = {}
 ): Transcript {
+  const id = String(startedAt);
   return {
     content: {
       kind: "seen",
-      view: { answers: [], continues, isLive: false, lengthMs: 0 },
+      view: {
+        answers: [],
+        conversationId: continues ?? id,
+        isLive: false,
+        lengthMs: 0,
+      },
     },
-    id: String(startedAt),
+    id,
     startedAt,
   };
 }

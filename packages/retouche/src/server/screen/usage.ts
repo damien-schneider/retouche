@@ -5,7 +5,7 @@ export const LOOK_USAGE = `Usage: retouche look [--after <mark>] [--wait <second
   tab, the element under the pointer, the words, and pictures. It needs
   no setup in a project and runs from any folder.
 
-  Alone, it prints the last two minutes of a recording under way, or
-  the whole of the last one. With --after, only what is new since the
-  mark an earlier look printed. With --wait, it waits that long for
+  Alone, it prints the last conversation from its start, with every
+  recording that goes on with it. With --after, only what is new since
+  the mark an earlier look printed. With --wait, it waits that long for
   something to be said.\n`;

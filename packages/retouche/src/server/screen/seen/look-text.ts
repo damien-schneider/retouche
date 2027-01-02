@@ -2,6 +2,7 @@ import { clock } from "../../../clock";
 import { fenced } from "../../voice/follow/follow-text";
 import type { Place, Pointed } from "../recording/recording-events";
 import type { PointedMoment, Selection } from "../recording/recording-story";
+import { markText } from "./mark";
 import { type Look, type Seen, type SeenSentence, seenIn } from "./seen";
 
 const MAX_REMINDER = 80;
@@ -193,10 +194,14 @@ function heading({ from, recording, story }: Look): string {
 }
 
 function whatNext(look: Look, { next }: Seen, command: string): string {
-  const follow = `\`${command} --after ${next.recording}.${next.line} --wait 50\``;
+  const readOn = `${command} --after ${markText(next)}`;
   if (next.line < look.recording.events.length) {
-    return `There is more. Read on with ${follow}.`;
+    return `There is more. Read on with \`${readOn}\`.`;
   }
+  if (next.joinedAt !== null) {
+    return `They went on with this conversation later. Read on with \`${readOn}\`.`;
+  }
+  const follow = `\`${readOn} --wait 50\``;
   return look.recording.isLive
     ? `For what comes next, run ${follow}. It returns once they said something.`
     : `This recording is finished. If they start another, ${follow} reads it.`;

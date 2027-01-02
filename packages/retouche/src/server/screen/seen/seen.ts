@@ -12,6 +12,7 @@ import type {
   Selection,
   Sentence,
 } from "../recording/recording-story";
+import type { Mark } from "./mark";
 
 /** Said in about five minutes: more than that in one answer, and an agent's shell cuts it. */
 const MAX_SENTENCES = 40;
@@ -20,17 +21,9 @@ const MEANT_MS = 1000;
 const MAX_WORDLESS = 5;
 const MAX_SELECTIONS = 10;
 
-/** How far a recording was read, in events. */
-export interface Mark {
-  line: number;
-  recording: string;
-}
-
 /** A recording, and from which event on it is new to whoever asks. */
-export interface Look {
+export interface Look extends Pick<Mark, "joinedAt"> {
   from: number;
-  /** Whoever asks has read nothing before. */
-  isFirst: boolean;
   recording: ScreenRecording;
   story: RecordingStory;
 }
@@ -100,22 +93,8 @@ function onScreenNow({ recording, story }: Look): Seen["now"] {
   return { place: focus.place, pointed, selection };
 }
 
-/** The new ones up to `line`, and for a first look the one that is still selected since before. */
-function shownSelections(
-  { from, isFirst, story }: Look,
-  line: number
-): Selection[] {
-  return story.selections
-    .filter(
-      (selection) =>
-        selection.line < line &&
-        (selection.line >= from || (isFirst && selection.isCurrent))
-    )
-    .slice(-MAX_SELECTIONS);
-}
-
 export function seenIn(look: Look): Seen {
-  const { from, recording, story } = look;
+  const { from, joinedAt, recording, story } = look;
   const unread = story.sentences.filter(({ line }) => line >= from);
   const sentences = unread.slice(0, MAX_SENTENCES);
   const last = sentences.at(-1);
@@ -147,9 +126,11 @@ export function seenIn(look: Look): Seen {
   ]);
   return {
     moments: story.moments.filter(({ id }) => shown.has(id)),
-    next: { line, recording: recording.id },
+    next: { joinedAt, line, recording: recording.id },
     now: onScreenNow(look),
-    selections: shownSelections(look, line),
+    selections: story.selections
+      .filter((selection) => isNew(selection.line))
+      .slice(-MAX_SELECTIONS),
     sentences: seenSentences,
   };
 }

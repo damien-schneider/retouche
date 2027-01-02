@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { look } from "../look";
 import { lookText } from "../seen/look-text";
-import type { Mark } from "../seen/seen";
+import { type Mark, markSchema } from "../seen/mark";
 import {
+  ended,
   focused,
   pointed,
   Recordings,
@@ -27,7 +28,7 @@ const RECORDED_ON_DESKTOP = readFileSync(
   join(import.meta.dirname, "recording-additions.jsonl"),
   "utf-8"
 );
-const MARK = /--after (?<recording>[\w-]+)\.(?<line>\d+)/;
+const MARK = /--after (?<mark>[\w.-]+)/;
 
 let recordings = new Recordings();
 
@@ -52,8 +53,15 @@ async function read(after: Mark | null = null, waitMs = 0): Promise<string> {
 }
 
 function markIn(text: string): Mark {
-  const { line, recording = "" } = MARK.exec(text)?.groups ?? {};
-  return { line: Number(line), recording };
+  return markSchema.parse(MARK.exec(text)?.groups?.mark);
+}
+
+/** Every answer until the agent has caught up. */
+async function catchUp(after: Mark | null = null): Promise<string> {
+  const text = await read(after);
+  return text.includes("Read on with")
+    ? `${text}\n${await catchUp(markIn(text))}`
+    : text;
 }
 
 describe("a recording of the app for Mac", () => {
@@ -184,22 +192,6 @@ describe("text selected on screen", () => {
     expect(second).not.toContain("at line 3");
     expect(second).toContain("Still selected: [s1] “error: no such file");
   });
-
-  it("reaches an agent that joins long after, as long as it stays selected", async () => {
-    recordings.write([
-      started(),
-      focused(),
-      selected("s1", 0, "gone since"),
-      selected("s2", 1000, "still there\nto the end"),
-      said("Fix this.", 200_000),
-    ]);
-    vi.setSystemTime(STARTED_AT + 201_000);
-
-    const text = await read();
-
-    expect(text).toContain("  | to the end");
-    expect(text).not.toContain("gone since");
-  });
 });
 
 describe("text that is no longer selected", () => {
@@ -261,8 +253,10 @@ describe("following a recording under way", () => {
       /Project: \/code\/shop\n- \[m1\][\s\S]*Project: \/code\/blog\n- \[m2\]/
     );
   });
+});
 
-  it("starts with the last two minutes, not with the whole call", async () => {
+describe("joining a conversation late", () => {
+  it("reads a recording under way from its start", async () => {
     recordings.write([
       started(),
       said("Long ago.", 0),
@@ -272,8 +266,64 @@ describe("following a recording under way", () => {
 
     const text = await read();
 
+    expect(text).toContain("Long ago.");
     expect(text).toContain("Just now.");
-    expect(text).not.toContain("Long ago.");
+  });
+
+  it("reads every part in order, without what was recorded about something else in between", async () => {
+    const long = Array.from({ length: 45 }, (_, index) =>
+      said(`Sentence${index}.`, index * 1000)
+    );
+    recordings.write([started(), ...long, ended]);
+    recordings.write(
+      [started(), said("Elsewhere.", 100), ended],
+      Recordings.between
+    );
+    recordings.write(
+      [started({ continues: Recordings.live }), said("Lately.", 100)],
+      Recordings.later
+    );
+
+    const text = await catchUp();
+
+    expect(text).toMatch(/Sentence0\.[\s\S]*Sentence44\.[\s\S]*Lately\./);
+    expect(text).not.toContain("Elsewhere.");
+    await expect(
+      read(markIn(text.slice(text.indexOf("Lately."))))
+    ).resolves.toContain("Nothing new");
+  });
+
+  it("reads what is left once the first part is deleted", async () => {
+    recordings.write(
+      [started({ continues: Recordings.live }), said("Lately.", 100)],
+      Recordings.later
+    );
+
+    await expect(read()).resolves.toContain("Lately.");
+  });
+});
+
+describe("following from one conversation to the next", () => {
+  it("misses nothing when the developer comes back to the first one", async () => {
+    recordings.write([started(), said("First.", 100)]);
+    const mark = markIn(await read());
+    recordings.write([said("Right after.", 1000), ended]);
+    recordings.write(
+      [started(), said("Elsewhere.", 100), ended],
+      Recordings.between
+    );
+    recordings.write(
+      [started({ continues: Recordings.live }), said("Back.", 100)],
+      Recordings.later
+    );
+
+    const second = await read(mark);
+    const third = await read(markIn(second));
+    const fourth = await read(markIn(third));
+
+    expect(second).toContain("Right after.");
+    expect(third).toContain("Elsewhere.");
+    expect(fourth).toContain("Back.");
   });
 });
 
@@ -296,7 +346,10 @@ describe("waiting for what comes next", () => {
       recordings.write([said("And that one too.", 3500)]);
     }, 4500);
 
-    const text = await read({ line: 1, recording: Recordings.live }, 50_000);
+    const text = await read(
+      { joinedAt: null, line: 1, recording: Recordings.live },
+      50_000
+    );
 
     expect(text).toContain("Make this green.");
     expect(text).toContain("And that one too.");
@@ -326,7 +379,7 @@ describe("waiting for what comes next", () => {
   });
 
   it("takes a recording whose app is gone for finished", async () => {
-    recordings.write([started(2 ** 30), said("Bye.", 100)]);
+    recordings.write([started({ pid: 2 ** 30 }), said("Bye.", 100)]);
 
     await expect(read()).resolves.toContain("finished");
   });

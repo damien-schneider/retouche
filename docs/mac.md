@@ -58,11 +58,11 @@ Click the lines at the left end of the bar, or **Show Transcript** in the menu b
 - **Timeline** puts your words and the elements you pointed at along the recording, each at its time. The lines on the left get wider where you spoke. Rest the pointer on a word, an element or a line to see what goes with it, or press Tab then the arrow keys to go word by word. Click an element to open its pictures.
 - **Exact Text** is what your agent reads, word for word.
 
-The transcript follows along while you record, and stays open until you click the lines again or press Esc. It shows the recording from the start, but an agent that joins late starts with the last two minutes.
+The transcript follows along while you record, and stays open until you click the lines again or press Esc.
 
 Click **Record** while a conversation is open to go on with it. What you say comes under what is there, after the time you started again. To start another one, click **New conversation** at the top of the window, or press Command-N, then **Record**. With the window closed, **Record** always starts a new one.
 
-Your agent gets each part as a recording of its own. One that already follows you goes on with the next part by itself. One you start later reads only the last part.
+An agent that already follows you goes on with the next part by itself. One you start later reads the conversation from the start, every part in order, then follows you too.
 
 To delete a conversation, rest the pointer on it and click the trash can. All its parts go, with their pictures.
 
@@ -95,7 +95,7 @@ It looks for the app in `/Applications`.
 ## `retouche look`
 
 ```bash
-retouche look                             # the last two minutes of a live recording, or the whole of the last one
+retouche look                             # the last conversation, from its start
 retouche look --after <mark>              # only what is new since an earlier look, which prints its mark
 retouche look --after <mark> --wait 50    # the same, and waits up to 50 seconds for you to say something
 ```

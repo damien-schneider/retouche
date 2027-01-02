@@ -8,8 +8,8 @@ import {
 } from "./recording-events";
 
 export interface ScreenRecording {
-  /** The id of the first recording of its conversation. Null for the first one. */
-  continues: string | null;
+  /** The id of the first recording of its conversation, which may be deleted by now. */
+  conversationId: string;
   events: RecordingEvent[];
   folder: string;
   /** The name of its folder: later recordings sort after. */
@@ -73,7 +73,7 @@ export function recordedIn(
   return {
     ok: true,
     value: {
-      continues: started.continues ?? null,
+      conversationId: started.continues ?? id,
       events: events.value,
       folder,
       id,

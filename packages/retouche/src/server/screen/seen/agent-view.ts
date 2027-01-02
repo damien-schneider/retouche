@@ -17,8 +17,7 @@ export type Answer = Pick<Seen, "moments" | "now" | "sentences"> & {
 
 export interface AgentView {
   answers: Answer[];
-  /** The id of the first recording of its conversation. Null for the first one. */
-  continues: string | null;
+  conversationId: string;
   isLive: boolean;
   lengthMs: number;
 }
@@ -45,18 +44,15 @@ function answers(look: Look, command: string): Answer[] {
     text: lookText(look, command),
   };
   return next.line < look.recording.events.length
-    ? [
-        answer,
-        ...answers({ ...look, from: next.line, isFirst: false }, command),
-      ]
+    ? [answer, ...answers({ ...look, from: next.line }, command)]
     : [answer];
 }
 
 function agentView(recording: ScreenRecording, command: string): AgentView {
   const story = recordingStory(recording);
   return {
-    answers: answers({ from: 0, isFirst: true, recording, story }, command),
-    continues: recording.continues,
+    answers: answers({ from: 0, joinedAt: null, recording, story }, command),
+    conversationId: recording.conversationId,
     isLive: recording.isLive,
     lengthMs: story.lastMs,
   };

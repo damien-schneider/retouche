@@ -5,19 +5,11 @@ import { cliCommand } from "../voice/follow/follow-route";
 import { look } from "./look";
 import { recordingsFolder } from "./recording/recording-files";
 import { lookCommand, lookText, NO_RECORDING } from "./seen/look-text";
+import { markSchema } from "./seen/mark";
 import { LOOK_USAGE } from "./usage";
 
-const MARK = /^(?<recording>[\w-]+)\.(?<line>\d+)$/;
-
 const lookArgsSchema = z.object({
-  after: z
-    .string()
-    .regex(MARK, "--after takes the mark the last look printed")
-    .transform((mark) => {
-      const [recording = "", line] = mark.split(".");
-      return { line: Number(line), recording };
-    })
-    .optional(),
+  after: markSchema.optional(),
   wait: z.coerce.number().int().min(0).max(600).default(0),
 });
 

@@ -11,15 +11,21 @@ type PointedLine = Extract<Line, { type: "pointed" }>;
 
 export const STARTED_AT = Date.parse("2026-12-27T14:00:00.000Z");
 
-export function started(pid = process.pid): Line {
+export function started({
+  continues,
+  pid = process.pid,
+}: { continues?: string; pid?: number } = {}): Line {
   return {
     at: new Date(STARTED_AT).toISOString(),
+    continues,
     language: "en-US",
     pid,
     type: "started",
     version: 1,
   };
 }
+
+export const ended: Line = { atMs: 60_000, type: "ended" };
 
 export function said(text: string, startMs: number): Line {
   const words = text
@@ -70,6 +76,7 @@ export function focused(page?: PointedLine["page"]): Line {
 /** The recordings of one developer, on a disk of their own. */
 export class Recordings {
   static readonly live = "20261227-140000000";
+  static readonly between = "20261227-143000000";
   static readonly later = "20261227-150000000";
 
   readonly folder = mkdtempSync(join(tmpdir(), "retouche-look-"));
