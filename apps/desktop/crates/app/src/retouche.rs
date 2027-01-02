@@ -4,7 +4,7 @@ use std::sync::Arc;
 use retouche_core::recorder::{Recorder, RecorderParts};
 use retouche_core::recording::RecordingsFolder;
 use retouche_core::speech::voxtral::{Mistral, MistralKeyProblem};
-use retouche_core::speech::{Hearing, SystemSpeech};
+use retouche_core::speech::{Hearing, HearingSetup, SpokenLanguages, SystemSpeech};
 use tokio::sync::watch;
 
 use crate::controls::{
@@ -38,6 +38,7 @@ impl Retouche {
         let controls = Controls {
             missing: Permission::missing(),
             has_mistral_key: mistral.has_key(),
+            spoken: SpokenLanguages::of(&saved.spoken_languages),
             is_list_hidden: saved.is_list_hidden,
             theme: saved.theme,
             ..Controls::default()
@@ -65,8 +66,10 @@ impl Retouche {
         self.change(|controls| controls.failure = None);
         let hearing = self.controls.borrow().hearing.clone();
         if let Some(hearing) = hearing.filter(|_| self.view().can_record) {
+            let spoken = self.controls.borrow().spoken.clone();
             let continues = self.controls.borrow().conversation_in_sight();
-            self.recorder.start(hearing, continues);
+            self.recorder
+                .start(HearingSetup { hearing, spoken }, continues);
         }
     }
 
@@ -144,6 +147,18 @@ impl Retouche {
         if let Some(hearing) = found {
             self.pick(hearing);
         }
+    }
+
+    pub(crate) fn toggle_spoken_language(&self, code: &str) {
+        let spoken = self.controls.borrow().spoken.toggled(code);
+        self.speak(spoken);
+    }
+
+    pub(crate) fn speak(&self, spoken: SpokenLanguages) {
+        self.settings.change(|saved| {
+            saved.spoken_languages = spoken.codes().into_iter().map(str::to_owned).collect();
+        });
+        self.change(|controls| controls.spoken = spoken);
     }
 
     /// The way it was last used.

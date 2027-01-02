@@ -40,6 +40,8 @@ pub(super) struct Session {
     pub(super) heard_ms: u64,
     /// The types of what it received.
     pub(super) messages: Vec<String>,
+    /// What it was asked before any audio.
+    pub(super) settings: Value,
 }
 
 /// Speaks the realtime API of Mistral on this computer: one session per script.
@@ -109,6 +111,9 @@ async fn serve(connection: TcpStream, script: Script, told: &watch::Sender<Vec<S
             let session = sessions.last_mut().unwrap();
             session.heard_ms = heard_ms;
             session.messages.push(kind);
+            if let Some(settings) = message.get("session") {
+                session.settings = settings.clone();
+            }
         });
     }
 }

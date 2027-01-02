@@ -2,7 +2,7 @@ use serde::Serialize;
 use specta::Type;
 
 use super::voxtral::LocalVoxtral;
-use super::{SpeechLanguage, SystemSpeech};
+use super::{SpeechLanguage, SpokenLanguages, SystemSpeech};
 
 const MISTRAL_ID: &str = "mistral";
 const MISTRAL_ON_THIS_COMPUTER_ID: &str = "mistral-on-this-mac";
@@ -17,6 +17,13 @@ pub enum Hearing {
     Mistral,
     #[serde(rename = "mistral-on-this-mac")]
     MistralOnThisComputer,
+}
+
+/// Who hears a recording, and the languages to expect in it.
+#[derive(Clone, Debug)]
+pub struct HearingSetup {
+    pub hearing: Hearing,
+    pub spoken: SpokenLanguages,
 }
 
 impl Hearing {

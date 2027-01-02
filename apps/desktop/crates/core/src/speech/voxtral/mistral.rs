@@ -7,6 +7,7 @@ use specta::Type;
 use tokio::task::spawn_blocking;
 
 use super::{KeyStore, NotStored, SystemKeyStore, VoxtralServer};
+use crate::speech::SpokenLanguages;
 
 const API: &str = "https://api.mistral.ai/v1";
 const ANSWER_LIMIT: Duration = Duration::from_secs(10);
@@ -71,7 +72,10 @@ impl Mistral {
     }
 
     /// Where to hear with the saved key.
-    pub async fn server(&self) -> Result<VoxtralServer, MistralKeyUnreadable> {
+    pub async fn server(
+        &self,
+        spoken: &SpokenLanguages,
+    ) -> Result<VoxtralServer, MistralKeyUnreadable> {
         let store = Arc::clone(&self.key);
         let key = spawn_blocking(move || store.read())
             .await
@@ -80,7 +84,7 @@ impl Mistral {
                 tracing::warn!(%error, "the key of Mistral can't be read");
                 MistralKeyUnreadable
             })?;
-        VoxtralServer::mistral(&self.api, &key).map_err(|_| MistralKeyUnreadable)
+        VoxtralServer::mistral(&self.api, &key, spoken).map_err(|_| MistralKeyUnreadable)
     }
 
     async fn check(&self, key: &str) -> Result<(), MistralKeyProblem> {

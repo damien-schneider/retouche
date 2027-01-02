@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::fakes::{FakeSenses, Scene, Speech, french, pass, said, sighting};
+use super::fakes::{FakeSenses, Scene, Speech, french, hearing_with, pass, said, sighting};
 use crate::recorder::{RecorderProblem, RecorderState};
 use crate::senses::MicrophoneMissing;
 use crate::speech::{Hearing, ListenError};
@@ -100,7 +100,7 @@ async fn what_is_missing_to_start_is_told() {
     let scene = Scene::new(FakeSenses::default(), None);
     scene.recorder.start(french(), None);
     assert_eq!(scene.problem().await, Some(RecorderProblem::Language));
-    scene.recorder.start(Hearing::Mistral, None);
+    scene.recorder.start(hearing_with(Hearing::Mistral), None);
     let unreadable = Some(RecorderProblem::MistralKeyUnreadable);
     assert_eq!(scene.problem().await, unreadable);
 }

@@ -1,3 +1,4 @@
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
@@ -7,7 +8,7 @@ use crate::recording::Utterance;
 use crate::senses::MicrophoneMissing;
 use crate::speech::voxtral::session::connect;
 use crate::speech::voxtral::{VoxtralListener, VoxtralServer};
-use crate::speech::{AudioPiece, Heard, ListenError, Listener};
+use crate::speech::{AudioPiece, Heard, ListenError, Listener, SpokenLanguages};
 
 const PIECE_MS: u64 = 100;
 /// The silence before each sentence, but for the lead that is sent with it.
@@ -44,7 +45,12 @@ struct Talk {
 
 impl Talk {
     fn to(api: &str) -> Self {
-        let server = VoxtralServer::mistral(api, "a-key").unwrap();
+        Self::speaking(&[], api)
+    }
+
+    fn speaking(codes: &[&str], api: &str) -> Self {
+        let codes: Vec<String> = codes.iter().map(|&code| code.into()).collect();
+        let server = VoxtralServer::mistral(api, "a-key", &SpokenLanguages::of(&codes)).unwrap();
         let (audio, pieces) = mpsc::unbounded_channel();
         let (tell, heard) = mpsc::unbounded_channel();
         let listening = tokio::spawn(Box::new(VoxtralListener::new(server)).listen(pieces, tell));
@@ -229,7 +235,24 @@ async fn a_server_that_never_ends_is_given_up_with_the_words_it_gave() {
 async fn an_encrypted_connection_that_breaks_is_unreachable() {
     let server = FakeMistral::start(1, vec![]).await;
     let encrypted = server.api.replace("http", "https");
-    let server = VoxtralServer::mistral(&encrypted, "a-key").unwrap();
+    let server = VoxtralServer::mistral(&encrypted, "a-key", &SpokenLanguages::default()).unwrap();
     let connected = connect(&server).await;
     assert_eq!(connected.err(), Some(ListenError::Unreachable));
+}
+
+#[tokio::test]
+async fn mistral_only_expects_the_languages_the_person_speaks() {
+    for (codes, one, several) in [
+        (vec![], Value::Null, Value::Null),
+        (vec!["fr"], json!("fr"), Value::Null),
+        (vec!["fr", "en"], Value::Null, json!(["en", "fr"])),
+    ] {
+        let server = FakeMistral::start(0, vec![script(&BUTTON, Ending::Done)]).await;
+        let mut talk = Talk::speaking(&codes, &server.api);
+        talk.say_at_once().await;
+        let settings = &server.sessions()[0].settings;
+        assert_eq!(settings["language"], one);
+        assert_eq!(settings["languages"], several);
+        assert_eq!(settings["target_streaming_delay_ms"], 480);
+    }
 }

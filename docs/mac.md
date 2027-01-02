@@ -75,10 +75,12 @@ The menu on the left of **Record** picks Apple or Mistral. The one on the right 
 | Choice | Languages | Where your voice goes | What it needs |
 | --- | --- | --- | --- |
 | A language, from Apple | That one only | Stays on your Mac | Nothing. The first recording in a language downloads it from Apple |
-| Mistral, online | Any, found sentence by sentence | Sent to Mistral | A [Mistral key](https://console.mistral.ai/api-keys), pasted once. Mistral bills the audio it gets |
+| Mistral, online | Any, or the ones you pick | Sent to Mistral | A [Mistral key](https://console.mistral.ai/api-keys), pasted once. Mistral bills the audio it gets |
 | Mistral, on this Mac | Any, found sentence by sentence | Stays on your Mac | Local medium or Local large, downloaded from a [voice session](voice.md#listening), and 4 GB of memory |
 
 Apple drops what you say in another language than the one you picked. If you mix two, pick Mistral. Change language at the end of a sentence: inside one, a word from another language can come out wrong.
+
+Mistral, online can take a sentence for a language you don't speak, and write French as Russian. To stop that, open the menu on the right of **Record**, then **Languages You Speak**, and pick yours, up to five. Your next recording uses them.
 
 Mistral gives no time for each word, so Retouche works it out from when the word arrives. It is right to about half a second.
 

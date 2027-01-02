@@ -17,6 +17,8 @@ pub(crate) struct Saved {
     pub(crate) hearing: Option<String>,
     /// The one picked before it, of the other transcriber: found again as the person goes back to it.
     pub(crate) other_hearing: Option<String>,
+    /// By their codes, for Mistral online. Empty for any.
+    pub(crate) spoken_languages: Vec<String>,
     /// In points, as the system counts them.
     pub(crate) bar_foot: Option<(f64, f64)>,
     pub(crate) transcript_size: Option<(f64, f64)>,

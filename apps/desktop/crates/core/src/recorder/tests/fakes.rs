@@ -19,8 +19,8 @@ use crate::selecting::{CopiedText, MouseRelease, SelectedText};
 use crate::senses::{InFront, MicrophoneMissing, OpenSenses, Senses};
 use crate::speech::voxtral::{KeyStore, Mistral, NotStored};
 use crate::speech::{
-    AudioPiece, AudioPieces, Heard, Hearing, LanguageNotInstalled, ListenError, Listener,
-    SpeechLanguage, SystemSpeech,
+    AudioPiece, AudioPieces, Heard, Hearing, HearingSetup, LanguageNotInstalled, ListenError,
+    Listener, SpeechLanguage, SpokenLanguages, SystemSpeech,
 };
 
 /// A screen and a mouse a test holds.
@@ -376,12 +376,19 @@ impl Scene {
     }
 }
 
-pub(super) fn french() -> Hearing {
-    Hearing::System(SpeechLanguage {
+pub(super) fn french() -> HearingSetup {
+    hearing_with(Hearing::System(SpeechLanguage {
         id: "fr-FR".into(),
         name: "Français (France)".into(),
         short_name: "Français".into(),
-    })
+    }))
+}
+
+pub(super) fn hearing_with(hearing: Hearing) -> HearingSetup {
+    HearingSetup {
+        hearing,
+        spoken: SpokenLanguages::default(),
+    }
 }
 
 pub(super) async fn pass(ms: u64) {

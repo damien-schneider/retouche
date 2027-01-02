@@ -64,8 +64,8 @@ async fn greet(server: &VoxtralServer) -> Result<(AudioSide<'_>, WordsSide), Lis
     let mut audio = AudioSide { server, sink };
     let mut words = WordsSide { stream };
     words.wait_until_opened().await?;
-    if let Some(settings) = server.settings {
-        audio.send_text(settings.to_owned()).await?;
+    if let Some(settings) = &server.settings {
+        audio.send_text(settings.clone()).await?;
     }
     Ok((audio, words))
 }

@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::fake_mistral::answer_with;
+use crate::speech::SpokenLanguages;
 use crate::speech::voxtral::{KeyStore, Mistral, MistralKeyProblem, NotStored};
 
 /// Keeps the key of a test out of the system's own store.
@@ -47,7 +48,7 @@ async fn an_accepted_key_is_kept_replaced_and_forgotten() {
 
     mistral.forget_key().unwrap();
     assert!(!mistral.has_key());
-    assert!(mistral.server().await.is_err());
+    assert!(mistral.server(&SpokenLanguages::default()).await.is_err());
 }
 
 #[tokio::test]

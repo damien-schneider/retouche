@@ -1,7 +1,9 @@
 //! The menus, drawn by the system.
 
+mod spoken;
+
 use retouche_core::recorder::RecorderState;
-use retouche_core::speech::{Hearing, SpeechLanguage};
+use retouche_core::speech::{Hearing, SpeechLanguage, SpokenLanguages};
 use serde::Deserialize;
 use specta::Type;
 use tauri::menu::{
@@ -10,6 +12,7 @@ use tauri::menu::{
 };
 use tauri::{AppHandle, LogicalPosition, Manager, WebviewWindow, Wry};
 
+use self::spoken::spoken_menu;
 use crate::controls::{Controls, OnScreen, RetoucheView, Transcriber, name, way_in_menu};
 use crate::retouche::Retouche;
 use crate::{agent, pages};
@@ -23,13 +26,16 @@ enum Choice {
     Quit,
     Record,
     ShowBar,
+    SpeakAnyLanguage,
     Stop,
     ToggleList,
+    ToggleSpokenLanguage(String),
     ToggleTranscript,
     TranscribeWith(Transcriber),
 }
 
 const HEAR_WITH: &str = "hear-with:";
+const SPEAK: &str = "speak:";
 
 impl Choice {
     fn id(&self) -> String {
@@ -41,8 +47,10 @@ impl Choice {
             Self::Quit => "quit".into(),
             Self::Record => "record".into(),
             Self::ShowBar => "show-bar".into(),
+            Self::SpeakAnyLanguage => "speak-any-language".into(),
             Self::Stop => "stop".into(),
             Self::ToggleList => "toggle-list".into(),
+            Self::ToggleSpokenLanguage(code) => format!("{SPEAK}{code}"),
             Self::ToggleTranscript => "toggle-transcript".into(),
             Self::TranscribeWith(Transcriber::Apple) => "transcribe-with-apple".into(),
             Self::TranscribeWith(Transcriber::Mistral) => "transcribe-with-mistral".into(),
@@ -54,6 +62,9 @@ impl Choice {
         if let Some(hearing) = id.strip_prefix(HEAR_WITH) {
             return Some(Self::HearWith(hearing.to_owned()));
         }
+        if let Some(code) = id.strip_prefix(SPEAK) {
+            return Some(Self::ToggleSpokenLanguage(code.to_owned()));
+        }
         [
             Self::CopyPrompt,
             Self::ForgetMistralKey,
@@ -61,6 +72,7 @@ impl Choice {
             Self::Quit,
             Self::Record,
             Self::ShowBar,
+            Self::SpeakAnyLanguage,
             Self::Stop,
             Self::ToggleList,
             Self::ToggleTranscript,
@@ -90,8 +102,10 @@ pub(crate) fn choose(app: &AppHandle, event: MenuEvent) {
         Some(Choice::Quit) => app.exit(0),
         Some(Choice::Record) => retouche.record(),
         Some(Choice::ShowBar) => pages::show(app, OnScreen::Bar),
+        Some(Choice::SpeakAnyLanguage) => retouche.speak(SpokenLanguages::default()),
         Some(Choice::Stop) => retouche.recorder.stop(),
         Some(Choice::ToggleList) => retouche.toggle_list(),
+        Some(Choice::ToggleSpokenLanguage(code)) => retouche.toggle_spoken_language(&code),
         Some(Choice::ToggleTranscript) => pages::toggle_transcript(app),
         Some(Choice::TranscribeWith(transcriber)) => retouche.transcribe_with(transcriber),
         None => {}
@@ -224,6 +238,9 @@ pub(crate) fn ways_menu(
             controls,
         )?);
     }
+    if let Some(spoken) = spoken_menu(app, controls)? {
+        menu = menu.separator().item(&spoken);
+    }
     menu.build()
 }
 
@@ -253,6 +270,9 @@ fn hearing_items(app: &AppHandle, controls: &Controls) -> tauri::Result<Vec<Item
             name(hearing),
             controls,
         )?));
+    }
+    if let Some(spoken) = spoken_menu(app, controls)? {
+        items.push(Box::new(spoken));
     }
     if !choices.languages.is_empty() {
         items.push(Box::new(languages_menu(app, &choices.languages, controls)?));
@@ -347,6 +367,8 @@ mod tests {
             Choice::Quit,
             Choice::Record,
             Choice::HearWith("fr-FR".into()),
+            Choice::SpeakAnyLanguage,
+            Choice::ToggleSpokenLanguage("fr".into()),
             Choice::TranscribeWith(Transcriber::Apple),
             Choice::TranscribeWith(Transcriber::Mistral),
         ] {

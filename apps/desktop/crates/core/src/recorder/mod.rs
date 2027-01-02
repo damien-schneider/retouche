@@ -27,7 +27,7 @@ use crate::pointing::Outline;
 use crate::recording::RecordingsFolder;
 use crate::senses::Senses;
 use crate::speech::voxtral::Mistral;
-use crate::speech::{Hearing, SystemSpeech};
+use crate::speech::{HearingSetup, SystemSpeech};
 
 /// What a recorder hears, sees and writes with.
 pub struct RecorderParts {
@@ -93,14 +93,14 @@ impl Recorder {
 
     /// Nothing while a recording is under way. `continues` is the conversation it goes on with, by the
     /// id of its first recording.
-    pub fn start(&self, hearing: Hearing, continues: Option<String>) {
+    pub fn start(&self, setup: HearingSetup, continues: Option<String>) {
         if !self.board.begin_preparing() {
             return;
         }
         let recorder = self.clone();
         let recording = self
             .runtime
-            .spawn(async move { recorder.record(hearing, continues).await });
+            .spawn(async move { recorder.record(setup, continues).await });
         let board = Arc::clone(&self.board);
         self.runtime.spawn(async move {
             let ended = recording.await.unwrap_or_else(|crash| {
@@ -137,13 +137,13 @@ impl Recorder {
 
     async fn record(
         &self,
-        hearing: Hearing,
+        setup: HearingSetup,
         continues: Option<String>,
     ) -> Result<(), RecorderProblem> {
         let prepared = tokio::select! {
             biased;
             () = self.board.stop_requested() => return Ok(()),
-            prepared = prepare(hearing, &self.parts, &self.board) => prepared?,
+            prepared = prepare(setup, &self.parts, &self.board) => prepared?,
         };
         record(self, prepared, continues).await
     }

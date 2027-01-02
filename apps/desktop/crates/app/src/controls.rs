@@ -1,5 +1,5 @@
 use retouche_core::recorder::{RecorderProblem, RecorderState};
-use retouche_core::speech::{Hearing, SpeechLanguage};
+use retouche_core::speech::{Hearing, SpeechLanguage, SpokenLanguages};
 use serde::Serialize;
 use specta::Type;
 use tauri_specta::Event;
@@ -34,6 +34,7 @@ pub(crate) struct Controls {
     pub(crate) choices: Option<HearingChoices>,
     pub(crate) hearing: Option<Hearing>,
     pub(crate) has_mistral_key: bool,
+    pub(crate) spoken: SpokenLanguages,
     pub(crate) on_screen: OnScreen,
     pub(crate) reading: Reading,
     /// The one the page of the transcript reads, by the id of its first recording. `None` for a new one.
@@ -270,11 +271,17 @@ fn way(hearing: &Hearing) -> &str {
     }
 }
 
+/// Left to itself, it finds one for each sentence, and can take French for Russian.
+pub(crate) fn takes_spoken_languages(hearing: &Hearing) -> bool {
+    *hearing == Hearing::Mistral
+}
+
 fn has_other_ways(controls: &Controls, hearing: &Hearing) -> bool {
-    controls
-        .choices
-        .as_ref()
-        .is_some_and(|choices| choices.ways(Transcriber::of(hearing)).len() > 1)
+    takes_spoken_languages(hearing)
+        || controls
+            .choices
+            .as_ref()
+            .is_some_and(|choices| choices.ways(Transcriber::of(hearing)).len() > 1)
 }
 
 /// In the menu of the ways, where a language has the room for its country.
