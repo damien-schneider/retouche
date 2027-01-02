@@ -18,7 +18,7 @@ function fail(message: string, usage = ""): number {
   return 1;
 }
 
-/** The Mac app starts the CLI from a script of its own, and names it in `RETOUCHE_COMMAND`. */
+/** The desktop app starts the CLI from a script of its own, and names it in `RETOUCHE_COMMAND`. */
 function commandFor(cli: string, env: NodeJS.ProcessEnv): string {
   const script = env.RETOUCHE_COMMAND;
   return script === undefined ? `${cliCommand(cli)} look` : lookCommand(script);

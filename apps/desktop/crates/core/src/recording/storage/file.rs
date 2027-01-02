@@ -126,7 +126,7 @@ mod tests {
         "/../../../../packages/retouche/src/server/screen/__tests__/recording.jsonl"
     );
 
-    /// What only this app writes, which the app in Swift does not.
+    /// Another, with the fields the first one leaves out.
     const SHARED_ADDITIONS: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../../../packages/retouche/src/server/screen/__tests__/recording-additions.jsonl"

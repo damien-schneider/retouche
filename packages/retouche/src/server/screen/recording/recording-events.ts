@@ -1,10 +1,8 @@
 import { z } from "zod";
 
-// What the Retouche apps write, one JSON object per line. Their halves are
-// apps/desktop/crates/core/src/recording/event.rs and
-// apps/mac/Sources/RetoucheKit/Recording/RecordingEvent.swift, and the tests of
-// all sides check __tests__/recording.jsonl. Only the first of the two writes
-// what is in __tests__/recording-additions.jsonl.
+// What the desktop app writes, one JSON object per line. Its half is
+// apps/desktop/crates/core/src/recording/event.rs, and the tests of both sides
+// check __tests__/recording.jsonl and __tests__/recording-additions.jsonl.
 export const RECORDING_VERSION = 1;
 
 const atMs = z.number().int().nonnegative();

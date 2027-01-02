@@ -40,7 +40,7 @@ For agents and crawlers, a build also writes `/robots.txt` (every crawler allowe
 
 ## The desktop app
 
-`apps/desktop` is the app users are told to build. It is made with Tauri 2, so that it can later run on Windows and Linux too. It only runs on macOS 26 or later today. `apps/mac` is its prototype, in Swift: change it no more.
+`apps/desktop` is the app users are told to build. It is made with Tauri 2, so that it can later run on Windows and Linux too. It only runs on macOS 26 or later today.
 
 It needs Xcode 26 and [Rust](https://rustup.rs/), whose version `apps/desktop/rust-toolchain.toml` sets.
 
@@ -98,6 +98,5 @@ Never commit an npm token or a repository `.npmrc`. CI runs `bun run check:packa
 | `packages/retouche/src/voice`, `src/host` and `src/source` | Pure code that both the client and the server import |
 | `packages/retouche/PROMPT.md` | The setup prompt handed to agents |
 | `packages/retouche/templates` | Starter config |
-| `apps/mac` | The prototype of the desktop app, in Swift: `Sources/RetoucheKit` hears, sees and writes recordings, `Sources/Retouche` is the bar, which opens into the transcript, the captions and the outline. The transcript reads a recording with the code of `retouche look`, which `scripts/build-look.ts` bundles as `look.js`. It never runs an agent: it writes files that `retouche look` reads. Both sides test the format against `packages/retouche/src/server/screen/__tests__/recording.jsonl` |
 | `apps/desktop` | The desktop app, in Rust and React: `crates/core` is what a recording is on every system, `crates/mac` hears, sees and draws the glass on macOS, and `crates/app` is the Tauri app that joins them. `src` is the React UI: the bar, the transcript and the captions, each in its own window. Rust decides and React draws what it is told |
 | `apps/site` | TanStack Start site: the promotional page, the legal page at `/legal` and, in dev, the overlay's test bed |

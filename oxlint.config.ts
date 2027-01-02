@@ -128,7 +128,6 @@ export default defineConfig({
       // Where printing is the job: scripts, what the terminal and the page's console are told, and the app's own logs held quiet.
       files: [
         "scripts/**",
-        "apps/mac/scripts/**",
         "apps/desktop/scripts/**",
         `${SRC}/live/retouche-live.tsx`,
         `${SRC}/retouche.tsx`,

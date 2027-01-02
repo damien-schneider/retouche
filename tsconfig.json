@@ -8,7 +8,6 @@
     "oxlint.config.ts",
     "oxfmt.config.ts",
     "scripts",
-    "apps/desktop/scripts",
-    "apps/mac/scripts"
+    "apps/desktop/scripts"
   ]
 }

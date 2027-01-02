@@ -49,7 +49,7 @@ function eventsOf(text: string): RouteOutcome<RecordingEvent[]> {
 
 /**
  * What the lines of an `events.jsonl` tell, or null until the app has written the first one.
- * Free of Node: the Mac app runs it too, through `seen/agent-view.ts`.
+ * Free of Node: the desktop app runs it too, through `seen/agent-view.ts`.
  */
 export function recordedIn(
   text: string,

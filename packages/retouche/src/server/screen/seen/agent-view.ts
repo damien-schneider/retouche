@@ -4,10 +4,8 @@ import { recordingStory } from "../recording/recording-story";
 import { lookCommand, lookText } from "./look-text";
 import { type Look, type Seen, seenIn } from "./seen";
 
-// The Mac app shows a recording with the code that answers an agent, so that
-// its window can't say something else. `apps/mac/scripts/build-look.ts` makes
-// one script of this file, and
-// apps/mac/Sources/RetoucheKit/Reading/AgentView.swift reads what it returns.
+// The desktop app shows a recording with the code that answers an agent, so that
+// its transcript can't say something else.
 
 export type Answer = Pick<Seen, "moments" | "now" | "sentences"> & {
   selections: Selected[];
@@ -74,9 +72,3 @@ export function readAsAgent(
         : agentView(recorded.value, lookCommand(script)),
   };
 }
-
-// Swift calls it by this name, and takes JSON.
-Object.assign(globalThis, {
-  readRecording: (text: string, reader: Reader) =>
-    JSON.stringify(readAsAgent(text, reader)),
-});
